@@ -40,11 +40,11 @@
                     {% endif %}
                 </th>
                 <th class="creation-time">
-                    {% if params.search_text() == "sort:creation-time" %}
+                    {%- if params.search_text() == "sort:creation-time" -%}
                     <a href="pools?search-text=-sort:creation-time">Created on</a>
-                    {% else %}
+                    {%- else -%}
                     <a href="pools?search-text=sort:creation-time">Created on</a>
-                    {% endif %}
+                    {%- endif -%}
                 </th>
             </thead>
             <tbody>
@@ -62,9 +62,10 @@
                         <a href="{{ pool.search_url()? }}">{{ pool.post_count()? }}</a>
                     </td>
                     <td class="creation-time">
-                        {% let creation_time = pool.creation_time()? %}
+                        {%- let creation_time = pool.creation_time()? -%}
                         <time datetime="{{ creation_time }}" title="{{ creation_time }}">{{ time::since(creation_time)
                             }}</time>
+                        {#- -#}
                     </td>
                 </tr>
                 {% endfor %}

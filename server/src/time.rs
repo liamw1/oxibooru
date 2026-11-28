@@ -137,40 +137,38 @@ impl FromSql<Timestamptz, Pg> for DateTime {
 }
 
 pub fn since(time: impl Borrow<DateTime>) -> String {
-    let duration_since_build = DateTime::now() - *time.borrow();
-    let seconds = duration_since_build.whole_seconds();
-    let minutes = duration_since_build.whole_minutes();
-    let hours = duration_since_build.whole_hours();
-    let days = duration_since_build.whole_days();
-    let weeks = duration_since_build.whole_weeks();
-    let months = weeks / 4;
-    let years = weeks / 52;
+    describe_age(DateTime::now() - *time.borrow())
+}
 
-    if years > 1 {
-        format!("{years} years ago")
-    } else if years == 1 {
-        String::from("a year ago")
-    } else if months > 1 {
-        format!("{months} months ago")
-    } else if months == 1 {
-        String::from("a month ago")
-    } else if days > 1 {
-        format!("{days} days ago")
-    } else if days == 1 {
-        String::from("a day ago")
-    } else if hours > 1 {
-        format!("{hours} hours ago")
-    } else if hours == 1 {
-        String::from("an hour ago")
-    } else if minutes > 1 {
-        format!("{minutes} minutes ago")
-    } else if minutes == 1 {
-        String::from("a minute ago")
-    } else if seconds > 1 {
-        format!("{seconds} seconds ago")
-    } else {
-        String::from("just now")
+/// Rounds `age` to the nearest whole unit, moving up a unit when rounding reaches the next one.
+fn describe_age(age: Duration) -> String {
+    const SECOND: f64 = 1.0;
+    const MINUTE: f64 = 60.0;
+    const HOUR: f64 = 60.0 * MINUTE;
+    const DAY: f64 = 24.0 * HOUR;
+    const YEAR: f64 = 365.25 * DAY;
+    const MONTH: f64 = YEAR / 12.0;
+    const UNITS: [(f64, f64, &str, &str); 6] = [
+        (SECOND, MINUTE, "just now", "seconds"),
+        (MINUTE, HOUR, "a minute ago", "minutes"),
+        (HOUR, DAY, "an hour ago", "hours"),
+        (DAY, MONTH, "yesterday", "days"),
+        (MONTH, YEAR, "a month ago", "months"),
+        (YEAR, f64::INFINITY, "a year ago", "years"),
+    ];
+
+    let seconds = age.as_seconds_f64().max(0.0);
+    for (unit, next_unit, singular, plural) in UNITS {
+        let count = (seconds / unit).round();
+        if count < next_unit / unit {
+            return if count <= 1.0 {
+                String::from(singular)
+            } else {
+                format!("{count} {plural} ago")
+            };
+        }
     }
+    String::from("from time immemorial")
 }
 
 // Import stash build timestamp
@@ -181,4 +179,36 @@ const fn build_date() -> DateTime {
         panic!("Invalid build timestamp")
     };
     DateTime(time)
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn age_description() {
+        let cases = [
+            (Duration::seconds(-5), "just now"),
+            (Duration::seconds(0), "just now"),
+            (Duration::seconds(1), "just now"),
+            (Duration::seconds(2), "2 seconds ago"),
+            (Duration::seconds(59), "59 seconds ago"),
+            (Duration::seconds(60), "a minute ago"),
+            (Duration::seconds(90), "2 minutes ago"),
+            (Duration::seconds(59 * 60 + 40), "an hour ago"),
+            (Duration::minutes(150), "3 hours ago"),
+            (Duration::minutes(23 * 60 + 36), "yesterday"),
+            (Duration::hours(47), "2 days ago"),
+            (Duration::days(30), "30 days ago"),
+            (Duration::days(31), "a month ago"),
+            (Duration::days(81), "3 months ago"),
+            (Duration::days(345), "11 months ago"),
+            (Duration::days(360), "a year ago"),
+            (Duration::days(365 + 330), "2 years ago"),
+            (Duration::days(365 * 10), "10 years ago"),
+        ];
+        for (age, expected) in cases {
+            assert_eq!(describe_age(age), expected, "{age}");
+        }
+    }
 }
