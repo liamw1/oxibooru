@@ -6,9 +6,6 @@
 
         <div class="buttons">
             <a class="append" href="help/search/pools">Syntax help</a>
-            {% if ctx.has_privilege(Action::PoolCreate) %}
-            <a class="append" href="pool/create">Add new pool</a>
-            {% endif %}
             {% if ctx.can_edit_pool_categories() %}
             <a class="append" href="pool-categories">Pool categories</a>
             {% endif %}

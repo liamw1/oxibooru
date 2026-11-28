@@ -34,6 +34,19 @@
     white-space: nowrap;
 }
 
+/* Spacing the original client got from template whitespace under white-space: pre */
+.pool-list table th.creation-time::before,
+.pool-list table th.creation-time::after {
+    content: '  ';
+    white-space: pre;
+}
+
+.pool-list table td.creation-time::before,
+.pool-list table td.creation-time::after {
+    content: ' ';
+    white-space: pre;
+}
+
 .pool-list table ul {
     list-style-type: none;
     margin: 0;
