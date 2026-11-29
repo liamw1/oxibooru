@@ -12,6 +12,7 @@ pub mod post;
 pub mod tag;
 pub mod tag_category;
 pub mod upload;
+pub mod user;
 
 #[derive(Clone, Copy, Default, Display)]
 #[strum(serialize_all = "lowercase")]

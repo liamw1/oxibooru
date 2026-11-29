@@ -4,11 +4,14 @@ use crate::extract::{Ctx, HxRequest, Json, Offset, Path, Query, ResourceParams};
 use crate::resource::field::Mask;
 use crate::resource::user::{Field, UserInfo};
 use crate::string::SmallString;
+use crate::web::form::user::DeletePathForm;
 use crate::web::pager::{Page, Pager};
-use crate::web::{Html, Tab, WebError, WebResult};
+use crate::web::{Html, Message, Tab, WebError, WebResult};
 use crate::{api, string, time, web};
 use askama::Template;
+use axum::response::{IntoResponse, Response};
 use axum::{Router, routing};
+use axum_extra::extract::CookieJar;
 use percent_encoding::NON_ALPHANUMERIC;
 use serde::{Deserialize, Serialize};
 use server_macros::Deref;
@@ -22,7 +25,7 @@ pub fn routes() -> Router<AppState> {
         .route("/user/{name}", routing::get(summary_tab))
         .route("/user/{name}/edit", routing::get(edit_tab))
         .route("/user/{name}/list-tokens", routing::get(tokens_tab))
-        .route("/user/{name}/delete", routing::get(delete_tab))
+        .route("/user/{name}/delete", routing::get(delete_tab).post(delete_submit))
 }
 
 const LIMIT: NonZeroU64 = NonZeroU64::new(30).unwrap();
@@ -40,6 +43,8 @@ const SUMMARY_FIELDS: [Field; 10] = [
     Field::FavoritePostCount,
 ];
 const NAME_FIELDS: [Field; 1] = [Field::Name];
+const DELETE_FIELDS: [Field; 2] = [Field::Version, Field::Name];
+const DELETED_MESSAGE: &str = "Account deleted.";
 
 #[derive(PartialEq, Eq)]
 enum UserTab {
@@ -90,9 +95,15 @@ struct ListTemplate<'a> {
     users: Vec<UserInfo>,
     pager: Pager<'a, Params>,
     params: &'a Params,
+    message: Message,
 }
 
-async fn list(ctx: Ctx, Query(params): Query<Params>, Query(offset): Query<Offset>) -> WebResult<Html> {
+async fn list(
+    ctx: Ctx,
+    Query(params): Query<Params>,
+    Query(offset): Query<Offset>,
+    jar: CookieJar,
+) -> WebResult<Response> {
     let fields = [Field::Name, Field::LastLoginTime, Field::CreationTime, Field::AvatarUrl].into();
 
     let query = params.search_text.clone();
@@ -102,26 +113,29 @@ async fn list(ctx: Ctx, Query(params): Query<Params>, Query(offset): Query<Offse
 
     let params = params.simplify();
     let pager = Pager::build("users", &params, page_params, response.total);
+    let (jar, message) = web::redirect_message(jar);
     ListTemplate {
         ctx,
         active_tab: Tab::User,
         users: response.results,
         pager,
         params: &params,
+        message,
     }
     .render()
-    .map(Html)
+    .map(|html| (jar, Html(html)).into_response())
     .map_err(WebError::from)
 }
 
-struct UserPage {
+struct UserPage<T> {
     ctx: Ctx,
     active_tab: Tab,
     active_user_tab: UserTab,
-    user: UserInfo,
+    user: T,
+    message: Message,
 }
 
-impl UserPage {
+impl UserPage<UserInfo> {
     async fn new(ctx: Ctx, path: Path<SmallString>, active_user_tab: UserTab, fields: Mask<Field>) -> WebResult<Self> {
         let Json(user) = api::user::get(ctx.clone(), path, Query(fields.into())).await?;
         Ok(Self {
@@ -129,17 +143,18 @@ impl UserPage {
             active_tab: Tab::User,
             active_user_tab,
             user,
+            message: Message::None,
         })
     }
 }
 
 #[derive(Deref, Template)]
 #[template(path = "pages/user/summary.html")]
-struct SummaryPageTemplate(UserPage);
+struct SummaryPageTemplate(UserPage<UserInfo>);
 
 #[derive(Deref, Template)]
 #[template(path = "pages/user/summary.html", block = "user")]
-struct SummaryFragmentTemplate(UserPage);
+struct SummaryFragmentTemplate(UserPage<UserInfo>);
 
 async fn summary_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
     let page_info = UserPage::new(ctx, path, UserTab::Summary, SUMMARY_FIELDS.into()).await?;
@@ -154,11 +169,11 @@ async fn summary_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebRes
 
 #[derive(Deref, Template)]
 #[template(path = "pages/user/edit.html")]
-struct EditPageTemplate(UserPage);
+struct EditPageTemplate(UserPage<UserInfo>);
 
 #[derive(Deref, Template)]
 #[template(path = "pages/user/edit.html", block = "user")]
-struct EditFragmentTemplate(UserPage);
+struct EditFragmentTemplate(UserPage<UserInfo>);
 
 async fn edit_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
     let page_info = UserPage::new(ctx, path, UserTab::Edit, NAME_FIELDS.into()).await?;
@@ -173,11 +188,11 @@ async fn edit_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult
 
 #[derive(Deref, Template)]
 #[template(path = "pages/user/tokens.html")]
-struct TokensPageTemplate(UserPage);
+struct TokensPageTemplate(UserPage<UserInfo>);
 
 #[derive(Deref, Template)]
 #[template(path = "pages/user/tokens.html", block = "user")]
-struct TokensFragmentTemplate(UserPage);
+struct TokensFragmentTemplate(UserPage<UserInfo>);
 
 async fn tokens_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
     let page_info = UserPage::new(ctx, path, UserTab::Tokens, NAME_FIELDS.into()).await?;
@@ -192,14 +207,13 @@ async fn tokens_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResu
 
 #[derive(Deref, Template)]
 #[template(path = "pages/user/delete.html")]
-struct DeletePageTemplate(UserPage);
+struct DeletePageTemplate(UserPage<DeletePathForm>);
 
 #[derive(Deref, Template)]
 #[template(path = "pages/user/delete.html", block = "user")]
-struct DeleteFragmentTemplate(UserPage);
+struct DeleteFragmentTemplate(UserPage<DeletePathForm>);
 
-async fn delete_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
-    let page_info = UserPage::new(ctx, path, UserTab::Delete, NAME_FIELDS.into()).await?;
+fn render_delete(page_info: UserPage<DeletePathForm>, hx: HxRequest) -> WebResult<Html> {
     if hx.full_page() {
         DeletePageTemplate(page_info).render()
     } else {
@@ -207,4 +221,39 @@ async fn delete_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResu
     }
     .map(Html)
     .map_err(WebError::from)
+}
+
+async fn delete_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
+    let Json(user) = api::user::get(ctx.clone(), path, Query(DELETE_FIELDS.into())).await?;
+    let page_info = UserPage {
+        ctx,
+        active_tab: Tab::User,
+        active_user_tab: UserTab::Delete,
+        user: DeletePathForm::initialize(&user)?,
+        message: Message::None,
+    };
+    render_delete(page_info, hx)
+}
+
+async fn delete_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: DeletePathForm) -> WebResult<Response> {
+    match api::user::delete(ctx.clone(), form.path(), Json(form.to_body())).await {
+        Ok(Json(())) => {
+            let redirect_url = if ctx.has_privilege(Action::UserList) {
+                "/users"
+            } else {
+                "/"
+            };
+            Ok(web::redirect(redirect_url, hx, jar, DELETED_MESSAGE))
+        }
+        Err(err) => {
+            let page_info = UserPage {
+                ctx,
+                active_tab: Tab::User,
+                active_user_tab: UserTab::Delete,
+                user: form,
+                message: Message::Error(err),
+            };
+            render_delete(page_info, hx).map(Html::into_response)
+        }
+    }
 }

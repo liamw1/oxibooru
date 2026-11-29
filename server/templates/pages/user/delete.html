@@ -2,6 +2,30 @@
 
 {% block content %}
 <div id="user-delete">
-    {# TODO #}
+    <form method="post" action="user/{{ user.name()? }}/delete" hx-post="user/{{ user.name()? }}/delete"
+        hx-target="#user" hx-swap="show:none">
+        <input type="hidden" name="version" value="{{ user.version }}">
+
+        <ul class="input">
+            <li>
+                <label>
+                    <input type="checkbox" required>
+                    <span class="checkbox">I confirm that I want to delete this account.</span>
+                </label>
+            </li>
+        </ul>
+
+        <div class="messages">
+            {% match message %}
+            {% when Message::Error(err) %}
+            <div class="message error">{{ err }}</div>
+            {% when Message::None | Message::Success(_) | Message::Attention %}
+            {% endmatch %}
+        </div>
+
+        <div class="buttons">
+            <button>Delete account</button>
+        </div>
+    </form>
 </div>
 {% endblock %}
