@@ -4,8 +4,9 @@
 
 {% block main %}
 <div class="content-wrapper" id="user">
+    {% block user %}
     <h1>{{ user.name()? }}</h1>
-    <nav class="buttons">
+    <nav class="buttons" hx-target:inherited="#user" hx-swap:inherited="show:none" hx-replace-url:inherited="true">
         <ul>
             <li data-name="summary" {% if active_user_tab==UserTab::Summary %} class="active" {% endif %}>
                 <a href="user/{{ user.name()? }}">Summary</a>
@@ -24,15 +25,9 @@
             </li>
         </ul>
     </nav>
-
-    {# TODO: Make it so that client can navigate without a page reload #}
     <div class="content">
-        {% match active_user_tab %}
-        {% when UserTab::Summary %}{% include "partials/user_summary.html" %}
-        {% when UserTab::Edit %}{% include "partials/user_edit.html" %}
-        {% when UserTab::Tokens %}{% include "partials/user_tokens.html" %}
-        {% when UserTab::Delete %}{% include "partials/user_delete.html" %}
-        {% endmatch %}
+        {% block content %}{% endblock %}
     </div>
+    {% endblock %}
 </div>
 {% endblock %}

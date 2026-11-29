@@ -1,0 +1,67 @@
+{% extends "pages/user/base.html" %}
+
+{% block content %}
+<div id="user-summary">
+    <span class="thumbnail" style="background-image: url('{{ user.avatar_url()? }}')">
+        <img alt="thumbnail" src="{{ user.avatar_url()? }}">
+    </span>
+    <ul class="basic-info">
+        <li>
+            {% let creation_time = user.creation_time()? %}
+            Registered: <time datetime="{{ creation_time }}" title="{{ creation_time }}">{{ time::since(creation_time)
+                }}</time>
+        </li>
+        <li>
+            {% let last_login_time = user.last_login_time()? %}
+            Last seen: <time datetime="{{ last_login_time }}" title="{{ last_login_time }}">{{
+                time::since(last_login_time) }}</time>
+        </li>
+        <li>
+            Rank: {{ user.rank()?.title() }}
+        </li>
+    </ul>
+
+    <div>
+        <nav>
+            <p><strong>Quick links</strong></p>
+            <ul>
+                <li>
+                    <a href="{{ web::user::post_search_url(PostFilter::Submit, user.name()?) }}">
+                        {{ user.uploaded_post_count()? }} uploads
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ web::user::post_search_url(PostFilter::Fav, user.name()?) }}">
+                        {{ user.favorite_post_count()? }} favorites
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ web::user::post_search_url(PostFilter::Comment, user.name()?) }}">
+                        {{ user.comment_count()? }} comments
+                    </a>
+                </li>
+            </ul>
+        </nav>
+
+        {% if let Some(liked_count) = user.liked_post_count()?.exposed() %}
+        {% if let Some(disliked_count) = user.disliked_post_count()?.exposed() %}
+        <nav>
+            <p><strong>Only visible to you</strong></p>
+            <ul>
+                <li>
+                    <a href="posts?search-text=special%3Aliked">
+                        {{ liked_count }} liked posts
+                    </a>
+                </li>
+                <li>
+                    <a href="posts?search-text=special%3Adisliked">
+                        {{ disliked_count }} disliked posts
+                    </a>
+                </li>
+            </ul>
+        </nav>
+        {% endif %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

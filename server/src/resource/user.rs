@@ -47,6 +47,22 @@ pub enum Visibility {
     PublicOnly,
 }
 
+#[derive(Clone, Serialize, ToSchema)]
+#[serde(untagged)]
+pub enum PrivateData<T> {
+    Expose(T),
+    Visible(bool), // Set to false to indicate hidden
+}
+
+impl<T> PrivateData<T> {
+    pub fn exposed(&self) -> Option<&T> {
+        match self {
+            Self::Expose(value) => Some(value),
+            Self::Visible(_) => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, EnumString, ToSchema)]
 #[strum(serialize_all = "camelCase")]
 pub enum Field {
@@ -175,13 +191,6 @@ impl UserInfo {
         let users = resource::order_as(unordered_users, user_ids);
         Self::new_batch(conn, config, users, fields, visibility)
     }
-}
-
-#[derive(Clone, Serialize, ToSchema)]
-#[serde(untagged)]
-enum PrivateData<T> {
-    Expose(T),
-    Visible(bool), // Set to false to indicate hidden
 }
 
 fn get_avatar_urls(conn: &mut PgConnection, config: &Config, users: &[User]) -> QueryResult<Vec<String>> {
