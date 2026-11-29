@@ -1,0 +1,69 @@
+<div class="comment-form-container" id="new-comment">
+    <div class="comment-container">
+        <div class="avatar">
+            {% if let Some(user) = ctx.client_user %}
+            <a {% if ctx.has_privilege(Action::UserView) %} href="user/{{ user.name }}" {% endif %}>
+                <span class="thumbnail" style="background-image: url('{{ user.avatar_url }}')">
+                    <img alt="thumbnail" src="{{ user.avatar_url }}">
+                </span>
+            </a>
+            {% else %}
+            <span class="thumbnail empty"></span>
+            {% endif %}
+        </div>
+
+        {% let draft = web::comment::new_draft(comment_state) %}
+        <div class="comment">
+            <header>
+                <nav class="edit tabs active">
+                    <ul>
+                        <li class="edit{% if !draft.is_some_and(NewDraft::is_preview) %} active {% endif %}">
+                            <button form="new-comment-form" name="operation" value="write" formnovalidate>Write</button>
+                        </li>
+                        <li class="preview{% if draft.is_some_and(NewDraft::is_preview) %} active {% endif %}">
+                            <button form="new-comment-form" name="operation" value="preview"
+                                formnovalidate>Preview</button>
+                        </li>
+                    </ul>
+                </nav>
+            </header>
+
+            {% let form_url = web::comment_create_url(post_id, location)? %}
+            <form class="body" id="new-comment-form" method="post" action="{{ form_url }}#new-comment"
+                hx-post="{{ form_url }}" hx-target="#new-comment" hx-swap="outerHTML">
+                <div class="keep-height">
+                    <div class="tab preview{% if draft.is_some_and(NewDraft::is_preview) %} active{% endif %}">
+                        {% if let Some(draft) = draft && draft.is_preview() %}
+                        <div class="comment-content markdown">
+                            {{ markdown::render(draft.text) | safe }}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="tab edit{% if !draft.is_some_and(NewDraft::is_preview) %} active{% endif %}">
+                        <textarea name="text" required minlength="1" {% if draft.is_some_and(NewDraft::is_write) %}
+                            autofocus {% endif %}>
+                            {%- if let Some(draft) = draft %}{{ draft.text }}{% endif -%}
+                        </textarea>
+                    </div>
+                </div>
+
+                <nav class="edit active">
+                    <div class="messages">
+                        {% if let Some(draft) = draft %}
+                        {% match draft.message %}
+                        {% when Message::Error(err) %}
+                        <div class="message error">{{ err }}</div>
+                        {% when Message::Success(msg) %}
+                        <div class="message success">{{ msg }}</div>
+                        {% when Message::None | Message::Attention %}
+                        {% endmatch %}
+                        {% endif %}
+                    </div>
+
+                    <button name="operation" value="save">Save</button>
+                </nav>
+            </form>
+        </div>
+    </div>
+</div>

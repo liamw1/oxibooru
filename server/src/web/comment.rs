@@ -1,4 +1,4 @@
-use crate::api::comment::CommentUpdateBody;
+use crate::api::comment::{CommentCreateBody, CommentUpdateBody};
 use crate::api::error::ApiError;
 use crate::app::AppState;
 use crate::config::Action;
@@ -8,7 +8,7 @@ use crate::resource::comment::{CommentInfo, Field as CommentField};
 use crate::resource::post::{Field, Mode, PostInfo};
 use crate::time::DateTime;
 use crate::web::cookie::safety::SafetyFilter;
-use crate::web::form::comment::{EditForm, Operation};
+use crate::web::form::comment::{CreateForm, EditForm, Operation};
 use crate::web::pager::{Page, Pager};
 use crate::web::post::MainParams;
 use crate::web::{Html, Message, Tab, WebError, WebResult, markdown};
@@ -25,6 +25,23 @@ use std::num::NonZeroU64;
 pub enum EditTab {
     Write,
     Preview,
+}
+
+pub struct NewDraft {
+    pub post_id: i64,
+    pub text: String,
+    pub tab: EditTab,
+    pub message: Message,
+}
+
+impl NewDraft {
+    pub fn is_write(&self) -> bool {
+        self.tab == EditTab::Write
+    }
+
+    pub fn is_preview(&self) -> bool {
+        self.tab == EditTab::Preview
+    }
 }
 
 pub struct Draft {
@@ -56,6 +73,7 @@ pub struct DeleteFailure {
 }
 
 pub enum CommentState {
+    Create(NewDraft),
     Edit(Draft),
     DeleteFailed(DeleteFailure),
 }
@@ -63,9 +81,17 @@ pub enum CommentState {
 impl CommentState {
     fn post_id(&self) -> i64 {
         match self {
+            Self::Create(draft) => draft.post_id,
             Self::Edit(draft) => draft.post_id,
             Self::DeleteFailed(failure) => failure.post_id,
         }
+    }
+}
+
+pub fn new_draft(state: &Option<CommentState>) -> Option<&NewDraft> {
+    match state {
+        Some(CommentState::Create(draft)) => Some(draft),
+        _ => None,
     }
 }
 
@@ -108,8 +134,7 @@ impl Location {
         self.url(comment).map(|url| format!("/{url}#comment-{comment_id}"))
     }
 
-    async fn render(self, ctx: Ctx, jar: &CookieJar, comment: &CommentInfo, state: CommentState) -> WebResult<Html> {
-        let post_id = comment.post_id()?;
+    async fn render(self, ctx: Ctx, jar: &CookieJar, post_id: i64, state: CommentState) -> WebResult<Html> {
         match self {
             Self::Post { mode, params } => {
                 web::post::render_with_comment_state(ctx, post_id, mode, params, state).await
@@ -159,6 +184,7 @@ pub fn routes() -> Router<AppState> {
         .route("/comments", routing::get(list))
         .route("/comment/{comment_id}/edit", routing::get(edit).post(edit_submit))
         .route("/comment/{comment_id}/delete", routing::post(delete_submit))
+        .route("/post/{post_id}/comment", routing::post(create_submit))
 }
 
 const LIMIT: NonZeroU64 = NonZeroU64::new(10).unwrap();
@@ -275,7 +301,7 @@ async fn render(
         && let Some(state) = comment_state
     {
         return location
-            .render(ctx, jar, &comment, state)
+            .render(ctx, jar, comment.post_id()?, state)
             .await
             .map(IntoResponse::into_response);
     }
@@ -388,4 +414,90 @@ async fn delete_submit(
             render(&hx, ctx, &jar, location, comment, Some(CommentState::DeleteFailed(failure))).await
         }
     }
+}
+
+#[derive(Template)]
+#[template(path = "partials/post/comment_form.html")]
+struct CommentFormTemplate {
+    ctx: Ctx,
+    post_id: i64,
+    location: Location,
+    comment_state: Option<CommentState>,
+}
+
+#[derive(Template)]
+#[template(path = "partials/post/comments.html")]
+struct CommentsTemplate {
+    ctx: Ctx,
+    post_id: i64,
+    location: Location,
+    comments: Vec<CommentInfo>,
+    comment_state: Option<CommentState>,
+}
+
+async fn create_submit(
+    ctx: Ctx,
+    Path(post_id): Path<i64>,
+    Query(location): Query<Location>,
+    hx: HxRequest,
+    jar: CookieJar,
+    Form(form): Form<CreateForm>,
+) -> WebResult<Response> {
+    let (text, tab, message) = match form.operation {
+        Operation::Write | Operation::Cancel => (form.text, EditTab::Write, Message::None),
+        Operation::Preview => (form.text, EditTab::Preview, Message::None),
+        Operation::Save => {
+            let body = Json(CommentCreateBody {
+                post_id,
+                text: form.text.clone(),
+            });
+            match api::comment::create(ctx.clone(), Query(COMMENT_FIELDS.into()), body).await {
+                Ok(Json(comment)) => {
+                    if hx.full_page() {
+                        let redirect_url = location.redirect_url(&comment)?;
+                        return Ok(web::plain_redirect(&redirect_url, hx, jar));
+                    }
+                    let Json(post) =
+                        api::post::get(ctx.clone(), Path(post_id), Query([Field::Comments].into())).await?;
+                    return CommentsTemplate {
+                        ctx,
+                        post_id,
+                        location,
+                        comments: post.comments().cloned()?,
+                        comment_state: None,
+                    }
+                    .render()
+                    .map(|html| {
+                        ([("HX-Retarget", "#post-comments"), ("HX-Reswap", "outerHTML")], Html(html)).into_response()
+                    })
+                    .map_err(WebError::from);
+                }
+                Err(err) => (form.text, EditTab::Write, Message::Error(err)),
+            }
+        }
+    };
+
+    let state = CommentState::Create(NewDraft {
+        post_id,
+        text,
+        tab,
+        message,
+    });
+    if hx.full_page() {
+        return location
+            .render(ctx, &jar, post_id, state)
+            .await
+            .map(IntoResponse::into_response);
+    }
+
+    CommentFormTemplate {
+        ctx,
+        post_id,
+        location,
+        comment_state: Some(state),
+    }
+    .render()
+    .map(Html)
+    .map(IntoResponse::into_response)
+    .map_err(WebError::from)
 }

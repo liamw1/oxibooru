@@ -11,6 +11,12 @@ pub enum Operation {
 }
 
 #[derive(Deserialize)]
+pub struct CreateForm {
+    pub operation: Operation,
+    pub text: String,
+}
+
+#[derive(Deserialize)]
 pub struct EditForm {
     pub operation: Operation,
     pub version: DateTime,
