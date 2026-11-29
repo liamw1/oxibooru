@@ -391,6 +391,7 @@ impl Serialize for PostFlags {
     Ord,
     EnumString,
     FromRepr,
+    IntoStaticStr,
     AsExpression,
     FromSqlRow,
     Serialize,
@@ -408,6 +409,17 @@ pub enum UserRank {
     Power,
     Moderator,
     Administrator,
+}
+
+impl UserRank {
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Restricted => "restricted user",
+            Self::Regular => "regular user",
+            Self::Power => "power user",
+            rank @ (Self::Anonymous | Self::Moderator | Self::Administrator) => rank.into(),
+        }
+    }
 }
 
 impl ToSql<SmallInt, Pg> for UserRank {
