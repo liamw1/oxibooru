@@ -1,6 +1,6 @@
 use crate::api::error::{ApiError, ApiResult};
 use crate::api::middleware;
-use crate::auth::{Client, ClientName};
+use crate::auth::Client;
 use crate::config::{Action, Config, Env};
 use crate::content::cache::RingCache;
 use crate::db::AsyncConnectionPool;
@@ -8,6 +8,7 @@ use crate::extract::Ctx;
 use crate::model::enums::UserRank;
 use crate::resource::NotRequested;
 use crate::resource::comment::CommentInfo;
+use crate::resource::user::MicroUser;
 use crate::search::preferences::Preferences;
 use crate::{admin, api, db, filesystem, web};
 use axum::Router;
@@ -54,11 +55,11 @@ impl AppState {
         }
     }
 
-    pub fn make_context(self, client: Client, client_name: ClientName) -> Ctx {
+    pub fn make_context(self, client: Client, client_user: Option<MicroUser>) -> Ctx {
         Ctx(
             Context {
                 client,
-                client_name,
+                client_user,
                 env: self.env,
                 config: self.config,
                 downloader: self.downloader,
@@ -74,7 +75,7 @@ pub struct Context {
     pub env: Arc<Env>,
     pub config: Arc<Config>,
     pub client: Client,
-    pub client_name: ClientName,
+    pub client_user: Option<MicroUser>,
     pub downloader: HttpClient,
     pub content_cache: Arc<Mutex<RingCache>>,
 }
@@ -196,7 +197,7 @@ impl Context {
     }
 
     fn is_client(&self, owner: Option<&str>) -> bool {
-        self.client_name.as_deref().is_some_and(|name| Some(name) == owner)
+        self.client_user.as_ref().is_some_and(|user| Some(&*user.name) == owner)
     }
 }
 

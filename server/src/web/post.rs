@@ -11,7 +11,7 @@ use crate::resource::pool_category::PoolCategoryInfo;
 use crate::resource::post::{Field, Mode, PostInfo};
 use crate::resource::tag_category::TagCategoryInfo;
 use crate::string::LargeString;
-use crate::web::comment::{CommentState, EditTab, Location};
+use crate::web::comment::{CommentState, EditTab, Location, NewDraft};
 use crate::web::cookie::safety::SafetyFilter;
 use crate::web::form::FormField;
 use crate::web::form::post::{

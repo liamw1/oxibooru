@@ -1,0 +1,20 @@
+<div class="after-mobile-controls" id="post-comments">
+    {% if ctx.has_privilege(Action::CommentCreate) %}
+    <h2>Add comment</h2>
+    {% include "partials/post/comment_form.html" %}
+    {% endif %}
+
+    {% if ctx.has_privilege(Action::CommentList) %}
+    <div class="comments-container">
+        <div class="comments">
+            <ul>
+                {% for comment in comments.iter().rev() %}
+                <li>
+                    {% include "partials/comment.html" %}
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    {% endif %}
+</div>

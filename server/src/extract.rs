@@ -44,8 +44,8 @@ where
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let Ok(State(state)) = State::<AppState>::from_request_parts(parts, state).await;
         let Extension(client) = parts.extract().await.map_err(ApiError::from)?;
-        let client_name = parts.extensions.get().cloned().unwrap_or_default();
-        Ok(state.make_context(client, client_name))
+        let client_user = parts.extensions.get().cloned().unwrap_or_default();
+        Ok(state.make_context(client, client_user))
     }
 }
 

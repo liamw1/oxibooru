@@ -65,27 +65,9 @@
         </div>
         {% endif %}
 
-        <div class="after-mobile-controls">
-            {% if ctx.has_privilege(Action::CommentCreate) %}
-            <h2>Add comment</h2>
-            {# TODO: comment-form-container #}
-            {% endif %}
-
-            {% if ctx.has_privilege(Action::CommentList) %}
-            {% let location = Location::post(mode, params) %}
-            <div class="comments-container">
-                <div class="comments">
-                    <ul>
-                        {% for comment in comments.iter().rev() %}
-                        <li>
-                            {% include "partials/comment.html" %}
-                        </li>
-                        {% endfor %}
-                    </ul>
-                </div>
-            </div>
-            {% endif %}
-        </div>
+        {% let post_id = post.id()? %}
+        {% let location = Location::post(mode, params) %}
+        {% include "partials/post/comments.html" %}
     </div>
 </div>
 {% endblock %}
