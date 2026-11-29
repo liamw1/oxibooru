@@ -1,45 +1,164 @@
-use crate::api;
-use crate::api::error::ApiResult;
+use crate::api::error::{ApiError, ApiResult};
 use crate::app::AppState;
 use crate::config::Action;
-use crate::extract::{Ctx, Json, Query, ResourceParams};
+use crate::extract::{Ctx, Form, HxRequest, Json, Path, Query};
 use crate::resource::pool_category::{Field, PoolCategoryInfo};
-use crate::web::{Html, Tab, WebError, WebResult};
+use crate::string::SmallString;
+use crate::web::form::pool_category::{ListForm, Operation, Row};
+use crate::web::{Html, Message, Tab, WebError, WebResult};
+use crate::{api, web};
 use askama::Template;
+use axum::response::{IntoResponse, Response};
 use axum::{Router, routing};
+use axum_extra::extract::cookie::CookieJar;
+use server_macros::Deref;
+use std::collections::BTreeMap;
 
 pub fn routes() -> Router<AppState> {
-    Router::new().route("/pool-categories", routing::get(list))
+    Router::new().route("/pool-categories", routing::get(list).post(list_submit))
 }
 
 pub async fn get_categories(ctx: Ctx) -> ApiResult<Vec<PoolCategoryInfo>> {
-    let fields = [Field::Name, Field::Color].into();
-    let resource_params = Query(ResourceParams { query: None, fields });
-    api::pool_category::list(ctx, resource_params)
+    const FIELDS: [Field; 2] = [Field::Name, Field::Color];
+    api::pool_category::list(ctx, Query(FIELDS.into()))
         .await
         .map(|Json(response)| response.results)
 }
 
-#[derive(Template)]
-#[template(path = "pages/pool/categories.html")]
-struct ListTemplate {
+type SaveError = (SmallString, ApiError);
+
+const SAVED_MESSAGE: &str = "Changes saved.";
+const LIST_FIELDS: [Field; 5] = [Field::Version, Field::Name, Field::Color, Field::Usages, Field::Default];
+
+struct ListPage {
     ctx: Ctx,
     active_tab: Tab,
-    categories: Vec<PoolCategoryInfo>,
+    categories: BTreeMap<i64, Row>,
+    message: Message,
+    errors: Vec<SaveError>,
 }
 
-async fn list(ctx: Ctx) -> WebResult<Html> {
-    let fields = [Field::Name, Field::Color, Field::Usages, Field::Default].into();
+#[derive(Deref, Template)]
+#[template(path = "pages/pool/categories.html")]
+struct ListPageTemplate(ListPage);
 
-    let resource_params = Query(ResourceParams { query: None, fields });
-    let Json(response) = api::pool_category::list(ctx.clone(), resource_params).await?;
+#[derive(Deref, Template)]
+#[template(path = "pages/pool/categories.html", block = "categories")]
+struct ListFragmentTemplate(ListPage);
 
-    ListTemplate {
-        ctx,
-        active_tab: Tab::Pool,
-        categories: response.results,
+async fn get_rows(ctx: Ctx) -> WebResult<BTreeMap<i64, Row>> {
+    let Json(response) = api::pool_category::list(ctx, Query(LIST_FIELDS.into())).await?;
+    ListForm::initialize(response.results).map_err(WebError::from)
+}
+
+fn render(page: ListPage, hx: HxRequest) -> WebResult<Html> {
+    if hx.full_page() {
+        ListPageTemplate(page).render()
+    } else {
+        ListFragmentTemplate(page).render()
     }
-    .render()
     .map(Html)
     .map_err(WebError::from)
+}
+
+async fn list(ctx: Ctx, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
+    let categories = get_rows(ctx.clone()).await?;
+    let (jar, message) = web::redirect_message(jar);
+    let page = ListPage {
+        ctx,
+        active_tab: Tab::Pool,
+        categories,
+        message,
+        errors: Vec::new(),
+    };
+    render(page, hx).map(|html| (jar, html).into_response())
+}
+
+async fn save_rows(ctx: &Ctx, rows: &mut BTreeMap<i64, Row>) -> WebResult<Vec<SaveError>> {
+    let mut errors = Vec::new();
+    for row in rows.values_mut().filter(|row| !row.deleted) {
+        let fields = Query(LIST_FIELDS.into());
+        let result = if row.is_new() {
+            api::pool_category::create(ctx.clone(), fields, Json(row.to_create_body())).await
+        } else if let Some(body) = row.to_update_body() {
+            let path = Path(row.name.original().clone());
+            api::pool_category::update(ctx.clone(), path, fields, Json(body)).await
+        } else {
+            continue;
+        };
+
+        match result {
+            Ok(Json(info)) => *row = Row::initialize(info)?,
+            Err(err) => errors.push((row.name.current().clone(), err)),
+        }
+    }
+
+    let new_default = rows
+        .iter()
+        .find(|(_, row)| row.has_new_default())
+        .map(|(&index, _)| index);
+    if let Some(default_index) = new_default {
+        let mut committed = false;
+        if let Some(row) = rows.get_mut(&default_index)
+            && !row.is_new()
+        {
+            let path = Path(row.name.original().clone());
+            match api::pool_category::set_default(ctx.clone(), path, Query(LIST_FIELDS.into())).await {
+                Ok(_) => committed = true,
+                Err(err) => errors.push((row.name.current().clone(), err)),
+            }
+        }
+        for (&index, row) in rows.iter_mut() {
+            row.set_default(index == default_index, committed);
+        }
+    }
+
+    let mut deleted_indices = Vec::new();
+    for (&index, row) in rows.iter_mut().filter(|(_, row)| row.deleted) {
+        let Some(body) = row.delete_body() else {
+            continue;
+        };
+        let path = Path(row.name.original().clone());
+        match api::pool_category::delete(ctx.clone(), path, Json(body)).await {
+            Ok(_) => deleted_indices.push(index),
+            Err(err) => {
+                row.deleted = false;
+                errors.push((row.name.current().clone(), err));
+            }
+        }
+    }
+    for index in deleted_indices {
+        rows.remove(&index);
+    }
+    Ok(errors)
+}
+
+async fn list_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, Form(mut form): Form<ListForm>) -> WebResult<Response> {
+    let mut errors = Vec::new();
+    let message = match form.operation {
+        Operation::Add => form.add_row(),
+        Operation::Remove(index) => form.remove_row(index),
+        Operation::MakeDefault(index) => form.make_default(index),
+        Operation::Save => {
+            errors = save_rows(&ctx, &mut form.categories).await?;
+            if errors.is_empty() {
+                if !hx.htmx() {
+                    return Ok(web::redirect("/pool-categories", hx, jar, SAVED_MESSAGE));
+                }
+                form.categories = get_rows(ctx.clone()).await?;
+                Message::Success(SAVED_MESSAGE.into())
+            } else {
+                Message::None
+            }
+        }
+    };
+
+    let page = ListPage {
+        ctx,
+        active_tab: Tab::Pool,
+        categories: form.categories,
+        message,
+        errors,
+    };
+    render(page, hx).map(Html::into_response)
 }

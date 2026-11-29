@@ -37,6 +37,7 @@
     --post-thumbnail-border-color: var(--main-color);
     --post-thumbnail-no-tags-border-color: #F44;
     --default-tag-category-background-color: var(--active-tab-background-color);
+    --default-pool-category-background-color: var(--active-tab-background-color);
     --new-tag-text-color: black;
     --new-tag-background-color: #DFC;
     --implied-tag-text-color: black;

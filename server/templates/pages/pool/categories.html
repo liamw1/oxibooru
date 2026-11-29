@@ -3,8 +3,30 @@
 {% block title %}{{ ctx.site_name() }} – Listing pools{% endblock %}
 
 {% block main %}
-<div class="content-wrapper pool-categories">
-    <form>
+<div class="content-wrapper pool-categories" id="pool-categories">
+    {% block categories %}
+    <form method="post" action="pool-categories" hx-post="pool-categories" hx-target="#pool-categories"
+        hx-swap="show:none">
+        {# Invisible button at top of form for when user presses Enter #}
+        <button class="visually-hidden" name="operation" value="save" tabindex="-1" aria-hidden="true"></button>
+
+        {% for (i, category) in categories %}
+        {% if category.deleted %}
+        {% let prefix = format!("categories[{i}]") %}
+        {% if let Some(version) = category.version %}
+        <input type="hidden" name="{{ prefix }}[version]" value="{{ version }}">
+        {% endif %}
+        <input type="hidden" name="{{ prefix }}[deleted]" value="true">
+        <input type="hidden" name="{{ prefix }}[usages]" value="{{ category.usages }}">
+        <input type="hidden" name="{{ prefix }}[name][original]" value="{{ category.name.original() }}">
+        <input type="hidden" name="{{ prefix }}[name][current]" value="{{ category.name.current() }}">
+        <input type="hidden" name="{{ prefix }}[color][original]" value="{{ category.color.original() }}">
+        <input type="hidden" name="{{ prefix }}[color][current]" value="{{ category.color.current() }}">
+        <input type="hidden" name="{{ prefix }}[default][original]" value="{{ category.default.original() }}">
+        <input type="hidden" name="{{ prefix }}[default][current]" value="{{ category.default.current() }}">
+        {% endif %}
+        {% endfor %}
+
         <h1>Pool categories</h1>
         <div class="table-wrap">
             <table>
@@ -16,42 +38,109 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for category in categories %}
-                    <tr data-category="{{ category.name()? }}" {% if category.default()? %} class="default" {% endif %}>
-                        <td class="name">{{ category.name()? }}</td>
-                        <td class="color">{{ category.color()? }}</td>
-                        <td class="usages">
-                            {% if ctx.has_privilege(Action::PoolList) %}
-                            <a href="pools?search-text=category:{{ category.name()? }}">
-                                {{ category.usages()? }}
-                            </a>
+                    {% for (i, category) in categories %}
+                    {% if !category.deleted %}
+                    {% let prefix = format!("categories[{i}]") %}
+                    <tr {% if category.is_default() %} class="default" {% endif %}>
+                        <td class="name">
+                            {% if let Some(version) = category.version %}
+                            <input type="hidden" name="{{ prefix }}[version]" value="{{ version }}">
+                            <input type="hidden" name="{{ prefix }}[name][original]"
+                                value="{{ category.name.original() }}">
+                            <input type="hidden" name="{{ prefix }}[color][original]"
+                                value="{{ category.color.original() }}">
+                            <input type="hidden" name="{{ prefix }}[default][original]"
+                                value="{{ category.default.original() }}">
+                            {% endif %}
+                            <input type="hidden" name="{{ prefix }}[usages]" value="{{ category.usages }}">
+                            <input type="hidden" name="{{ prefix }}[default][current]"
+                                value="{{ category.default.current() }}">
+
+                            {% if ctx.has_privilege(Action::PoolCategoryEditName) || category.is_new() %}
+                            <input type="text" name="{{ prefix }}[name][current]" value="{{ category.name.current() }}"
+                                required>
                             {% else %}
-                            {{ category.usages()? }}
+                            <input type="hidden" name="{{ prefix }}[name][current]"
+                                value="{{ category.name.current() }}">
+                            {{ category.name.current() }}
                             {% endif %}
                         </td>
-                        {% if ctx.has_privilege(Action::PoolCategoryDelete) %}
-                        <td class="remove">Remove</td>
+                        <td class="color">
+                            {% let color = category.color.current() %}
+                            {% if ctx.has_privilege(Action::PoolCategoryEditColor) || category.is_new() %}
+                            <label class="color">
+                                <input type="text" class="color" name="{{ prefix }}[color][current]" value="{{ color }}"
+                                    required oninput="
+                                        const [bg, text] = this.parentNode.querySelectorAll('.preview');
+                                        bg.style.borderColor = bg.style.backgroundColor = this.value;
+                                        text.style.borderColor = text.style.color = this.value;
+                                    ">
+                                <div class="preview background-preview"
+                                    style="border-color: {{ color }}; background-color: {{ color }}"></div>
+                                <div class="preview text-preview" style="border-color: {{ color }}; color: {{ color }}">
+                                </div>
+                            </label>
+                            {% else %}
+                            <input type="hidden" name="{{ prefix }}[color][current]" value="{{ color }}">
+                            {{ color }}
+                            {% endif %}
+                        </td>
+                        <td class="usages">
+                            {% if ctx.has_privilege(Action::PoolList) && !category.is_new() %}
+                            <a href="{{ category.search_url() }}">{{ category.usages }}</a>
+                            {% else %}
+                            {{ category.usages }}
+                            {% endif %}
+                        </td>
+                        {% if ctx.has_privilege(Action::PoolCategoryDelete) || category.is_new() %}
+                        {% if category.is_default() %}
+                        <td class="remove">&nbsp; <button class="link" type="button"
+                                title="Can't delete default category" disabled>Remove</button> &nbsp;</td>
+                        {% else if category.usages > 0 %}
+                        <td class="remove">&nbsp; <button class="link" type="button"
+                                title="Can't delete category in use" disabled>Remove</button> &nbsp;</td>
+                        {% else %}
+                        <td class="remove">&nbsp; <button class="link" name="operation" value="remove-{{ i }}"
+                                formnovalidate>Remove</button> &nbsp;</td>
+                        {% endif %}
                         {% endif %}
                         {% if ctx.has_privilege(Action::PoolCategorySetDefault) %}
-                        <td class="set-default">Make default</td>
+                        <td class="set-default"> <button class="link" name="operation" value="make-default-{{ i }}"
+                                formnovalidate>Make default</button> </td>
                         {% endif %}
                     </tr>
+                    {% endif %}
                     {% endfor %}
                 </tbody>
             </table>
         </div>
 
         {% if ctx.has_privilege(Action::PoolCategoryCreate) %}
-        <p><a href class="add">Add new category</a></p>
+        <p>
+            <button class="link" name="operation" value="add" formnovalidate>Add new category</button>
+        </p>
         {% endif %}
 
-        <div class="messages"></div>
+        <div class="messages">
+            {% match message %}
+            {% when Message::Success(msg) %}
+            <div class="message success">{{ msg }}</div>
+            {% when Message::Error(err) %}
+            <div class="message error">{{ err }}</div>
+            {% when Message::None | Message::Attention %}
+            {% endmatch %}
+
+            {% for (name, err) in errors %}
+            <div class="message error">{{ name }}: {{ err }}</div>
+            {% endfor %}
+        </div>
 
         {% if ctx.can_edit_pool_categories() %}
         <div class="buttons">
-            <input type="submit" class="save" value="Save changes">
+            <button name="operation" value="save">Save changes</button>
         </div>
         {% endif %}
     </form>
+    {% endblock %}
 </div>
 {% endblock %}
