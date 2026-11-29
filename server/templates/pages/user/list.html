@@ -6,7 +6,13 @@
 <div class="pager">
     {% include "partials/users_header.html" %}
 
-    <div class="messages"></div>
+    <div class="messages">
+        {% match message %}
+        {% when Message::Success(msg) %}
+        <div class="message success">{{ msg }}</div>
+        {% when Message::None | Message::Attention | Message::Error(_) %}
+        {% endmatch %}
+    </div>
 
     <div class="user-list">
         <ul>
