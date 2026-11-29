@@ -9,6 +9,7 @@ pub mod comment;
 pub mod pool;
 pub mod post;
 pub mod tag;
+pub mod tag_category;
 pub mod upload;
 
 #[derive(Clone, Copy, Default, Display)]

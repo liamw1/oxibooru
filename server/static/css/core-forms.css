@@ -427,6 +427,28 @@ input::-moz-focus-inner {
     border: 0;
 }
 
+button.link {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--main-color);
+}
+
+button.link:disabled {
+    color: var(--inactive-link-color);
+    cursor: default;
+}
+
+.darktheme button.link:disabled {
+    color: var(--inactive-link-color-darktheme);
+}
+
+button.link:focus {
+    border: 0;
+    outline: 2px solid var(--main-color);
+}
+
 /* File dropper */
 
 .file-dropper-holder .file-dropper {
