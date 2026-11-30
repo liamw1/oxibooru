@@ -47,7 +47,6 @@
             </li>
         </ul>
 
-        {% if ctx.can_edit_pools() %}
         <div class="messages">
             {% match message %}
             {% when Message::Success(msg) %}
@@ -60,7 +59,6 @@
         <div class="buttons">
             <button class="save">Save changes</button>
         </div>
-        {% endif %}
     </form>
 </div>
 {% endblock %}

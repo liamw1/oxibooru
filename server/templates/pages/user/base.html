@@ -11,18 +11,19 @@
             <li data-name="summary" {% if active_user_tab==UserTab::Summary %} class="active" {% endif %}>
                 <a href="user/{{ user.name()? }}">Summary</a>
             </li>
-            {#- -#}
+            {%- if ctx.can_edit_user(user.name()?) -%}
             <li data-name="edit" {% if active_user_tab==UserTab::Edit %} class="active" {% endif %}>
                 <a href="user/{{ user.name()? }}/edit">Settings</a>
             </li>
-            {#- -#}
+            {%- endif -%}
             <li data-name="list-tokens" {% if active_user_tab==UserTab::Tokens %} class="active" {% endif %}>
                 <a href="user/{{ user.name()? }}/list-tokens">Login tokens</a>
             </li>
-            {#- -#}
+            {%- if ctx.can_delete_user(user.name()?) -%}
             <li data-name="delete" {% if active_user_tab==UserTab::Delete %} class="active" {% endif %}>
                 <a href="user/{{ user.name()? }}/delete">Delete</a>
             </li>
+            {%- endif -%}
         </ul>
     </nav>
     <div class="content">
