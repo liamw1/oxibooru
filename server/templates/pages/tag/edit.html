@@ -131,7 +131,6 @@
             </li>
         </ul>
 
-        {% if ctx.can_edit_tags() %}
         <div class="messages">
             {% match message %}
             {% when Message::Success(msg) %}
@@ -144,7 +143,6 @@
         <div class="buttons">
             <button name="operation" value="save">Save changes</button>
         </div>
-        {% endif %}
     </form>
 </div>
 {% endblock %}

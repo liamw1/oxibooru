@@ -217,6 +217,7 @@ struct SummaryPageTemplate(PoolPage<PoolInfo>);
 #[derive(Template)]
 #[template(path = "pages/pool/summary.html", block = "pool")]
 struct SummaryFragmentTemplate {
+    ctx: Ctx,
     active_pool_tab: PoolTab,
     pool: PoolInfo,
 }
@@ -228,6 +229,7 @@ async fn summary_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebRes
     } else {
         let pool = get_pool(ctx.clone(), path, SUMMARY_FIELDS.into()).await?;
         SummaryFragmentTemplate {
+            ctx,
             active_pool_tab: PoolTab::Summary,
             pool,
         }
@@ -411,6 +413,7 @@ struct DeletePageTemplate(PoolPage<DeletePathForm>);
 #[derive(Template)]
 #[template(path = "pages/pool/delete.html", block = "pool")]
 struct DeleteFragmentTemplate {
+    ctx: Ctx,
     active_pool_tab: PoolTab,
     pool: DeletePathForm,
     message: Message,
@@ -431,6 +434,7 @@ async fn delete_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResu
     } else {
         let pool = get_pool(ctx.clone(), path, DELETE_FIELDS.into()).await?;
         DeleteFragmentTemplate {
+            ctx,
             active_pool_tab: PoolTab::Delete,
             pool: DeletePathForm::initialize(&pool)?,
             message: Message::None,
@@ -460,6 +464,7 @@ async fn delete_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: DeletePath
                 DeletePageTemplate(page_info).render()
             } else {
                 DeleteFragmentTemplate {
+                    ctx,
                     active_pool_tab: PoolTab::Delete,
                     pool: form,
                     message,

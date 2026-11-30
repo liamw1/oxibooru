@@ -17,18 +17,21 @@
             <li data-name="summary" {% if active_pool_tab==PoolTab::Summary %} class="active" {% endif %}>
                 <a href="{{ pool.url()? }}">Summary</a>
             </li>
-            {#- -#}
+            {%- if ctx.can_edit_pools() -%}
             <li data-name="edit" {% if active_pool_tab==PoolTab::Edit %} class="active" {% endif %}>
                 <a href="{{ pool.url()? }}/edit">Edit</a>
             </li>
-            {#- -#}
+            {%- endif -%}
+            {%- if ctx.has_privilege(Action::PoolMerge) -%}
             <li data-name="merge" {% if active_pool_tab==PoolTab::Merge %} class="active" {% endif %}>
                 <a href="{{ pool.url()? }}/merge">Merge with…</a>
             </li>
-            {#- -#}
+            {%- endif -%}
+            {%- if ctx.has_privilege(Action::PoolDelete) -%}
             <li data-name="delete" {% if active_pool_tab==PoolTab::Delete %} class="active" {% endif %}>
                 <a href="{{ pool.url()? }}/delete">Delete</a>
             </li>
+            {%- endif -%}
         </ul>
     </nav>
 

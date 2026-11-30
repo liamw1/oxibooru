@@ -211,6 +211,7 @@ struct SummaryPageTemplate(TagPage<TagInfo>);
 #[derive(Template)]
 #[template(path = "pages/tag/summary.html", block = "tag")]
 struct SummaryFragmentTemplate {
+    ctx: Ctx,
     active_tag_tab: TagTab,
     tag: TagInfo,
 }
@@ -222,6 +223,7 @@ async fn summary_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebRes
     } else {
         let tag = get_tag(ctx.clone(), path, SUMMARY_FIELDS.into()).await?;
         SummaryFragmentTemplate {
+            ctx,
             active_tag_tab: TagTab::Summary,
             tag,
         }
@@ -407,6 +409,7 @@ struct DeletePageTemplate(TagPage<DeletePathForm>);
 #[derive(Template)]
 #[template(path = "pages/tag/delete.html", block = "tag")]
 struct DeleteFragmentTemplate {
+    ctx: Ctx,
     active_tag_tab: TagTab,
     tag: DeletePathForm,
     message: Message,
@@ -428,6 +431,7 @@ async fn delete_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResu
     } else {
         let tag = get_tag(ctx.clone(), path, DELETE_FIELDS.into()).await?;
         DeleteFragmentTemplate {
+            ctx,
             active_tag_tab: TagTab::Delete,
             tag: DeletePathForm::initialize(&tag)?,
             message: Message::None,
@@ -457,6 +461,7 @@ async fn delete_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: DeletePath
                 DeletePageTemplate(page_info).render()
             } else {
                 DeleteFragmentTemplate {
+                    ctx,
                     active_tag_tab: TagTab::Delete,
                     tag: form,
                     message,

@@ -112,6 +112,20 @@ impl Context {
         self.client.rank >= self.config.privileges()[action]
     }
 
+    pub fn can_edit_comment(&self, comment: &CommentInfo) -> Result<bool, NotRequested> {
+        comment.author().map(|author| {
+            self.has_privilege(Action::CommentEditOwn)
+                && (self.is_client(author) || self.has_privilege(Action::CommentEditAny))
+        })
+    }
+
+    pub fn can_delete_comment(&self, comment: &CommentInfo) -> Result<bool, NotRequested> {
+        comment.author().map(|author| {
+            self.has_privilege(Action::CommentDeleteOwn)
+                && (self.is_client(author) || self.has_privilege(Action::CommentDeleteAny))
+        })
+    }
+
     pub fn can_edit_posts(&self) -> bool {
         self.has_privilege(Action::PostEditContent)
             || self.has_privilege(Action::PostEditDescription)
@@ -129,9 +143,9 @@ impl Context {
 
     pub fn can_edit_pools(&self) -> bool {
         self.has_privilege(Action::PoolEditName)
-            | self.has_privilege(Action::PoolEditCategory)
-            | self.has_privilege(Action::PoolEditDescription)
-            | self.has_privilege(Action::PoolEditPost)
+            || self.has_privilege(Action::PoolEditCategory)
+            || self.has_privilege(Action::PoolEditDescription)
+            || self.has_privilege(Action::PoolEditPost)
     }
 
     pub fn can_edit_pool_categories(&self) -> bool {
@@ -144,10 +158,10 @@ impl Context {
 
     pub fn can_edit_tags(&self) -> bool {
         self.has_privilege(Action::TagEditName)
-            | self.has_privilege(Action::TagEditCategory)
-            | self.has_privilege(Action::TagEditDescription)
-            | self.has_privilege(Action::TagEditImplication)
-            | self.has_privilege(Action::TagEditSuggestion)
+            || self.has_privilege(Action::TagEditCategory)
+            || self.has_privilege(Action::TagEditDescription)
+            || self.has_privilege(Action::TagEditImplication)
+            || self.has_privilege(Action::TagEditSuggestion)
     }
 
     pub fn can_edit_tag_categories(&self) -> bool {
@@ -159,19 +173,24 @@ impl Context {
             || self.has_privilege(Action::TagCategorySetDefault)
     }
 
-    pub fn can_edit_comment(&self, comment: &CommentInfo) -> Result<bool, NotRequested> {
-        comment.author().map(|author| {
-            self.has_privilege(Action::CommentView)
-                && self.has_privilege(Action::CommentEditOwn)
-                && (self.is_client(author) || self.has_privilege(Action::CommentEditAny))
-        })
+    pub fn can_edit_user(&self, name: &str) -> bool {
+        const FIELD_PRIVILEGES: [(Action, Action); 5] = [
+            (Action::UserEditSelfName, Action::UserEditAnyName),
+            (Action::UserEditSelfPass, Action::UserEditAnyPass),
+            (Action::UserEditSelfEmail, Action::UserEditAnyEmail),
+            (Action::UserEditSelfAvatar, Action::UserEditAnyAvatar),
+            (Action::UserEditSelfRank, Action::UserEditAnyRank),
+        ];
+        
+        let is_self = self.is_client(Some(name));
+        FIELD_PRIVILEGES
+            .into_iter()
+            .any(|(edit_self, edit_any)| self.has_privilege(edit_self) && (is_self || self.has_privilege(edit_any)))
     }
 
-    pub fn can_delete_comment(&self, comment: &CommentInfo) -> Result<bool, NotRequested> {
-        comment.author().map(|author| {
-            self.has_privilege(Action::CommentDeleteOwn) && self.is_client(author)
-                || self.has_privilege(Action::CommentDeleteAny)
-        })
+    pub fn can_delete_user(&self, name: &str) -> bool {
+        self.has_privilege(Action::UserDeleteSelf)
+            && (self.is_client(Some(name)) || self.has_privilege(Action::UserDeleteAny))
     }
 
     /// Returns error if client cannot perform given `action`.
