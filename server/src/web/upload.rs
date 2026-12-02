@@ -120,7 +120,7 @@ async fn parse_form(ctx: &Ctx, mut multipart: Multipart) -> ApiResult<ParsedForm
 }
 
 fn add_to_queue(ctx: &Ctx, form: &mut UploadForm, new_files: Vec<(String, SavedFile)>) {
-    let anonymous = ctx.client.id.is_none();
+    let anonymous = ctx.client.is_anon();
     for (name, saved_file) in new_files {
         form.push_upload(Uploadable::new(name, saved_file.into(), anonymous));
     }
@@ -239,7 +239,7 @@ async fn create_post(ctx: &Ctx, uploadable: &Uploadable, token: UploadToken) -> 
         source: uploadable.source.clone(),
         description: None,
         relations: (!relations.is_empty()).then_some(relations),
-        anonymous: Some(uploadable.anonymous || ctx.client.id.is_none()),
+        anonymous: Some(uploadable.anonymous || ctx.client.is_anon()),
         tags: (!tags.is_empty()).then_some(tags),
         notes: None,
         flags: None,

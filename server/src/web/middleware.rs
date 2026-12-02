@@ -1,17 +1,58 @@
-use crate::api::error::ApiError;
+use crate::api::error::{ApiError, ApiResult};
 use crate::app::AppState;
+use crate::auth::session;
+use crate::auth::session::{SESSION_COOKIE, Session};
 use crate::config::Action;
 use crate::extract::Ctx;
 use crate::web::{Html, Tab, WebError};
 use askama::Template;
 use axum::extract::{Request, State};
-use axum::http::header::{HOST, ORIGIN};
+use axum::http::header::{HOST, ORIGIN, SET_COOKIE};
 use axum::http::{HeaderMap, Method};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use axum_extra::extract::CookieJar;
 use std::sync::Arc;
 use std::time::Duration;
 use url::Url;
+
+pub async fn session(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    mut req: Request,
+    next: Next,
+) -> ApiResult<Response> {
+    let token = jar.get(SESSION_COOKIE).map(|cookie| cookie.value().to_owned());
+    let Session {
+        client,
+        client_user,
+        refresh_cookie,
+    } = if let Some(token) = token.as_deref() {
+        let mut conn = state.connection_pool.get().await?;
+        session::authenticate(conn.as_mut(), &state.config, token)?
+    } else {
+        Session::anon()
+    };
+
+    req.extensions_mut().insert(client);
+    req.extensions_mut().insert(client_user);
+    let response = next.run(req).await;
+
+    let Some(token) = token else {
+        return Ok(response);
+    };
+    if sets_session_cookie(&response) {
+        return Ok(response);
+    }
+    let jar = if client.is_anon() {
+        jar.remove(session::removal_cookie())
+    } else if refresh_cookie {
+        jar.add(session::cookie(&state.config, token, true))
+    } else {
+        return Ok(response);
+    };
+    Ok((jar, response).into_response())
+}
 
 pub async fn cross_origin_protection(State(state): State<AppState>, req: Request, next: Next) -> Response {
     if is_same_origin_request(req.method(), req.headers(), state.config.domain.as_deref()) {
@@ -61,6 +102,16 @@ struct ErrorTemplate {
     ctx: Ctx,
     active_tab: Tab,
     error: String,
+}
+
+fn sets_session_cookie(response: &Response) -> bool {
+    response
+        .headers()
+        .get_all(SET_COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .filter_map(|value| value.split_once('='))
+        .any(|(name, _)| name.trim() == SESSION_COOKIE)
 }
 
 fn is_same_origin_request(method: &Method, headers: &HeaderMap, configured_domain: Option<&str>) -> bool {

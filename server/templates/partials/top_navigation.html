@@ -59,7 +59,7 @@
         </li>
         {% endif %}
 
-        {% if ctx.client.id.is_some() %}
+        {% if !ctx.client.is_anon() %}
         <li data-name="account" {% if active_tab==Tab::Account %} class="active" {% endif %}>
             <a href="user/test_user"> {# TODO: Generalize #}
                 <span class="text">Account</span>

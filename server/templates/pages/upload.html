@@ -181,8 +181,8 @@
                                 {% endif %}
                                 <label>
                                     <input type="checkbox" name="uploads[{{ i }}][anonymous]" {% if uploadable.anonymous
-                                        || ctx.client.id.is_none() %} checked {% endif %} {% if ctx.client.id.is_none()
-                                        || state==QueueState::Uploading %} disabled {% endif %}>
+                                        || ctx.client.is_anon() %} checked {% endif %} {% if ctx.client.is_anon() ||
+                                        state==QueueState::Uploading %} disabled {% endif %}>
                                     <span class="checkbox">Upload anonymously</span>
                                 </label>
                             </div>

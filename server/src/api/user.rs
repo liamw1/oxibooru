@@ -368,7 +368,7 @@ struct Multipart<T> {
 async fn create_impl(ctx: Ctx, params: ResourceParams<Field>, body: UserCreateBody) -> ApiResult<Json<UserInfo>> {
     ctx.verify_privilege(Action::UserCreateSelf)?;
 
-    let creating_self = ctx.client.id.is_none();
+    let creating_self = ctx.client.is_anon();
     if !creating_self {
         ctx.verify_privilege(Action::UserCreateAny)?;
     }

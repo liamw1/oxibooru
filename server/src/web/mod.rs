@@ -2,7 +2,7 @@ use crate::api::error::ApiError;
 use crate::app::AppState;
 use crate::extract::{Form, HxRequest, Path};
 use crate::resource::NotRequested;
-use crate::{api, string};
+use crate::string;
 use axum::Router;
 use axum::extract::{DefaultBodyLimit, FromRequest, FromRequestParts, Request};
 use axum::http::StatusCode;
@@ -145,7 +145,7 @@ pub fn routes(state: AppState) -> Router {
         .merge(user::routes())
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::cross_origin_protection))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::convert_error))
-        .route_layer(axum::middleware::from_fn_with_state(state.clone(), api::middleware::auth))
+        .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::session))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::slow))
         .nest_service("/data", ServeDir::new(&data_dir))
         .nest_service("/static", ServeDir::new(&static_dir))

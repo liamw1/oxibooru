@@ -278,6 +278,16 @@ diesel::table! {
 }
 
 diesel::table! {
+    user_session (id) {
+        id -> Bytea,
+        user_id -> Int8,
+        persistent -> Bool,
+        creation_time -> Timestamptz,
+        last_usage_time -> Timestamptz,
+    }
+}
+
+diesel::table! {
     user_statistics (user_id) {
         user_id -> Int8,
         comment_count -> Int8,
@@ -328,6 +338,7 @@ diesel::joinable!(tag -> tag_category (category_id));
 diesel::joinable!(tag_category_statistics -> tag_category (category_id));
 diesel::joinable!(tag_name -> tag (tag_id));
 diesel::joinable!(tag_statistics -> tag (tag_id));
+diesel::joinable!(user_session -> user (user_id));
 diesel::joinable!(user_statistics -> user (user_id));
 diesel::joinable!(user_token -> user (user_id));
 
@@ -360,6 +371,7 @@ diesel::allow_tables_to_appear_in_same_query!(
     tag_statistics,
     tag_suggestion,
     user,
+    user_session,
     user_statistics,
     user_token,
 );

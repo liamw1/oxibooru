@@ -7,7 +7,7 @@ use diesel::sql_types::Timestamptz;
 use serde::{Deserialize, Serialize};
 use std::borrow::Borrow;
 use std::fmt::{Display, Formatter};
-use std::ops::{Deref, DerefMut, Sub};
+use std::ops::{Add, Deref, DerefMut, Sub};
 use time::error::ComponentRange;
 use time::format_description::well_known::Rfc3339;
 use time::serde::rfc3339;
@@ -101,6 +101,13 @@ impl Deref for DateTime {
 impl DerefMut for DateTime {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.0
+    }
+}
+
+impl Add<Duration> for DateTime {
+    type Output = DateTime;
+    fn add(self, rhs: Duration) -> Self::Output {
+        DateTime(self.0 + rhs)
     }
 }
 
