@@ -1,7 +1,6 @@
 use crate::api::error::{ApiError, ApiResult};
 use crate::app::AppState;
 use crate::auth::{Client as AuthClient, header};
-use crate::model::enums::UserRank;
 use crate::resource::field::Mask;
 use crate::resource::snapshot::{Field, SnapshotInfo};
 use crate::schema::snapshot;
@@ -40,7 +39,7 @@ pub async fn auth(State(state): State<AppState>, mut request: Request, next: Nex
         let auth_str = auth_value.to_str()?;
         header::authenticate_user(&state, auth_str).await
     } else {
-        Ok((AuthClient::new(None, UserRank::Anonymous), None))
+        Ok((AuthClient::anon(), None))
     }?;
 
     // If client is not anonymous and query contains "bump-login", update login time

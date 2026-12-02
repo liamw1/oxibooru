@@ -1,5 +1,6 @@
+use crate::content::hash::Checksum;
 use crate::model::enums::{AvatarStyle, UserRank};
-use crate::schema::{user, user_token};
+use crate::schema::{user, user_session, user_token};
 use crate::string::{LargeString, SecretString, SmallString};
 use crate::time::DateTime;
 use diesel::pg::Pg;
@@ -48,6 +49,15 @@ pub struct NewUserToken<'a> {
     pub note: Option<&'a str>,
     pub enabled: bool,
     pub expiration_time: Option<DateTime>,
+}
+
+#[derive(Insertable)]
+#[diesel(table_name = user_session)]
+#[diesel(check_for_backend(Pg))]
+pub struct NewUserSession {
+    pub id: Checksum,
+    pub user_id: i64,
+    pub persistent: bool,
 }
 
 #[derive(AsChangeset, Associations, Identifiable, Queryable, Selectable)]

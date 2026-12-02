@@ -3,7 +3,7 @@ use crate::filesystem::Directory;
 use crate::model::enums::MimeType;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use blake3::KEY_LEN;
+use blake3::{Hash, KEY_LEN};
 use diesel::deserialize::FromSql;
 use diesel::expression::AsExpression;
 use diesel::pg::{Pg, PgValue};
@@ -141,6 +141,12 @@ impl<const N: usize> AsRef<[u8]> for GenericChecksum<N> {
 impl<const N: usize> From<[u8; N]> for GenericChecksum<N> {
     fn from(value: [u8; N]) -> Self {
         Self(value)
+    }
+}
+
+impl From<Hash> for Checksum {
+    fn from(value: Hash) -> Self {
+        Self(value.into())
     }
 }
 
