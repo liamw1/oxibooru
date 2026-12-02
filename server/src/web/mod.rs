@@ -42,6 +42,8 @@ mod user;
 #[error(transparent)]
 pub enum WebError {
     Api(#[from] crate::api::error::ApiError),
+    #[error("Cross-origin request blocked")]
+    CrossOrigin,
     Template(#[from] askama::Error),
     Url(#[from] UrlSerializeError),
 }
@@ -50,6 +52,7 @@ impl WebError {
     fn status_code(&self) -> StatusCode {
         match self {
             Self::Api(err) => err.status_code(),
+            Self::CrossOrigin => StatusCode::FORBIDDEN,
             Self::Template(_) | Self::Url(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -140,6 +143,7 @@ pub fn routes(state: AppState) -> Router {
         .merge(tag_category::routes())
         .merge(upload::routes(upload_limit))
         .merge(user::routes())
+        .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::cross_origin_protection))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::convert_error))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), api::middleware::auth))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::slow))
