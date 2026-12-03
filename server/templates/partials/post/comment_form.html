@@ -12,7 +12,7 @@
             {% endif %}
         </div>
 
-        {% let draft = web::comment::new_draft(comment_state) %}
+        {% let draft = web::comment::new_draft(comment_state.as_ref()) %}
         <div class="comment">
             <header>
                 <nav class="edit tabs active">

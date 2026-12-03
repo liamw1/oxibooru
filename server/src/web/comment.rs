@@ -88,7 +88,7 @@ impl CommentState {
     }
 }
 
-pub fn new_draft(state: &Option<CommentState>) -> Option<&NewDraft> {
+pub fn new_draft(state: Option<&CommentState>) -> Option<&NewDraft> {
     match state {
         Some(CommentState::Create(draft)) => Some(draft),
         _ => None,

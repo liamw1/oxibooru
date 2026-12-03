@@ -2,13 +2,20 @@ use crate::auth::Client;
 use crate::config::Config;
 use crate::content::hash::Checksum;
 use crate::model::enums::{AvatarStyle, UserRank};
+use crate::model::user::NewUserSession;
 use crate::resource::user::MicroUser;
 use crate::schema::{user, user_session};
 use crate::string::{SmallString, lower};
 use crate::time::DateTime;
 use crate::update;
+use argon2::password_hash::rand_core::{OsRng, RngCore};
 use axum_extra::extract::cookie::{Cookie, SameSite};
-use diesel::{ExpressionMethods, OptionalExtension, PgConnection, QueryDsl, QueryResult, Queryable, RunQueryDsl};
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use diesel::{
+    BoolExpressionMethods, ExpressionMethods, Insertable, OptionalExtension, PgConnection, QueryDsl, QueryResult,
+    Queryable, RunQueryDsl,
+};
 use time::Duration;
 
 pub const SESSION_COOKIE: &str = "session";
@@ -27,6 +34,40 @@ impl Session {
             refresh_cookie: false,
         }
     }
+}
+
+pub fn create(conn: &mut PgConnection, user_id: i64, persistent: bool) -> QueryResult<String> {
+    let mut bytes = [0; 32];
+    OsRng.fill_bytes(&mut bytes);
+    let token = URL_SAFE_NO_PAD.encode(bytes);
+
+    NewUserSession {
+        id: hash(&token),
+        user_id,
+        persistent,
+    }
+    .insert_into(user_session::table)
+    .execute(conn)?;
+    Ok(token)
+}
+
+pub fn revoke(conn: &mut PgConnection, token: &str) -> QueryResult<()> {
+    diesel::delete(user_session::table.find(hash(token))).execute(conn)?;
+    Ok(())
+}
+
+pub fn delete_expired(conn: &mut PgConnection) -> QueryResult<()> {
+    let now = DateTime::now();
+    let past_max_lifetime = user_session::creation_time.le(now - MAX_LIFETIME);
+    let persistent_idle = user_session::persistent
+        .eq(true)
+        .and(user_session::last_usage_time.le(now - PERSISTENT_IDLE_LIFETIME));
+    let transient_idle = user_session::persistent
+        .eq(false)
+        .and(user_session::last_usage_time.le(now - TRANSIENT_IDLE_LIFETIME));
+    diesel::delete(user_session::table.filter(past_max_lifetime.or(persistent_idle).or(transient_idle)))
+        .execute(conn)?;
+    Ok(())
 }
 
 pub fn authenticate(conn: &mut PgConnection, config: &Config, token: &str) -> QueryResult<Session> {
@@ -92,6 +133,7 @@ pub fn removal_cookie() -> Cookie<'static> {
     Cookie::build(SESSION_COOKIE).path("/").build() // TODO: Adjust to base URL
 }
 
+// TODO: Make these configurable
 const TRANSIENT_IDLE_LIFETIME: Duration = Duration::days(1);
 const PERSISTENT_IDLE_LIFETIME: Duration = Duration::days(30);
 const MAX_LIFETIME: Duration = Duration::days(365);

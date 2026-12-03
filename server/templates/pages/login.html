@@ -5,25 +5,37 @@
 {% block main %}
 <div class="content-wrapper" id="login">
     <h1>Log in</h1>
-    <form>
+    <form method="post" action="login">
+        {% if let Some(next) = next %}
+        <input type="hidden" name="next" value="{{ next }}">
+        {% endif %}
         <ul class="input">
             <li>
                 <label>User name</label>
-                <input type="text" name="name" required pattern="{{ ctx.config.regex(RegexType::Username) }}">
+                <input type="text" name="name" value="{{ name }}" autocomplete="username" required
+                    pattern="{{ ctx.config.regex(RegexType::Username) }}">
             </li>
             <li>
                 <label>Password</label>
-                <input type="password" name="password" required pattern="{{ ctx.config.regex(RegexType::Password) }}">
+                <input type="password" name="password" autocomplete="current-password" required
+                    pattern="{{ ctx.config.regex(RegexType::Password) }}">
             </li>
             <li>
                 <label>
-                    <input id="remember-user" name="remember-user" type="checkbox">
+                    <input id="remember-user" name="remember-user" type="checkbox" value="true" {% if remember_user
+                        %}checked{% endif %}>
                     <span class="checkbox">Remember me</span>
                 </label>
             </li>
         </ul>
 
-        <div class="messages"></div>
+        <div class="messages">
+            {% match message %}
+            {% when Message::Error(err) %}
+            <div class="message error">{{ err }}</div>
+            {% when Message::None | Message::Success(_) | Message::Attention %}
+            {% endmatch %}
+        </div>
 
         <div class="buttons">
             <input type="submit" value="Log in">

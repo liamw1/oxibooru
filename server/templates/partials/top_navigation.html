@@ -59,17 +59,19 @@
         </li>
         {% endif %}
 
-        {% if !ctx.client.is_anon() %}
+        {% if let Some(client_user) = ctx.client_user %}
         <li data-name="account" {% if active_tab==Tab::Account %} class="active" {% endif %}>
-            <a href="user/test_user"> {# TODO: Generalize #}
+            <a href="user/{{ client_user.name }}">
                 <span class="text">Account</span>
             </a>
         </li>
         {#- -#}
         <li data-name="logout">
-            <a href="logout">
-                <span class="text">Logout</span>
-            </a>
+            <form method="post" action="logout">
+                <button class="link">
+                    <span class="text">Logout</span>
+                </button>
+            </form>
         </li>
         {%- else -%}
         {%- if ctx.has_privilege(Action::UserCreateSelf) -%}

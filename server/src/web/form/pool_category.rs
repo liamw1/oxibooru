@@ -69,7 +69,7 @@ impl Row {
         }
     }
 
-    pub fn initialize(info: PoolCategoryInfo) -> Result<Self, NotRequested> {
+    pub fn initialize(info: &PoolCategoryInfo) -> Result<Self, NotRequested> {
         Ok(Self {
             version: Some(info.version()?),
             name: FormField::from(info.name()?.clone()),
@@ -134,8 +134,8 @@ pub struct ListForm {
 }
 
 impl ListForm {
-    pub fn initialize(categories: Vec<PoolCategoryInfo>) -> Result<BTreeMap<i64, Row>, NotRequested> {
-        let mut rows = categories.into_iter().map(Row::initialize).collect::<Result<Vec<_>, _>>()?;
+    pub fn initialize(categories: &[PoolCategoryInfo]) -> Result<BTreeMap<i64, Row>, NotRequested> {
+        let mut rows = categories.iter().map(Row::initialize).collect::<Result<Vec<_>, _>>()?;
         rows.sort_by_cached_key(|row| row.name.current().to_lowercase());
         Ok((0..).zip(rows).collect())
     }

@@ -71,7 +71,7 @@ impl Row {
         }
     }
 
-    pub fn initialize(info: TagCategoryInfo) -> Result<Self, NotRequested> {
+    pub fn initialize(info: &TagCategoryInfo) -> Result<Self, NotRequested> {
         Ok(Self {
             version: Some(info.version()?),
             name: FormField::from(info.name()?.clone()),
@@ -139,10 +139,10 @@ pub struct ListForm {
 }
 
 impl ListForm {
-    pub fn initialize(categories: Vec<TagCategoryInfo>) -> Result<BTreeMap<i64, Row>, NotRequested> {
+    pub fn initialize(categories: &[TagCategoryInfo]) -> Result<BTreeMap<i64, Row>, NotRequested> {
         (0..)
             .zip(categories)
-            .map(|(index, info)| Row::initialize(info).map(|row| (index, row)))
+            .map(|(index, info)| Row::initialize(&info).map(|row| (index, row)))
             .collect()
     }
 

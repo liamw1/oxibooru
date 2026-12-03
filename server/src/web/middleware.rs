@@ -3,8 +3,8 @@ use crate::app::AppState;
 use crate::auth::session;
 use crate::auth::session::{SESSION_COOKIE, Session};
 use crate::config::Action;
-use crate::extract::Ctx;
-use crate::web::{Html, Tab, WebError};
+use crate::extract::{Ctx, HxRequest};
+use crate::web::{self, Html, Tab, WebError};
 use askama::Template;
 use axum::extract::{Request, State};
 use axum::http::header::{HOST, ORIGIN, SET_COOKIE};
@@ -12,6 +12,7 @@ use axum::http::{HeaderMap, Method};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum_extra::extract::CookieJar;
+use percent_encoding::NON_ALPHANUMERIC;
 use std::sync::Arc;
 use std::time::Duration;
 use url::Url;
@@ -62,8 +63,28 @@ pub async fn cross_origin_protection(State(state): State<AppState>, req: Request
     }
 }
 
-pub async fn convert_error(ctx: Ctx, req: Request, next: Next) -> Response {
+pub async fn convert_error(ctx: Ctx, hx: HxRequest, jar: CookieJar, req: Request, next: Next) -> Response {
+    let return_path = (req.method() == Method::GET)
+        .then(|| req.uri().path_and_query())
+        .flatten()
+        .map(|path| path.as_str().to_owned());
     let response = next.run(req).await;
+
+    let api_error = response
+        .extensions()
+        .get::<Arc<ApiError>>()
+        .map(AsRef::as_ref)
+        .or_else(|| match response.extensions().get::<Arc<WebError>>().map(AsRef::as_ref) {
+            Some(WebError::Api(err)) => Some(err),
+            _ => None,
+        });
+    if ctx.client.is_anon() && matches!(api_error, Some(ApiError::InsufficientPrivileges | ApiError::NotLoggedIn)) {
+        let login_url = match return_path {
+            Some(path) => format!("/login?next={}", percent_encoding::utf8_percent_encode(&path, NON_ALPHANUMERIC)),
+            None => String::from("/login"),
+        };
+        return web::plain_redirect(&login_url, hx, jar);
+    }
 
     let error_string = response
         .extensions()
