@@ -582,10 +582,6 @@ input[type=file]:focus+.file-dropper,
     color: var(--inactive-link-color-darktheme);
 }
 
-.anticomplete {
-    display: none;
-}
-
 .visually-hidden {
     position: absolute;
     width: 1px;

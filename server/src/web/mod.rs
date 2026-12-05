@@ -249,8 +249,9 @@ where
     }
 }
 
-fn plain_redirect(relative_url: &str, hx: HxRequest, jar: CookieJar) -> Response {
+fn redirect(relative_url: &str, hx: HxRequest, jar: CookieJar) -> Response {
     // TODO: Generate using base URL
+    // TODO: Sanitize relative_url, since htmx assigns HX-Redirect to location.href unchecked (javascript: URLs would execute)
     if hx.full_page() {
         (jar, Redirect::to(relative_url)).into_response()
     } else {
@@ -258,8 +259,8 @@ fn plain_redirect(relative_url: &str, hx: HxRequest, jar: CookieJar) -> Response
     }
 }
 
-fn redirect(relative_url: &str, hx: HxRequest, jar: CookieJar, message: &str) -> Response {
-    plain_redirect(relative_url, hx, with_flash(jar, message))
+fn redirect_with_message(relative_url: &str, hx: HxRequest, jar: CookieJar, message: &str) -> Response {
+    redirect(relative_url, hx, with_flash(jar, message))
 }
 
 fn with_flash(jar: CookieJar, message: &str) -> CookieJar {

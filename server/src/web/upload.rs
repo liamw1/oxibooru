@@ -295,7 +295,7 @@ fn posts_redirect(hx: HxRequest, jar: CookieJar) -> Response {
     if hx.htmx() {
         (web::with_flash(jar, UPLOADED_MESSAGE), [("HX-Location", POSTS_URL)], "").into_response()
     } else {
-        web::redirect(POSTS_URL, hx, jar, UPLOADED_MESSAGE)
+        web::redirect_with_message(POSTS_URL, hx, jar, UPLOADED_MESSAGE)
     }
 }
 

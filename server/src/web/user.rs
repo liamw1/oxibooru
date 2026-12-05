@@ -243,7 +243,7 @@ async fn delete_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: DeletePath
             } else {
                 "/"
             };
-            Ok(web::redirect(redirect_url, hx, jar, DELETED_MESSAGE))
+            Ok(web::redirect_with_message(redirect_url, hx, jar, DELETED_MESSAGE))
         }
         Err(err) => {
             let page_info = UserPage {

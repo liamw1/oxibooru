@@ -215,15 +215,23 @@ nav.buttons ul li {
     display: inline-block;
 }
 
-nav.buttons ul li a {
+nav.buttons ul li a,
+nav.buttons ul li button.link {
     padding: 0 1.2em;
 }
 
-nav.buttons ul li:not(.active) a {
+nav.buttons ul li form {
+    display: inline;
+    width: auto;
+}
+
+nav.buttons ul li:not(.active) a,
+nav.buttons ul li:not(.active) button.link {
     color: var(--inactive-link-color);
 }
 
-nav.buttons ul li:hover:not(.active) a {
+nav.buttons ul li:hover:not(.active) a,
+nav.buttons ul li:hover:not(.active) button.link {
     color: var(--text-color);
 }
 
@@ -251,7 +259,8 @@ nav#top-navigation ul li {
     float: left;
 }
 
-nav#top-navigation ul li a {
+nav#top-navigation ul li a,
+nav#top-navigation ul li button.link {
     padding: 0 1.5em;
 }
 
@@ -289,9 +298,15 @@ nav#top-navigation ul #mobile-navigation-toggle .toggle-icon {
         float: none;
     }
 
-    nav#top-navigation ul li a {
+    nav#top-navigation ul li a,
+    nav#top-navigation ul li button.link {
         display: block;
         padding: 0 1em;
+    }
+
+    nav#top-navigation ul li button.link {
+        width: 100%;
+        text-align: left;
     }
 
     nav#top-navigation ul #mobile-navigation-toggle {
@@ -327,11 +342,13 @@ nav#top-navigation .thumbnail {
     }
 }
 
-.darktheme nav.buttons ul li:not(.active) a {
+.darktheme nav.buttons ul li:not(.active) a,
+.darktheme nav.buttons ul li:not(.active) button.link {
     color: var(--inactive-link-color-darktheme);
 }
 
-.darktheme nav.buttons ul li:hover:not(.active) a {
+.darktheme nav.buttons ul li:hover:not(.active) a,
+.darktheme nav.buttons ul li:hover:not(.active) button.link {
     color: var(--text-color-darktheme);
 }
 

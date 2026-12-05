@@ -48,7 +48,7 @@ struct ListFragmentTemplate(ListPage);
 
 async fn get_rows(ctx: Ctx) -> WebResult<BTreeMap<i64, Row>> {
     let Json(response) = api::pool_category::list(ctx, Query(LIST_FIELDS.into())).await?;
-    ListForm::initialize(response.results).map_err(WebError::from)
+    ListForm::initialize(&response.results).map_err(WebError::from)
 }
 
 fn render(page: ListPage, hx: HxRequest) -> WebResult<Html> {
@@ -88,7 +88,7 @@ async fn save_rows(ctx: &Ctx, rows: &mut BTreeMap<i64, Row>) -> WebResult<Vec<Sa
         };
 
         match result {
-            Ok(Json(info)) => *row = Row::initialize(info)?,
+            Ok(Json(info)) => *row = Row::initialize(&info)?,
             Err(err) => errors.push((row.name.current().clone(), err)),
         }
     }
@@ -143,7 +143,7 @@ async fn list_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, Form(mut form): Fo
             errors = save_rows(&ctx, &mut form.categories).await?;
             if errors.is_empty() {
                 if !hx.htmx() {
-                    return Ok(web::redirect("/pool-categories", hx, jar, SAVED_MESSAGE));
+                    return Ok(web::redirect_with_message("/pool-categories", hx, jar, SAVED_MESSAGE));
                 }
                 form.categories = get_rows(ctx.clone()).await?;
                 Message::Success(SAVED_MESSAGE.into())

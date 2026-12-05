@@ -77,26 +77,29 @@ async fn basic_access_authentication(
     credentials: &str,
 ) -> Result<(Client, Option<MicroUser>), AuthenticationError> {
     let (username, password) = decode_credentials(credentials)?;
-    let (user_id, name, lowercase_name, avatar_style, rank, password_hash): (_, _, SmallString, _, _, String) = {
+    let user: Option<(_, _, SmallString, _, _, String)> = {
         let mut conn = state.connection_pool.get().await?;
-
-        // For security reasons, don't give any indication to the user if it was the password
-        // or the username that was incorrect.
         user::table
             .select((user::id, user::name, lower(user::name), user::avatar_style, user::rank, user::password_hash))
             .filter(user::name.eq(username))
             .first(conn.as_mut())
             .optional()?
-            .ok_or(AuthenticationError::UsernamePasswordMismatch)
-    }?;
-    let client_user = MicroUser::new(&state.config, name, &lowercase_name, avatar_style);
+    };
+
+    // For security reasons, don't give any indication to the user if it was the password
+    // or the username that was incorrect.
     tokio::task::spawn_blocking({
         let config = Arc::clone(&state.config);
         move || {
-            auth::password::is_valid_password(&config, &password_hash, &password)
-                .is_ok()
-                .then_some((Client::new(Some(user_id), rank), Some(client_user)))
-                .ok_or(AuthenticationError::UsernamePasswordMismatch)
+            let password_hash = user.as_ref().map(|(.., password_hash)| password_hash.as_str());
+            let is_valid = auth::password::verify_login(&config, password_hash, &password);
+            match user {
+                Some((user_id, name, lowercase_name, avatar_style, rank, _)) if is_valid => {
+                    let client_user = MicroUser::new(&config, name, &lowercase_name, avatar_style);
+                    Ok((Client::new(Some(user_id), rank), Some(client_user)))
+                }
+                _ => Err(AuthenticationError::UsernamePasswordMismatch),
+            }
         }
     })
     .await

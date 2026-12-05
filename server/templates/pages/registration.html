@@ -6,23 +6,20 @@
 <div class="content-wrapper" id="user-registration">
     <h1>Registration</h1>
     <form>
-        <input class="anticomplete" type="text" name="fakeuser">
-        <input class="anticomplete" type="password" name="fakepass">
-
         <ul class="input">
             <li>
                 <label>User name</label>
-                <input type="text" name="name" placeholder="letters, digits, _, -" required
-                    patttern="{{ ctx.config.regex(RegexType::Username) }}">
+                <input type="text" name="name" placeholder="letters, digits, _, -" autocomplete="username" required
+                    pattern="{{ ctx.config.regex(RegexType::Username) }}">
             </li>
             <li>
                 <label>Password</label>
-                <input type="password" name="password" placeholder="5+ characters" required
+                <input type="password" name="password" placeholder="5+ characters" autocomplete="new-password" required
                     pattern="{{ ctx.config.regex(RegexType::Password) }}">
             </li>
             <li>
                 <label>Email</label>
-                <input type="email" name="email" placeholder="optional">
+                <input type="email" name="email" placeholder="optional" autocomplete="email">
                 <p class="hint">
                     Used for password reminder and to show a <a href="https://gravatar.com">Gravatar</a>.
                     Leave blank for random Gravatar.

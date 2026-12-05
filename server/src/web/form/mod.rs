@@ -6,6 +6,7 @@ use std::ops::Deref;
 use strum::Display;
 
 pub mod comment;
+pub mod login;
 pub mod pool;
 pub mod pool_category;
 pub mod post;
