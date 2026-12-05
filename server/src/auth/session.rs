@@ -37,6 +37,9 @@ impl Session {
 }
 
 pub fn create(conn: &mut PgConnection, user_id: i64, persistent: bool) -> QueryResult<String> {
+    delete_expired(conn)?;
+    update::user::last_login_time(conn, user_id)?;
+
     let mut bytes = [0; 32];
     OsRng.fill_bytes(&mut bytes);
     let token = URL_SAFE_NO_PAD.encode(bytes);
@@ -53,20 +56,6 @@ pub fn create(conn: &mut PgConnection, user_id: i64, persistent: bool) -> QueryR
 
 pub fn revoke(conn: &mut PgConnection, token: &str) -> QueryResult<()> {
     diesel::delete(user_session::table.find(hash(token))).execute(conn)?;
-    Ok(())
-}
-
-pub fn delete_expired(conn: &mut PgConnection) -> QueryResult<()> {
-    let now = DateTime::now();
-    let past_max_lifetime = user_session::creation_time.le(now - MAX_LIFETIME);
-    let persistent_idle = user_session::persistent
-        .eq(true)
-        .and(user_session::last_usage_time.le(now - PERSISTENT_IDLE_LIFETIME));
-    let transient_idle = user_session::persistent
-        .eq(false)
-        .and(user_session::last_usage_time.le(now - TRANSIENT_IDLE_LIFETIME));
-    diesel::delete(user_session::table.filter(past_max_lifetime.or(persistent_idle).or(transient_idle)))
-        .execute(conn)?;
     Ok(())
 }
 
@@ -162,4 +151,18 @@ fn expiration_time(persistent: bool, creation_time: DateTime, last_usage_time: D
     let idle_expiration = last_usage_time + idle_lifetime;
     let max_expiration = creation_time + MAX_LIFETIME;
     std::cmp::min(idle_expiration, max_expiration)
+}
+
+fn delete_expired(conn: &mut PgConnection) -> QueryResult<()> {
+    let now = DateTime::now();
+    let past_max_lifetime = user_session::creation_time.le(now - MAX_LIFETIME);
+    let persistent_idle = user_session::persistent
+        .eq(true)
+        .and(user_session::last_usage_time.le(now - PERSISTENT_IDLE_LIFETIME));
+    let transient_idle = user_session::persistent
+        .eq(false)
+        .and(user_session::last_usage_time.le(now - TRANSIENT_IDLE_LIFETIME));
+    diesel::delete(user_session::table.filter(past_max_lifetime.or(persistent_idle).or(transient_idle)))
+        .execute(conn)?;
+    Ok(())
 }

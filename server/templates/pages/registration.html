@@ -5,12 +5,12 @@
 {% block main %}
 <div class="content-wrapper" id="user-registration">
     <h1>Registration</h1>
-    <form>
+    <form method="post" action="register">
         <ul class="input">
             <li>
                 <label>User name</label>
-                <input type="text" name="name" placeholder="letters, digits, _, -" autocomplete="username" required
-                    pattern="{{ ctx.config.regex(RegexType::Username) }}">
+                <input type="text" name="name" value="{{ name }}" placeholder="letters, digits, _, -"
+                    autocomplete="username" required pattern="{{ ctx.config.regex(RegexType::Username) }}">
             </li>
             <li>
                 <label>Password</label>
@@ -19,7 +19,7 @@
             </li>
             <li>
                 <label>Email</label>
-                <input type="email" name="email" placeholder="optional" autocomplete="email">
+                <input type="email" name="email" value="{{ email }}" placeholder="optional" autocomplete="email">
                 <p class="hint">
                     Used for password reminder and to show a <a href="https://gravatar.com">Gravatar</a>.
                     Leave blank for random Gravatar.
@@ -27,7 +27,14 @@
             </li>
         </ul>
 
-        <div class="messages"></div>
+        <div class="messages">
+            {% match message %}
+            {% when Message::Error(err) %}
+            <div class="message error">{{ err }}</div>
+            {% when Message::None | Message::Success(_) | Message::Attention %}
+            {% endmatch %}
+        </div>
+
         <div class="buttons">
             <input type="submit" value="Create an account">
         </div>
