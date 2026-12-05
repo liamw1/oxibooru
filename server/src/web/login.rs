@@ -1,14 +1,16 @@
+use crate::api;
 use crate::api::error::ApiError;
+use crate::api::user::UserCreateBody;
 use crate::app::AppState;
 use crate::auth::header::AuthenticationError;
 use crate::auth::password;
 use crate::auth::session::{self, SESSION_COOKIE};
 use crate::config::{Action, RegexType};
-use crate::extract::{Ctx, Form, HxRequest, Query};
+use crate::extract::{Ctx, Form, HxRequest, JsonOrMultipart, Query};
+use crate::resource::user::Field;
 use crate::schema::user;
-use crate::string::SmallString;
-use crate::update;
-use crate::web::form::login::{self, LoginForm, LoginParams};
+use crate::string::{SecretString, SmallString};
+use crate::web::form::login::{self, LoginForm, LoginParams, RegistrationForm};
 use crate::web::{self, Html, Message, Tab, WebError, WebResult};
 use askama::Template;
 use axum::response::{IntoResponse, Response};
@@ -23,7 +25,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/login", routing::get(login).post(login_submit))
         .route("/logout", routing::post(logout))
-        .route("/register", routing::get(register))
+        .route("/register", routing::get(register).post(register_submit))
         .route("/password-reset", routing::get(password_reset))
 }
 
@@ -32,16 +34,77 @@ pub fn routes() -> Router<AppState> {
 struct RegistrationTemplate {
     ctx: Ctx,
     active_tab: Tab,
+    name: SmallString,
+    email: String,
+    message: Message,
 }
 
-async fn register(ctx: Ctx) -> WebResult<Html> {
+impl RegistrationTemplate {
+    fn into_response(self) -> WebResult<Response> {
+        self.render()
+            .map(|html| Html(html).into_response())
+            .map_err(WebError::from)
+    }
+}
+
+async fn register(ctx: Ctx, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
+    if !ctx.client.is_anon() {
+        return Ok(web::redirect("/", hx, jar));
+    }
+
     RegistrationTemplate {
         ctx,
         active_tab: Tab::Account,
+        name: SmallString::default(),
+        email: String::new(),
+        message: Message::None,
     }
-    .render()
-    .map(Html)
-    .map_err(WebError::from)
+    .into_response()
+}
+
+async fn register_submit(
+    ctx: Ctx,
+    hx: HxRequest,
+    jar: CookieJar,
+    Form(form): Form<RegistrationForm>,
+) -> WebResult<Response> {
+    const FIELDS: [Field; 1] = [Field::Name];
+
+    // Prevents a logged-in user from being silently switched to the new account
+    if !ctx.client.is_anon() {
+        return Ok(web::redirect("/", hx, jar));
+    }
+
+    let RegistrationForm { name, password, email } = form;
+    let body = UserCreateBody {
+        name: name.clone(),
+        password,
+        email: (!email.is_empty()).then(|| SecretString::from(email.as_str())),
+        rank: None,
+        avatar_style: None,
+        avatar_token: None,
+        avatar_url: None,
+    };
+    if let Err(err) = api::user::create(ctx.clone(), Query(FIELDS.into()), JsonOrMultipart::Json(body)).await {
+        return RegistrationTemplate {
+            ctx,
+            active_tab: Tab::Account,
+            name,
+            email,
+            message: Message::Error(err),
+        }
+        .into_response();
+    }
+
+    let Ctx(context, connection_pool) = &ctx;
+    let token = connection_pool
+        .transaction(move |conn| {
+            let user_id = user::table.select(user::id).filter(user::name.eq(&name)).first(conn)?;
+            session::create(conn, user_id, false)
+        })
+        .await?;
+    let jar = jar.add(session::cookie(&context.config, token, false));
+    Ok(web::redirect("/", hx, jar))
 }
 
 #[derive(Template)]
@@ -111,11 +174,7 @@ async fn login_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, Form(form): Form<
         && is_valid
     {
         let token = connection_pool
-            .transaction(move |conn| {
-                session::delete_expired(conn)?;
-                update::user::last_login_time(conn, user_id)?;
-                session::create(conn, user_id, remember_user)
-            })
+            .transaction(move |conn| session::create(conn, user_id, remember_user))
             .await?;
         let jar = jar.add(session::cookie(&context.config, token, remember_user));
         Ok(web::redirect(login::redirect_target(next.as_deref()), hx, jar))

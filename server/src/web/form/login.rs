@@ -12,6 +12,14 @@ pub struct LoginForm {
 }
 
 #[derive(Deserialize)]
+pub struct RegistrationForm {
+    pub name: SmallString,
+    pub password: SecretString,
+    #[serde(default)]
+    pub email: String,
+}
+
+#[derive(Deserialize)]
 pub struct LoginParams {
     pub next: Option<String>,
 }
