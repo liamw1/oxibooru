@@ -262,7 +262,7 @@ async fn toggle_safety(hx: HxRequest, jar: CookieJar, Form(form): Form<SafetyTog
     let jar = jar.add(safety.to_cookie());
 
     let url = web::url("/posts", &ListParams::from(form))?;
-    Ok(web::plain_redirect(&url, hx, jar))
+    Ok(web::redirect(&url, hx, jar))
 }
 
 #[derive(Clone, Copy, Default, Display, PartialEq, Eq, Serialize, Deserialize)]
@@ -443,7 +443,7 @@ async fn edit_submit(
                 Ok(Json(post)) => {
                     if !hx.htmx() {
                         let new_url = post.url(Mode::Edit, &params)?;
-                        return Ok(web::redirect(&new_url, hx, jar, SAVED_MESSAGE));
+                        return Ok(web::redirect_with_message(&new_url, hx, jar, SAVED_MESSAGE));
                     }
                     (EditPathForm::initialize(post)?, focus, Message::Success(SAVED_MESSAGE.into()))
                 }
@@ -456,7 +456,7 @@ async fn edit_submit(
                 Ok(Json(_)) => {
                     if !hx.htmx() {
                         let url = form.url(Mode::Edit, &params)?;
-                        return Ok(web::redirect(&url, hx, jar, FEATURED_MESSAGE));
+                        return Ok(web::redirect_with_message(&url, hx, jar, FEATURED_MESSAGE));
                     }
                     (form, Focus::None, Message::Success(FEATURED_MESSAGE.into()))
                 }
@@ -464,7 +464,7 @@ async fn edit_submit(
             }
         }
         Operation::Delete => match api::post::delete(ctx.clone(), form.path(), Json(form.to_delete_body())).await {
-            Ok(Json(())) => return Ok(web::redirect("/posts", hx, jar, DELETED_MESSAGE)),
+            Ok(Json(())) => return Ok(web::redirect_with_message("/posts", hx, jar, DELETED_MESSAGE)),
             Err(err) => (form, Focus::None, Message::Error(err)),
         },
     };
@@ -588,7 +588,7 @@ async fn merge_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: MergePathFo
         Ok(Json(merged_post)) => {
             let post_id = merged_post.id()?;
             let url = format!("/post/{post_id}");
-            return Ok(web::redirect(&url, hx, jar, MERGED_MESSAGE));
+            return Ok(web::redirect_with_message(&url, hx, jar, MERGED_MESSAGE));
         }
         Err(err) => err,
     };

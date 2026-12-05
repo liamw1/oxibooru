@@ -118,6 +118,13 @@ impl Sub for DateTime {
     }
 }
 
+impl Sub<Duration> for DateTime {
+    type Output = DateTime;
+    fn sub(self, rhs: Duration) -> Self::Output {
+        DateTime(self.0 - rhs)
+    }
+}
+
 impl Display for DateTime {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let formatted_datetime = self.0.format(&Rfc3339).map_err(|_| std::fmt::Error)?;

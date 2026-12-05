@@ -3,8 +3,8 @@ use crate::app::AppState;
 use crate::auth::session;
 use crate::auth::session::{SESSION_COOKIE, Session};
 use crate::config::Action;
-use crate::extract::Ctx;
-use crate::web::{Html, Tab, WebError};
+use crate::extract::{Ctx, HxRequest};
+use crate::web::{self, Html, Tab, WebError};
 use askama::Template;
 use axum::extract::{Request, State};
 use axum::http::header::{HOST, ORIGIN, SET_COOKIE};
@@ -12,6 +12,8 @@ use axum::http::{HeaderMap, Method};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum_extra::extract::CookieJar;
+use percent_encoding::NON_ALPHANUMERIC;
+use std::fmt::{Display, Formatter};
 use std::sync::Arc;
 use std::time::Duration;
 use url::Url;
@@ -62,30 +64,39 @@ pub async fn cross_origin_protection(State(state): State<AppState>, req: Request
     }
 }
 
-pub async fn convert_error(ctx: Ctx, req: Request, next: Next) -> Response {
+pub async fn convert_error(ctx: Ctx, hx: HxRequest, jar: CookieJar, req: Request, next: Next) -> Response {
+    let return_path = (req.method() == Method::GET)
+        .then(|| req.uri().path_and_query())
+        .flatten()
+        .map(|path| path.as_str().to_owned());
     let response = next.run(req).await;
 
-    let error_string = response
-        .extensions()
-        .get::<Arc<ApiError>>()
-        .map(ToString::to_string)
-        .or_else(|| response.extensions().get::<Arc<WebError>>().map(ToString::to_string));
-    if let Some(error) = error_string {
-        let html = ErrorTemplate {
-            ctx,
-            active_tab: Tab::None,
-            error,
-        }
-        .render()
-        .map(Html)
-        .expect("Error template should never fail");
+    let Some(error) = ErrorResponse::from_response(&response) else {
+        return response;
+    };
 
-        // Override target in case error happens when client expects HTML fragment
-        let status = response.status();
-        (status, [("HX-Retarget", "body"), ("HX-Reswap", "innerHTML")], html).into_response()
-    } else {
-        response
+    if ctx.client.is_anon()
+        && matches!(error.as_api_error(), Some(ApiError::InsufficientPrivileges | ApiError::NotLoggedIn))
+    {
+        let login_url = match return_path {
+            Some(path) => format!("/login?next={}", percent_encoding::utf8_percent_encode(&path, NON_ALPHANUMERIC)),
+            None => String::from("/login"),
+        };
+        return web::redirect(&login_url, hx, jar);
     }
+
+    let html = ErrorTemplate {
+        ctx,
+        active_tab: Tab::None,
+        error,
+    }
+    .render()
+    .map(Html)
+    .expect("Error template should never fail");
+
+    // Override target in case error happens when client expects HTML fragment
+    let status = response.status();
+    (status, [("HX-Retarget", "body"), ("HX-Reswap", "innerHTML")], html).into_response()
 }
 
 pub async fn slow(State(state): State<AppState>, req: Request, next: Next) -> Response {
@@ -96,12 +107,45 @@ pub async fn slow(State(state): State<AppState>, req: Request, next: Next) -> Re
     next.run(req).await
 }
 
+enum ErrorResponse<'a> {
+    Api(&'a ApiError),
+    Web(&'a WebError),
+}
+
+impl<'a> ErrorResponse<'a> {
+    fn from_response(response: &'a Response) -> Option<Self> {
+        if let Some(web_error) = response.extensions().get::<Arc<WebError>>() {
+            Some(Self::Web(&web_error))
+        } else if let Some(api_error) = response.extensions().get::<Arc<ApiError>>() {
+            Some(Self::Api(&api_error))
+        } else {
+            None
+        }
+    }
+
+    fn as_api_error(&self) -> Option<&'a ApiError> {
+        match *self {
+            Self::Api(err) | Self::Web(WebError::Api(err)) => Some(err),
+            _ => None,
+        }
+    }
+}
+
+impl<'a> Display for ErrorResponse<'a> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Api(err) => err.fmt(f),
+            Self::Web(err) => err.fmt(f),
+        }
+    }
+}
+
 #[derive(Template)]
 #[template(path = "pages/error.html")]
-struct ErrorTemplate {
+struct ErrorTemplate<'a> {
     ctx: Ctx,
     active_tab: Tab,
-    error: String,
+    error: ErrorResponse<'a>,
 }
 
 fn sets_session_cookie(response: &Response) -> bool {

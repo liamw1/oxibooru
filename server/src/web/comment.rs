@@ -88,7 +88,7 @@ impl CommentState {
     }
 }
 
-pub fn new_draft(state: &Option<CommentState>) -> Option<&NewDraft> {
+pub fn new_draft(state: Option<&CommentState>) -> Option<&NewDraft> {
     match state {
         Some(CommentState::Create(draft)) => Some(draft),
         _ => None,
@@ -350,7 +350,7 @@ async fn edit_submit(
             let comment = get_comment(ctx.clone(), comment_id).await?;
             return if hx.full_page() {
                 let redirect_url = location.redirect_url(&comment)?;
-                Ok(web::plain_redirect(&redirect_url, hx, jar))
+                Ok(web::redirect(&redirect_url, hx, jar))
             } else {
                 render(&hx, ctx, &jar, location, comment, None).await
             };
@@ -365,7 +365,7 @@ async fn edit_submit(
                 Ok(Json(comment)) => {
                     return if hx.full_page() {
                         let redirect_url = location.redirect_url(&comment)?;
-                        Ok(web::plain_redirect(&redirect_url, hx, jar))
+                        Ok(web::redirect(&redirect_url, hx, jar))
                     } else {
                         render(&hx, ctx, &jar, location, comment, None).await
                     };
@@ -401,7 +401,7 @@ async fn delete_submit(
     match api::comment::delete(ctx.clone(), Path(comment_id), Json(body)).await {
         Ok(Json(())) => Ok(if hx.full_page() {
             let redirect_url = format!("/{}", location.url(&comment)?);
-            web::plain_redirect(&redirect_url, hx, jar)
+            web::redirect(&redirect_url, hx, jar)
         } else {
             Html(String::new()).into_response()
         }),
@@ -455,7 +455,7 @@ async fn create_submit(
                 Ok(Json(comment)) => {
                     if hx.full_page() {
                         let redirect_url = location.redirect_url(&comment)?;
-                        return Ok(web::plain_redirect(&redirect_url, hx, jar));
+                        return Ok(web::redirect(&redirect_url, hx, jar));
                     }
                     let Json(post) =
                         api::post::get(ctx.clone(), Path(post_id), Query([Field::Comments].into())).await?;
