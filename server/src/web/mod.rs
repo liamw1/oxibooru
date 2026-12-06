@@ -154,8 +154,8 @@ pub fn routes(state: AppState) -> Router {
 
 type WebResult<T> = Result<T, WebError>;
 
+const CSP: &str = "img-src 'self' data: https://gravatar.com";
 const FLASH_COOKIE: &str = "flash";
-
 const PROJECT_ROOT: &str = env!("CARGO_MANIFEST_DIR");
 
 #[derive(PartialEq, Eq)]
@@ -179,11 +179,10 @@ struct Html(String);
 impl IntoResponse for Html {
     fn into_response(self) -> Response {
         // Images from other sites (e.g. in user Markdown) would reveal viewers' IPs to whoever hosts them
-        let csp = "img-src 'self' https://gravatar.com";
         let headers = [
             (CACHE_CONTROL, "no-store"),
             (VARY, "HX-Request-Type"),
-            (CONTENT_SECURITY_POLICY, csp),
+            (CONTENT_SECURITY_POLICY, CSP),
         ];
         (headers, AxumHtml(self.0)).into_response()
     }

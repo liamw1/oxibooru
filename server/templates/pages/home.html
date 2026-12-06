@@ -43,11 +43,7 @@
             {#- -#}
             <li>{{ info.post_count }} posts</li>
             {#- -#}
-            <li class="sep">&nbsp;</li>
-            {#- -#}
             <li>{{ unit::format_bytes(info.disk_usage) }}</li>
-            {#- -#}
-            <li class="sep">&nbsp;</li>
             {#- -#}
             <li>
                 {#- -#}
@@ -56,8 +52,6 @@
                 {#- -#}
             </li>
             {%- if ctx.has_privilege(Action::SnapshotList) -%}
-            <li class="sep">&nbsp;</li>
-            {#- -#}
             <li><a href="history">History</a></li>
             {%- endif -%}
         </ul>
