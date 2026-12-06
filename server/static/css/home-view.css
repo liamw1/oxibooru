@@ -88,23 +88,22 @@
     white-space: nowrap;
 }
 
+#home footer ul li + li::before {
+    content: "\00a0";
+    padding: 0 .55em;
+    background: radial-gradient(circle closest-side, currentColor 85%, transparent) no-repeat 50% 50% / 4px 4px;
+}
+
 @media (max-width:800px) {
     #home footer ul li {
         display: block;
     }
-}
 
-#home footer ul .sep {
-    word-spacing: 1.1em;
-    background-repeat: no-repeat;
-    background-position: 50% 50%;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12'><circle cx='6' cy='6' r='2' fill='%23111111'/></svg>");
+    #home footer ul li + li::before {
+        content: none;
+    }
 }
 
 #home .thumbnail {
     margin-right: .4em
-}
-
-.darktheme #home footer ul .sep {
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12'><circle cx='6' cy='6' r='2' fill='%23e6e6e6'/></svg>");
 }
