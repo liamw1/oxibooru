@@ -1,4 +1,5 @@
 use crate::app::AppState;
+use crate::auth::session;
 use crate::config::Action;
 use crate::extract::{Ctx, HxRequest, Json, Offset, Path, Query, ResourceParams};
 use crate::resource::field::Mask;
@@ -235,13 +236,19 @@ async fn delete_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResu
     render_delete(page_info, hx)
 }
 
-async fn delete_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: DeletePathForm) -> WebResult<Response> {
+async fn delete_submit(ctx: Ctx, hx: HxRequest, mut jar: CookieJar, form: DeletePathForm) -> WebResult<Response> {
     match api::user::delete(ctx.clone(), form.path(), Json(form.to_body())).await {
         Ok(Json(())) => {
-            let redirect_url = if ctx.has_privilege(Action::UserList) {
-                "/users"
-            } else {
+            let Path(name) = form.path();
+            let is_self = ctx.client_user.as_ref().is_some_and(|user| user.name == name);
+
+            if is_self {
+                jar = jar.remove(session::removal_cookie());
+            }
+            let redirect_url = if is_self || !ctx.has_privilege(Action::UserList) {
                 "/"
+            } else {
+                "/users"
             };
             Ok(web::redirect_with_message(redirect_url, hx, jar, DELETED_MESSAGE))
         }
