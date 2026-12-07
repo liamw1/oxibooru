@@ -1,17 +1,17 @@
-use crate::api;
 use crate::api::error::ApiError;
 use crate::api::user::UserCreateBody;
 use crate::app::AppState;
 use crate::auth::header::AuthenticationError;
-use crate::auth::password;
-use crate::auth::session::{self, SESSION_COOKIE};
+use crate::auth::session::SESSION_COOKIE;
+use crate::auth::{password, session};
 use crate::config::{Action, RegexType};
 use crate::extract::{Ctx, Form, HxRequest, JsonOrMultipart, Query};
 use crate::resource::user::Field;
 use crate::schema::user;
 use crate::string::{SecretString, SmallString};
 use crate::web::form::login::{self, LoginForm, LoginParams, RegistrationForm};
-use crate::web::{self, Html, Message, Tab, WebError, WebResult};
+use crate::web::{Html, Message, Tab, WebError, WebResult};
+use crate::{api, web};
 use askama::Template;
 use axum::response::{IntoResponse, Response};
 use axum::{Router, routing};
@@ -26,7 +26,6 @@ pub fn routes() -> Router<AppState> {
         .route("/login", routing::get(login).post(login_submit))
         .route("/logout", routing::post(logout))
         .route("/register", routing::get(register).post(register_submit))
-        .route("/password-reset", routing::get(password_reset))
 }
 
 #[derive(Template)]
@@ -198,21 +197,4 @@ async fn logout(Ctx(_, connection_pool): Ctx, hx: HxRequest, jar: CookieJar) -> 
     }
     let jar = jar.remove(session::removal_cookie());
     Ok(web::redirect_with_message("/", hx, jar, LOGGED_OUT_MESSAGE))
-}
-
-#[derive(Template)]
-#[template(path = "pages/password_reset.html")]
-struct PasswordResetTemplate {
-    ctx: Ctx,
-    active_tab: Tab,
-}
-
-async fn password_reset(ctx: Ctx) -> WebResult<Html> {
-    PasswordResetTemplate {
-        ctx,
-        active_tab: Tab::Login,
-    }
-    .render()
-    .map(Html)
-    .map_err(WebError::from)
 }

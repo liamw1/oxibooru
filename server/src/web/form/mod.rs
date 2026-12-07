@@ -7,6 +7,7 @@ use strum::Display;
 
 pub mod comment;
 pub mod login;
+pub mod password_reset;
 pub mod pool;
 pub mod pool_category;
 pub mod post;

@@ -1,7 +1,12 @@
+use crate::content::hash::Checksum;
 use crate::model::enums::UserRank;
+use argon2::password_hash::rand_core::{OsRng, RngCore};
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
 pub mod header;
 pub mod password;
+pub mod password_reset;
 pub mod session;
 
 #[derive(Clone, Copy)]
@@ -25,4 +30,14 @@ impl Client {
     pub fn is_anon(&self) -> bool {
         self.id.is_none()
     }
+}
+
+fn generate_token() -> String {
+    let mut bytes = [0; 32];
+    OsRng.fill_bytes(&mut bytes);
+    URL_SAFE_NO_PAD.encode(bytes)
+}
+
+fn hash_token(token: &str) -> Checksum {
+    Checksum::from(blake3::hash(token.as_bytes()))
 }

@@ -1,7 +1,7 @@
-use diesel::AsExpression;
 use diesel::pg::Pg;
-use diesel::serialize::{self, IsNull, Output, ToSql};
+use diesel::serialize::{IsNull, Output, ToSql};
 use diesel::sql_types::BigInt;
+use diesel::{AsExpression, serialize};
 use serde::{Deserialize, Deserializer};
 use std::borrow::Cow;
 use std::convert::TryFrom;

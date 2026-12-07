@@ -28,6 +28,7 @@ mod login;
 mod markdown;
 mod middleware;
 mod pager;
+mod password_reset;
 mod pool;
 mod pool_category;
 mod post;
@@ -134,6 +135,7 @@ pub fn routes(state: AppState) -> Router {
         .merge(comment::routes())
         .merge(home::routes())
         .merge(login::routes())
+        .merge(password_reset::routes())
         .merge(pool::routes())
         .merge(pool_category::routes())
         .merge(post::routes())

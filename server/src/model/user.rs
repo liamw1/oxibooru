@@ -1,6 +1,6 @@
 use crate::content::hash::Checksum;
 use crate::model::enums::{AvatarStyle, UserRank};
-use crate::schema::{user, user_session, user_token};
+use crate::schema::{password_reset, user, user_session, user_token};
 use crate::string::{LargeString, SecretString, SmallString};
 use crate::time::DateTime;
 use diesel::pg::Pg;
@@ -58,6 +58,14 @@ pub struct NewUserSession {
     pub id: Checksum,
     pub user_id: i64,
     pub persistent: bool,
+}
+
+#[derive(Insertable)]
+#[diesel(table_name = password_reset)]
+#[diesel(check_for_backend(Pg))]
+pub struct NewPasswordReset {
+    pub id: Checksum,
+    pub user_id: i64,
 }
 
 #[derive(AsChangeset, Associations, Identifiable, Queryable, Selectable)]

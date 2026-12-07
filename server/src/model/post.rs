@@ -8,13 +8,13 @@ use crate::schema::{
 };
 use crate::string::LargeString;
 use crate::time::DateTime;
-use diesel::deserialize::{self, FromSql};
+use diesel::deserialize::FromSql;
 use diesel::pg::{Pg, PgValue};
-use diesel::serialize::{self, Output, ToSql};
+use diesel::serialize::{Output, ToSql};
 use diesel::sql_types::{Array, BigInt, Integer, Nullable};
 use diesel::{
     AsChangeset, Associations, Connection, Identifiable, Insertable, PgArrayExpressionMethods, PgConnection, QueryDsl,
-    QueryResult, Queryable, RunQueryDsl, Selectable, SelectableHelper,
+    QueryResult, Queryable, RunQueryDsl, Selectable, SelectableHelper, deserialize, serialize,
 };
 use diesel::{AsExpression, FromSqlRow};
 use std::ops::Deref;

@@ -1,7 +1,6 @@
 use crate::api::error::{ApiError, ApiResult};
 use crate::app::AppState;
-use crate::auth::session;
-use crate::auth::session::{SESSION_COOKIE, Session};
+use crate::auth::session::{self, SESSION_COOKIE, Session};
 use crate::config::Action;
 use crate::extract::{Ctx, HxRequest};
 use crate::web::{self, Html, Tab, WebError};
