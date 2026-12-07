@@ -11,10 +11,10 @@ use crate::string::SmallString;
 use crate::time::DateTime;
 use crate::web::form::pool::{DeletePathForm, EditPathForm, MergePathForm};
 use crate::web::pager::{Page, Pager};
-use crate::web::{Html, Message, Tab, WebError, WebResult, markdown};
+use crate::web::{Html, IntoHtmlExt, Message, Tab, WebError, WebResult, markdown};
 use crate::{api, time, web};
 use askama::Template;
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::{Router, routing};
 use axum_extra::extract::CookieJar;
 use diesel::{ExpressionMethods, OptionalExtension, QueryDsl, RunQueryDsl};
@@ -172,9 +172,7 @@ async fn list(
         params: &params,
         message,
     }
-    .render()
-    .map(|html| (jar, Html(html)).into_response())
-    .map_err(WebError::from)
+    .into_response_with_jar(jar)
 }
 
 #[derive(PartialEq, Eq)]
@@ -225,7 +223,7 @@ struct SummaryFragmentTemplate {
 async fn summary_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
     if hx.full_page() {
         let page_info = PoolPage::new(ctx, path, PoolTab::Summary).await?;
-        SummaryPageTemplate(page_info).render()
+        SummaryPageTemplate(page_info).into_html()
     } else {
         let pool = get_pool(ctx.clone(), path, SUMMARY_FIELDS.into()).await?;
         SummaryFragmentTemplate {
@@ -233,10 +231,8 @@ async fn summary_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebRes
             active_pool_tab: PoolTab::Summary,
             pool,
         }
-        .render()
+        .into_html()
     }
-    .map(Html)
-    .map_err(WebError::from)
 }
 
 #[derive(Deref, Template)]
@@ -262,12 +258,10 @@ async fn edit_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest, jar: CookieJ
     };
 
     if hx.full_page() {
-        EditPageTemplate(page_info).render()
+        EditPageTemplate(page_info).into_response_with_jar(jar)
     } else {
-        EditFragmentTemplate(page_info).render()
+        EditFragmentTemplate(page_info).into_response_with_jar(jar)
     }
-    .map(|html| (jar, Html(html)).into_response())
-    .map_err(WebError::from)
 }
 
 async fn edit_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: EditPathForm) -> WebResult<Response> {
@@ -306,13 +300,10 @@ async fn edit_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: EditPathForm
         message,
     };
     if hx.full_page() {
-        EditPageTemplate(page_info).render()
+        EditPageTemplate(page_info).into_response()
     } else {
-        EditFragmentTemplate(page_info).render()
+        EditFragmentTemplate(page_info).into_response()
     }
-    .map(Html)
-    .map(Html::into_response)
-    .map_err(WebError::from)
 }
 
 #[derive(Deref, Template)]
@@ -340,7 +331,7 @@ async fn merge_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest, jar: Cookie
             categories,
             message,
         };
-        MergePageTemplate(page_info).render()
+        MergePageTemplate(page_info).into_response_with_jar(jar)
     } else {
         let pool = get_pool(ctx.clone(), path, MERGE_FIELDS.into()).await?;
         MergeFragmentTemplate {
@@ -349,10 +340,8 @@ async fn merge_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest, jar: Cookie
             pool: MergePathForm::initialize(&pool)?,
             message,
         }
-        .render()
+        .into_response_with_jar(jar)
     }
-    .map(|html| (jar, Html(html)).into_response())
-    .map_err(WebError::from)
 }
 
 async fn merge_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: MergePathForm) -> WebResult<Response> {
@@ -391,7 +380,7 @@ async fn merge_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: MergePathFo
             categories,
             message,
         };
-        MergePageTemplate(page_info).render()
+        MergePageTemplate(page_info).into_response()
     } else {
         MergeFragmentTemplate {
             ctx,
@@ -399,11 +388,8 @@ async fn merge_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: MergePathFo
             pool: form,
             message,
         }
-        .render()
+        .into_response()
     }
-    .map(Html)
-    .map(Html::into_response)
-    .map_err(WebError::from)
 }
 
 #[derive(Deref, Template)]
@@ -430,7 +416,7 @@ async fn delete_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResu
             categories,
             message: Message::None,
         };
-        DeletePageTemplate(page_info).render()
+        DeletePageTemplate(page_info).into_html()
     } else {
         let pool = get_pool(ctx.clone(), path, DELETE_FIELDS.into()).await?;
         DeleteFragmentTemplate {
@@ -439,10 +425,8 @@ async fn delete_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResu
             pool: DeletePathForm::initialize(&pool)?,
             message: Message::None,
         }
-        .render()
+        .into_html()
     }
-    .map(Html)
-    .map_err(WebError::from)
 }
 
 async fn delete_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: DeletePathForm) -> WebResult<Response> {
@@ -461,7 +445,7 @@ async fn delete_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: DeletePath
                     categories,
                     message,
                 };
-                DeletePageTemplate(page_info).render()
+                DeletePageTemplate(page_info).into_response()
             } else {
                 DeleteFragmentTemplate {
                     ctx,
@@ -469,11 +453,8 @@ async fn delete_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: DeletePath
                     pool: form,
                     message,
                 }
-                .render()
+                .into_response()
             }
-            .map(Html)
-            .map(Html::into_response)
-            .map_err(WebError::from)
         }
     }
 }

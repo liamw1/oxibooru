@@ -1,9 +1,8 @@
 use crate::app::AppState;
 use crate::config::Action;
 use crate::extract::Ctx;
-use crate::web::WebError;
 use crate::web::WebResult;
-use crate::web::{Html, Tab};
+use crate::web::{Html, IntoHtmlExt, Tab};
 use askama::Template;
 use axum::{Router, routing};
 
@@ -58,9 +57,7 @@ fn regular_page(ctx: Ctx, active_help_tab: HelpTab) -> WebResult<Html> {
         active_help_tab,
         active_search_tab: SearchTab::General,
     }
-    .render()
-    .map(Html)
-    .map_err(WebError::from)
+    .into_html()
 }
 
 fn search_page(ctx: Ctx, active_search_tab: SearchTab) -> WebResult<Html> {
@@ -70,9 +67,7 @@ fn search_page(ctx: Ctx, active_search_tab: SearchTab) -> WebResult<Html> {
         active_help_tab: HelpTab::Search,
         active_search_tab,
     }
-    .render()
-    .map(Html)
-    .map_err(WebError::from)
+    .into_html()
 }
 
 async fn about(ctx: Ctx) -> WebResult<Html> {

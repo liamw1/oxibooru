@@ -142,7 +142,7 @@ impl ListForm {
     pub fn initialize(categories: &[TagCategoryInfo]) -> Result<BTreeMap<i64, Row>, NotRequested> {
         (0..)
             .zip(categories)
-            .map(|(index, info)| Row::initialize(&info).map(|row| (index, row)))
+            .map(|(index, info)| Row::initialize(info).map(|row| (index, row)))
             .collect()
     }
 
