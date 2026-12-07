@@ -6,10 +6,10 @@ use crate::extract::{Ctx, Json, Query, ResourceParams};
 use crate::model::enums::{PostFlag, PostType};
 use crate::resource::post::Field;
 use crate::time::BUILD_DATE;
-use crate::web::{Html, Message, Tab, WebError, WebResult, markdown};
+use crate::web::{IntoHtmlExt, Message, Tab, WebResult, markdown};
 use crate::{time, unit, web};
 use askama::Template;
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::{Router, routing};
 use axum_extra::extract::CookieJar;
 
@@ -53,7 +53,5 @@ async fn home(ctx: Ctx, jar: CookieJar) -> WebResult<Response> {
         info,
         message,
     }
-    .render()
-    .map(|html| (jar, Html(html)).into_response())
-    .map_err(WebError::from)
+    .into_response_with_jar(jar)
 }

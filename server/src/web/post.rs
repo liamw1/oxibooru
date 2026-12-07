@@ -18,10 +18,10 @@ use crate::web::form::post::{
     EditMode, EditPathForm, Focus, MergePathForm, MergeSearchPathForm, Operation, SafetyToggleForm, Side,
 };
 use crate::web::pager::{Page, Pager};
-use crate::web::{Html, Message, Tab, WebError, WebResult, markdown};
+use crate::web::{Html, IntoHtmlExt, Message, Tab, WebResult, markdown};
 use crate::{api, time, unit, web};
 use askama::Template;
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::{Router, routing};
 use axum_extra::extract::CookieJar;
 use serde::{Deserialize, Serialize};
@@ -66,15 +66,13 @@ pub async fn render_with_comment_state(
         Mode::View => {
             let mut page_info = PostPage::new(ctx, path, params, Mode::View).await?;
             page_info.comment_state = Some(comment_state);
-            ViewTemplate(page_info).render()
+            ViewTemplate(page_info).into_html()
         }
         Mode::Edit => {
             let page_info = edit_page(ctx, path, params, Message::None, Some(comment_state)).await?;
-            EditTemplate(page_info).render()
+            EditTemplate(page_info).into_html()
         }
     }
-    .map(Html)
-    .map_err(WebError::from)
 }
 
 const LIMIT: NonZeroU64 = NonZeroU64::new(42).unwrap();
@@ -251,9 +249,7 @@ async fn gallery(
         safety,
         message,
     }
-    .render()
-    .map(|html| (jar, Html(html)).into_response())
-    .map_err(WebError::from)
+    .into_response_with_jar(jar)
 }
 
 async fn toggle_safety(hx: HxRequest, jar: CookieJar, Form(form): Form<SafetyToggleForm>) -> WebResult<Response> {
@@ -343,13 +339,11 @@ impl ViewFragmentTemplate {
 async fn view(ctx: Ctx, path: Path<i64>, Query(params): Query<MainParams>, hx: HxRequest) -> WebResult<Html> {
     if hx.full_page() {
         let page_info = PostPage::new(ctx, path, params, Mode::View).await?;
-        ViewTemplate(page_info).render()
+        ViewTemplate(page_info).into_html()
     } else {
         let post = get_post(ctx.clone(), path, &params, VIEW_FIELDS.into()).await?;
-        ViewFragmentTemplate { ctx, post, params }.render()
+        ViewFragmentTemplate { ctx, post, params }.into_html()
     }
-    .map(Html)
-    .map_err(WebError::from)
 }
 
 #[derive(Deref, Template)]
@@ -377,7 +371,7 @@ async fn edit(
     let (jar, message) = web::redirect_message(jar);
     if hx.full_page() {
         let page_info = edit_page(ctx, path, params, message, None).await?;
-        EditTemplate(page_info).render()
+        EditTemplate(page_info).into_response_with_jar(jar)
     } else {
         let post = get_post(ctx.clone(), path, &params, fields).await?;
         EditFragmentTemplate {
@@ -387,10 +381,8 @@ async fn edit(
             focus: Focus::None,
             message,
         }
-        .render()
+        .into_response_with_jar(jar)
     }
-    .map(|html| (jar, Html(html)).into_response())
-    .map_err(WebError::from)
 }
 
 async fn edit_page(
@@ -492,7 +484,7 @@ async fn edit_submit(
             focus,
             message,
         };
-        EditTemplate(page_info).render()
+        EditTemplate(page_info).into_response()
     } else {
         EditFragmentTemplate {
             ctx,
@@ -501,11 +493,8 @@ async fn edit_submit(
             focus,
             message,
         }
-        .render()
+        .into_response()
     }
-    .map(Html)
-    .map(Html::into_response)
-    .map_err(WebError::from)
 }
 
 struct MergePage {
@@ -546,12 +535,10 @@ async fn merge(ctx: Ctx, path: Path<i64>, hx: HxRequest, jar: CookieJar) -> WebR
     };
 
     if hx.full_page() {
-        MergeTemplate(page).render()
+        MergeTemplate(page).into_response_with_jar(jar)
     } else {
-        MergeFragmentTemplate(page).render()
+        MergeFragmentTemplate(page).into_response_with_jar(jar)
     }
-    .map(|html| (jar, Html(html)).into_response())
-    .map_err(WebError::from)
 }
 
 async fn merge_search(ctx: Ctx, hx: HxRequest, form: MergeSearchPathForm) -> WebResult<Html> {
@@ -573,12 +560,10 @@ async fn merge_search(ctx: Ctx, hx: HxRequest, form: MergeSearchPathForm) -> Web
         message,
     };
     if hx.full_page() {
-        MergeTemplate(page).render()
+        MergeTemplate(page).into_html()
     } else {
-        MergeFragmentTemplate(page).render()
+        MergeFragmentTemplate(page).into_html()
     }
-    .map(Html)
-    .map_err(WebError::from)
 }
 
 async fn merge_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: MergePathForm) -> WebResult<Response> {
@@ -612,11 +597,8 @@ async fn merge_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: MergePathFo
     };
 
     if hx.full_page() {
-        MergeTemplate(page).render()
+        MergeTemplate(page).into_response()
     } else {
-        MergeFragmentTemplate(page).render()
+        MergeFragmentTemplate(page).into_response()
     }
-    .map(Html)
-    .map(Html::into_response)
-    .map_err(WebError::from)
 }

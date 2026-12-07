@@ -3,6 +3,7 @@ use crate::app::AppState;
 use crate::extract::{Form, HxRequest, Path};
 use crate::resource::NotRequested;
 use crate::string;
+use askama::Template;
 use axum::Router;
 use axum::extract::{DefaultBodyLimit, FromRequest, FromRequestParts, Request};
 use axum::http::StatusCode;
@@ -159,6 +160,26 @@ type WebResult<T> = Result<T, WebError>;
 const CSP: &str = "img-src 'self' data: https://gravatar.com";
 const FLASH_COOKIE: &str = "flash";
 const PROJECT_ROOT: &str = env!("CARGO_MANIFEST_DIR");
+
+trait IntoHtmlExt {
+    fn into_html(self) -> WebResult<Html>;
+    fn into_response(self) -> WebResult<Response>;
+    fn into_response_with_jar(self, jar: CookieJar) -> WebResult<Response>;
+}
+
+impl<T: Template> IntoHtmlExt for T {
+    fn into_html(self) -> WebResult<Html> {
+        self.render().map(Html).map_err(WebError::from)
+    }
+
+    fn into_response(self) -> WebResult<Response> {
+        self.into_html().map(IntoResponse::into_response)
+    }
+
+    fn into_response_with_jar(self, jar: CookieJar) -> WebResult<Response> {
+        self.into_html().map(|html| (jar, html).into_response())
+    }
+}
 
 #[derive(PartialEq, Eq)]
 enum Tab {

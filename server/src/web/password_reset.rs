@@ -7,10 +7,10 @@ use crate::extract::{Ctx, Form, HxRequest, Path};
 use crate::schema::user;
 use crate::string::SmallString;
 use crate::web::form::password_reset::{RequestForm, ResetForm};
-use crate::web::{Html, Message, Tab, WebError, WebResult};
+use crate::web::{IntoHtmlExt, Message, Tab, WebResult};
 use crate::{api, web};
 use askama::Template;
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::{Router, routing};
 use axum_extra::extract::CookieJar;
 use diesel::{ExpressionMethods, OptionalExtension, QueryDsl, RunQueryDsl};
@@ -38,14 +38,6 @@ struct RequestTemplate {
     ctx: Ctx,
     active_tab: Tab,
     message: Message,
-}
-
-impl RequestTemplate {
-    fn into_response(self) -> WebResult<Response> {
-        self.render()
-            .map(|html| Html(html).into_response())
-            .map_err(WebError::from)
-    }
 }
 
 async fn request(ctx: Ctx) -> WebResult<Response> {
@@ -88,14 +80,6 @@ struct ResetTemplate {
     token: String,
     is_valid: bool,
     message: Message,
-}
-
-impl ResetTemplate {
-    fn into_response(self) -> WebResult<Response> {
-        self.render()
-            .map(|html| Html(html).into_response())
-            .map_err(WebError::from)
-    }
 }
 
 async fn reset(ctx: Ctx, Path(token): Path<String>) -> WebResult<Response> {

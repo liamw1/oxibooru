@@ -5,10 +5,10 @@ use crate::extract::{Ctx, Form, HxRequest, Json, Path, Query};
 use crate::resource::pool_category::{Field, PoolCategoryInfo};
 use crate::string::SmallString;
 use crate::web::form::pool_category::{ListForm, Operation, Row};
-use crate::web::{Html, Message, Tab, WebError, WebResult};
+use crate::web::{IntoHtmlExt, Message, Tab, WebError, WebResult};
 use crate::{api, web};
 use askama::Template;
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::{Router, routing};
 use axum_extra::extract::cookie::CookieJar;
 use server_macros::Deref;
@@ -51,16 +51,6 @@ async fn get_rows(ctx: Ctx) -> WebResult<BTreeMap<i64, Row>> {
     ListForm::initialize(&response.results).map_err(WebError::from)
 }
 
-fn render(page: ListPage, hx: HxRequest) -> WebResult<Html> {
-    if hx.full_page() {
-        ListPageTemplate(page).render()
-    } else {
-        ListFragmentTemplate(page).render()
-    }
-    .map(Html)
-    .map_err(WebError::from)
-}
-
 async fn list(ctx: Ctx, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
     let categories = get_rows(ctx.clone()).await?;
     let (jar, message) = web::redirect_message(jar);
@@ -71,7 +61,11 @@ async fn list(ctx: Ctx, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
         message,
         errors: Vec::new(),
     };
-    render(page, hx).map(|html| (jar, html).into_response())
+    if hx.full_page() {
+        ListPageTemplate(page).into_response_with_jar(jar)
+    } else {
+        ListFragmentTemplate(page).into_response_with_jar(jar)
+    }
 }
 
 async fn save_rows(ctx: &Ctx, rows: &mut BTreeMap<i64, Row>) -> WebResult<Vec<SaveError>> {
@@ -160,5 +154,9 @@ async fn list_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, Form(mut form): Fo
         message,
         errors,
     };
-    render(page, hx).map(Html::into_response)
+    if hx.full_page() {
+        ListPageTemplate(page).into_response()
+    } else {
+        ListFragmentTemplate(page).into_response()
+    }
 }

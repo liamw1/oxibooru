@@ -1,7 +1,7 @@
 use crate::app::AppState;
 use crate::config::Action;
 use crate::extract::Ctx;
-use crate::web::{Html, Tab, WebError, WebResult};
+use crate::web::{Html, IntoHtmlExt, Tab, WebResult};
 use askama::Template;
 use axum::{Router, routing};
 
@@ -44,7 +44,5 @@ async fn settings(ctx: Ctx) -> WebResult<Html> {
         active_tab: Tab::Settings,
         settings,
     }
-    .render()
-    .map(Html)
-    .map_err(WebError::from)
+    .into_html()
 }

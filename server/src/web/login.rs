@@ -10,10 +10,10 @@ use crate::resource::user::Field;
 use crate::schema::user;
 use crate::string::{SecretString, SmallString};
 use crate::web::form::login::{self, LoginForm, LoginParams, RegistrationForm};
-use crate::web::{Html, Message, Tab, WebError, WebResult};
+use crate::web::{IntoHtmlExt, Message, Tab, WebResult};
 use crate::{api, web};
 use askama::Template;
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::{Router, routing};
 use axum_extra::extract::CookieJar;
 use diesel::{ExpressionMethods, OptionalExtension, QueryDsl, RunQueryDsl};
@@ -36,14 +36,6 @@ struct RegistrationTemplate {
     name: SmallString,
     email: String,
     message: Message,
-}
-
-impl RegistrationTemplate {
-    fn into_response(self) -> WebResult<Response> {
-        self.render()
-            .map(|html| Html(html).into_response())
-            .map_err(WebError::from)
-    }
 }
 
 async fn register(ctx: Ctx, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
@@ -115,14 +107,6 @@ struct LoginTemplate {
     remember_user: bool,
     next: Option<String>,
     message: Message,
-}
-
-impl LoginTemplate {
-    fn into_response(self) -> WebResult<Response> {
-        self.render()
-            .map(|html| Html(html).into_response())
-            .map_err(WebError::from)
-    }
 }
 
 async fn login(ctx: Ctx, hx: HxRequest, jar: CookieJar, Query(params): Query<LoginParams>) -> WebResult<Response> {

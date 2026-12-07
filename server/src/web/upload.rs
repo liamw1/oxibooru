@@ -9,7 +9,7 @@ use crate::model::enums::PostSafety;
 use crate::resource::NotRequested;
 use crate::resource::post::Field;
 use crate::web::form::upload::{Content, Operation, Preview, SimilarPost, UploadForm, Uploadable};
-use crate::web::{Html, Message, Tab, WebError, WebResult};
+use crate::web::{Html, IntoHtmlExt, Message, Tab, WebError, WebResult};
 use crate::{api, filesystem, web};
 use askama::Template;
 use axum::extract::{DefaultBodyLimit, Multipart};
@@ -58,9 +58,7 @@ async fn view(ctx: Ctx) -> WebResult<Html> {
         state: QueueState::Idle,
         messages: Vec::new(),
     }
-    .render()
-    .map(Html)
-    .map_err(WebError::from)
+    .into_html()
 }
 
 type SavedFile = ApiResult<UploadToken>;
@@ -357,8 +355,5 @@ async fn submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, multipart: Multipart) -
         state,
         messages,
     }
-    .render()
-    .map(Html)
-    .map(Html::into_response)
-    .map_err(WebError::from)
+    .into_response()
 }

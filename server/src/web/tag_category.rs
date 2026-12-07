@@ -5,7 +5,7 @@ use crate::extract::{Ctx, Form, HxRequest, Json, Path, Query};
 use crate::resource::tag_category::{Field, TagCategoryInfo};
 use crate::string::SmallString;
 use crate::web::form::tag_category::{ListForm, Operation, Row};
-use crate::web::{Html, Message, Tab, WebError, WebResult};
+use crate::web::{Html, IntoHtmlExt, Message, Tab, WebError, WebResult};
 use crate::{api, web};
 use askama::Template;
 use axum::response::{IntoResponse, Response};
@@ -60,12 +60,10 @@ async fn get_rows(ctx: Ctx) -> WebResult<BTreeMap<i64, Row>> {
 
 fn render(page: ListPage, hx: HxRequest) -> WebResult<Html> {
     if hx.full_page() {
-        ListPageTemplate(page).render()
+        ListPageTemplate(page).into_html()
     } else {
-        ListFragmentTemplate(page).render()
+        ListFragmentTemplate(page).into_html()
     }
-    .map(Html)
-    .map_err(WebError::from)
 }
 
 async fn list(ctx: Ctx, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {

@@ -3,7 +3,7 @@ use crate::config::Action;
 use crate::extract::{Ctx, Json, Offset, Query, ResourceParams};
 use crate::resource::snapshot::{Field, SnapshotInfo};
 use crate::web::pager::{Page, Pager};
-use crate::web::{Html, Tab, WebError, WebResult};
+use crate::web::{Html, IntoHtmlExt, Tab, WebResult};
 use crate::{api, time};
 use askama::Template;
 use axum::{Router, routing};
@@ -38,7 +38,5 @@ async fn history(ctx: Ctx, Query(offset): Query<Offset>) -> WebResult<Html> {
         snapshots: response.results,
         pager,
     }
-    .render()
-    .map(Html)
-    .map_err(WebError::from)
+    .into_html()
 }

@@ -7,7 +7,7 @@ use crate::resource::user::{Field, UserInfo};
 use crate::string::SmallString;
 use crate::web::form::user::DeletePathForm;
 use crate::web::pager::{Page, Pager};
-use crate::web::{Html, Message, Tab, WebError, WebResult};
+use crate::web::{Html, IntoHtmlExt, Message, Tab, WebResult};
 use crate::{api, string, time, web};
 use askama::Template;
 use axum::response::{IntoResponse, Response};
@@ -123,9 +123,7 @@ async fn list(
         params: &params,
         message,
     }
-    .render()
-    .map(|html| (jar, Html(html)).into_response())
-    .map_err(WebError::from)
+    .into_response_with_jar(jar)
 }
 
 struct UserPage<T> {
@@ -160,12 +158,10 @@ struct SummaryFragmentTemplate(UserPage<UserInfo>);
 async fn summary_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
     let page_info = UserPage::new(ctx, path, UserTab::Summary, SUMMARY_FIELDS.into()).await?;
     if hx.full_page() {
-        SummaryPageTemplate(page_info).render()
+        SummaryPageTemplate(page_info).into_html()
     } else {
-        SummaryFragmentTemplate(page_info).render()
+        SummaryFragmentTemplate(page_info).into_html()
     }
-    .map(Html)
-    .map_err(WebError::from)
 }
 
 #[derive(Deref, Template)]
@@ -179,12 +175,10 @@ struct EditFragmentTemplate(UserPage<UserInfo>);
 async fn edit_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
     let page_info = UserPage::new(ctx, path, UserTab::Edit, NAME_FIELDS.into()).await?;
     if hx.full_page() {
-        EditPageTemplate(page_info).render()
+        EditPageTemplate(page_info).into_html()
     } else {
-        EditFragmentTemplate(page_info).render()
+        EditFragmentTemplate(page_info).into_html()
     }
-    .map(Html)
-    .map_err(WebError::from)
 }
 
 #[derive(Deref, Template)]
@@ -198,12 +192,10 @@ struct TokensFragmentTemplate(UserPage<UserInfo>);
 async fn tokens_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
     let page_info = UserPage::new(ctx, path, UserTab::Tokens, NAME_FIELDS.into()).await?;
     if hx.full_page() {
-        TokensPageTemplate(page_info).render()
+        TokensPageTemplate(page_info).into_html()
     } else {
-        TokensFragmentTemplate(page_info).render()
+        TokensFragmentTemplate(page_info).into_html()
     }
-    .map(Html)
-    .map_err(WebError::from)
 }
 
 #[derive(Deref, Template)]
@@ -216,12 +208,10 @@ struct DeleteFragmentTemplate(UserPage<DeletePathForm>);
 
 fn render_delete(page_info: UserPage<DeletePathForm>, hx: HxRequest) -> WebResult<Html> {
     if hx.full_page() {
-        DeletePageTemplate(page_info).render()
+        DeletePageTemplate(page_info).into_html()
     } else {
-        DeleteFragmentTemplate(page_info).render()
+        DeleteFragmentTemplate(page_info).into_html()
     }
-    .map(Html)
-    .map_err(WebError::from)
 }
 
 async fn delete_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {

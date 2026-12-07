@@ -11,7 +11,7 @@ use crate::web::cookie::safety::SafetyFilter;
 use crate::web::form::comment::{CreateForm, EditForm, Operation};
 use crate::web::pager::{Page, Pager};
 use crate::web::post::MainParams;
-use crate::web::{Html, Message, Tab, WebError, WebResult, markdown};
+use crate::web::{Html, IntoHtmlExt, Message, Tab, WebError, WebResult, markdown};
 use crate::{api, time, web};
 use askama::Template;
 use axum::response::{IntoResponse, Response};
@@ -271,9 +271,7 @@ async fn render_list(
         },
         comment_state,
     }
-    .render()
-    .map(Html)
-    .map_err(WebError::from)
+    .into_html()
 }
 
 async fn list(ctx: Ctx, Query(offset): Query<Offset>, jar: CookieJar) -> WebResult<Html> {
@@ -312,10 +310,7 @@ async fn render(
         comment_state,
         location,
     }
-    .render()
-    .map(Html)
-    .map(IntoResponse::into_response)
-    .map_err(WebError::from)
+    .into_response()
 }
 
 async fn get_comment(ctx: Ctx, comment_id: i64) -> WebResult<CommentInfo> {
@@ -496,8 +491,5 @@ async fn create_submit(
         location,
         comment_state: Some(state),
     }
-    .render()
-    .map(Html)
-    .map(IntoResponse::into_response)
-    .map_err(WebError::from)
+    .into_response()
 }

@@ -3,7 +3,7 @@ use crate::app::AppState;
 use crate::auth::session::{self, SESSION_COOKIE, Session};
 use crate::config::Action;
 use crate::extract::{Ctx, HxRequest};
-use crate::web::{self, Html, Tab, WebError};
+use crate::web::{self, IntoHtmlExt, Tab, WebError};
 use askama::Template;
 use axum::extract::{Request, State};
 use axum::http::header::{HOST, ORIGIN, SET_COOKIE};
@@ -89,8 +89,7 @@ pub async fn convert_error(ctx: Ctx, hx: HxRequest, jar: CookieJar, req: Request
         active_tab: Tab::None,
         error,
     }
-    .render()
-    .map(Html)
+    .into_html()
     .expect("Error template should never fail");
 
     // Override target in case error happens when client expects HTML fragment
@@ -113,24 +112,22 @@ enum ErrorResponse<'a> {
 
 impl<'a> ErrorResponse<'a> {
     fn from_response(response: &'a Response) -> Option<Self> {
-        if let Some(web_error) = response.extensions().get::<Arc<WebError>>() {
-            Some(Self::Web(&web_error))
-        } else if let Some(api_error) = response.extensions().get::<Arc<ApiError>>() {
-            Some(Self::Api(&api_error))
+        if let Some(err) = response.extensions().get::<Arc<WebError>>() {
+            Some(Self::Web(err))
         } else {
-            None
+            response.extensions().get::<Arc<ApiError>>().map(|err| Self::Api(err))
         }
     }
 
     fn as_api_error(&self) -> Option<&'a ApiError> {
         match *self {
             Self::Api(err) | Self::Web(WebError::Api(err)) => Some(err),
-            _ => None,
+            Self::Web(_) => None,
         }
     }
 }
 
-impl<'a> Display for ErrorResponse<'a> {
+impl Display for ErrorResponse<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Api(err) => err.fmt(f),
