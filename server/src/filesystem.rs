@@ -199,7 +199,7 @@ pub fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
     // Set appropriate permissions since we usually use this function to move
     // content to a permanent location
     if let Err(err) = set_permissions(to) {
-        warn!("Failed to set permissions for {} for reason: {err}", to.display());
+        warn!("Failed to set permissions for {}. Reason: {err}", to.display());
     }
     Ok(())
 }

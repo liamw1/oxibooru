@@ -74,6 +74,8 @@ impl From<ApiError> for AdminError {
 #[derive(Clone, Copy, EnumIter, EnumString, EnumMessage, IntoStaticStr)]
 #[strum(serialize_all = "snake_case")]
 pub enum AdminTask {
+    #[strum(message = "Applies tags to posts implied by their existing tags")]
+    ApplyPostTagImplications,
     #[strum(message = "Checks integrity of post files")]
     CheckIntegrity,
     #[strum(message = "Recompute post checksums")]
@@ -208,6 +210,7 @@ fn client() -> Client {
 fn run_task(state: &AppState, task: AdminTask, post_editor: &mut PostEditor, user_editor: &mut UserEditor) {
     CANCELLED.store(false, Ordering::SeqCst);
     match task {
+        AdminTask::ApplyPostTagImplications => post::apply_implications(state, post_editor),
         AdminTask::CheckIntegrity => post::check_integrity(state, post_editor),
         AdminTask::RecomputeChecksums => post::recompute_checksums(state, post_editor),
         AdminTask::RecomputeSignatures => post::recompute_signatures(state, post_editor),

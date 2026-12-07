@@ -20,23 +20,23 @@ pub fn reset_password(state: &AppState, editor: &mut UserEditor) {
         let mut conn = state
             .connection_pool
             .get_blocking()
-            .map_err(|err| format!("Could not establish a connection to the database for reason: {err}"))?;
+            .map_err(|err| format!("Could not establish a connection to the database. Reason: {err}"))?;
         match diesel::select(exists(user::table.filter(user::name.eq(&user)))).first(&mut conn) {
             Ok(true) => (),
             Ok(false) => return Err("No user with this username exists".into()),
-            Err(err) => return Err(format!("Could not determine if user exists for reason: {err}").into()),
+            Err(err) => return Err(format!("Could not determine if user exists. Reason: {err}").into()),
         }
 
         let password = input::read("New password: ", editor).map(SecretString::from)?;
         api::verify_matches_regex(&state.config, password.read(), RegexType::Password)?;
 
         let (hash, salt) = password::hash_password(&state.config, &password)
-            .map_err(|err| format!("Could not hash password for reason: {err}"))?;
+            .map_err(|err| format!("Could not hash password. Reason: {err}"))?;
         diesel::update(user::table)
             .filter(user::name.eq(user))
             .set((user::password_hash.eq(&hash), user::password_salt.eq(salt.as_str())))
             .execute(&mut conn)
-            .map_err(|err| format!("Could not update password for reason: {err}"))?;
+            .map_err(|err| format!("Could not update password. Reason: {err}"))?;
 
         println!("Password reset successful.\n");
         Ok(())
