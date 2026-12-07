@@ -41,6 +41,14 @@ diesel::table! {
 }
 
 diesel::table! {
+    password_reset (id) {
+        id -> Bytea,
+        user_id -> Int8,
+        creation_time -> Timestamptz,
+    }
+}
+
+diesel::table! {
     pool (id) {
         id -> Int8,
         category_id -> Int8,
@@ -315,6 +323,7 @@ diesel::joinable!(comment -> user (user_id));
 diesel::joinable!(comment_score -> comment (comment_id));
 diesel::joinable!(comment_score -> user (user_id));
 diesel::joinable!(comment_statistics -> comment (comment_id));
+diesel::joinable!(password_reset -> user (user_id));
 diesel::joinable!(pool -> pool_category (category_id));
 diesel::joinable!(pool_category_statistics -> pool_category (category_id));
 diesel::joinable!(pool_name -> pool (pool_id));
@@ -347,6 +356,7 @@ diesel::allow_tables_to_appear_in_same_query!(
     comment_score,
     comment_statistics,
     database_statistics,
+    password_reset,
     pool,
     pool_category,
     pool_category_statistics,

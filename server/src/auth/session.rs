@@ -1,17 +1,13 @@
 use crate::auth::Client;
 use crate::config::Config;
-use crate::content::hash::Checksum;
 use crate::model::enums::{AvatarStyle, UserRank};
 use crate::model::user::NewUserSession;
 use crate::resource::user::MicroUser;
 use crate::schema::{user, user_session};
 use crate::string::{SmallString, lower};
 use crate::time::DateTime;
-use crate::update;
-use argon2::password_hash::rand_core::{OsRng, RngCore};
+use crate::{auth, update};
 use axum_extra::extract::cookie::{Cookie, SameSite};
-use base64::Engine;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use diesel::{
     BoolExpressionMethods, ExpressionMethods, Insertable, OptionalExtension, PgConnection, QueryDsl, QueryResult,
     Queryable, RunQueryDsl,
@@ -40,12 +36,9 @@ pub fn create(conn: &mut PgConnection, user_id: i64, persistent: bool) -> QueryR
     delete_expired(conn)?;
     update::user::last_login_time(conn, user_id)?;
 
-    let mut bytes = [0; 32];
-    OsRng.fill_bytes(&mut bytes);
-    let token = URL_SAFE_NO_PAD.encode(bytes);
-
+    let token = auth::generate_token();
     NewUserSession {
-        id: hash(&token),
+        id: auth::hash_token(&token),
         user_id,
         persistent,
     }
@@ -55,12 +48,17 @@ pub fn create(conn: &mut PgConnection, user_id: i64, persistent: bool) -> QueryR
 }
 
 pub fn revoke(conn: &mut PgConnection, token: &str) -> QueryResult<()> {
-    diesel::delete(user_session::table.find(hash(token))).execute(conn)?;
+    diesel::delete(user_session::table.find(auth::hash_token(token))).execute(conn)?;
+    Ok(())
+}
+
+pub fn revoke_all(conn: &mut PgConnection, user_id: i64) -> QueryResult<()> {
+    diesel::delete(user_session::table.filter(user_session::user_id.eq(user_id))).execute(conn)?;
     Ok(())
 }
 
 pub fn authenticate(conn: &mut PgConnection, config: &Config, token: &str) -> QueryResult<Session> {
-    let id = hash(token);
+    let id = auth::hash_token(token);
     let Some(row): Option<SessionRow> = user_session::table
         .inner_join(user::table)
         .select((
@@ -136,10 +134,6 @@ struct SessionRow {
     persistent: bool,
     creation_time: DateTime,
     last_usage_time: DateTime,
-}
-
-fn hash(token: &str) -> Checksum {
-    Checksum::from(blake3::hash(token.as_bytes()))
 }
 
 fn expiration_time(persistent: bool, creation_time: DateTime, last_usage_time: DateTime) -> DateTime {

@@ -1,11 +1,11 @@
 use crate::resource::JoinExt;
 use compact_str::{CompactString, ToCompactString};
-use diesel::deserialize::{self, FromSql, FromSqlRow};
+use diesel::deserialize::{FromSql, FromSqlRow};
 use diesel::pg::sql_types::Citext;
 use diesel::pg::{Pg, PgValue};
-use diesel::serialize::{self, Output, ToSql};
+use diesel::serialize::{Output, ToSql};
 use diesel::sql_types::{SingleValue, Text};
-use diesel::{AsExpression, declare_sql_function};
+use diesel::{AsExpression, declare_sql_function, deserialize, serialize};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::borrow::{Borrow, Cow};
 use std::fmt::{Display, Formatter};

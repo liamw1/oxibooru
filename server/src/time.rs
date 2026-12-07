@@ -1,9 +1,10 @@
 use crate::unit;
-use diesel::deserialize::{self, FromSql, FromSqlRow};
+use diesel::deserialize::{FromSql, FromSqlRow};
 use diesel::expression::AsExpression;
 use diesel::pg::{Pg, PgValue};
-use diesel::serialize::{self, Output, ToSql};
+use diesel::serialize::{Output, ToSql};
 use diesel::sql_types::Timestamptz;
+use diesel::{deserialize, serialize};
 use serde::{Deserialize, Serialize};
 use std::borrow::Borrow;
 use std::fmt::{Display, Formatter};
