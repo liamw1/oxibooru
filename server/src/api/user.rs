@@ -1,7 +1,7 @@
 use crate::api::doc::USER_TAG;
 use crate::api::error::{self, ApiError, ApiResult};
 use crate::app::AppState;
-use crate::auth::password;
+use crate::auth::{password, session};
 use crate::config::{Action, RegexType};
 use crate::content::thumbnail::ThumbnailType;
 use crate::content::upload::{PartName, UploadToken};
@@ -494,6 +494,7 @@ async fn update_impl(
                     diesel::update(user::table.find(user_id))
                         .set((user::password_salt.eq(salt.as_str()), user::password_hash.eq(hash)))
                         .execute(conn)?;
+                    session::revoke_all(conn, user_id)?;
                 }
                 if let Some(email) = body.email {
                     ctx.verify_privilege(Action::UserEditSelfEmail)?;
@@ -577,11 +578,14 @@ async fn update_impl(
 
 #[cfg(test)]
 mod test {
+    use super::{Field, UserUpdateBody, update_impl};
     use crate::api::error::ApiResult;
+    use crate::auth::{Client, session};
     use crate::model::enums::{ResourceType, UserRank};
     use crate::model::user::User;
-    use crate::schema::{database_statistics, user, user_statistics};
+    use crate::schema::{database_statistics, user, user_session, user_statistics};
     use crate::search::user::Token;
+    use crate::string::{SecretString, SmallString};
     use crate::test::*;
     use crate::time::DateTime;
     use diesel::dsl::exists;
@@ -749,6 +753,50 @@ mod test {
         assert_eq!(new_comment_count, comment_count);
         assert_eq!(new_favorite_count, favorite_count);
         assert_eq!(new_upload_count, upload_count);
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn password_change_revokes_sessions() -> ApiResult<()> {
+        const NAME: &str = "power_user";
+
+        let state = get_state();
+        let mut conn = get_connection()?;
+        let (user_id, rank, password_hash, password_salt, version): (i64, UserRank, String, String, DateTime) =
+            user::table
+                .select((user::id, user::rank, user::password_hash, user::password_salt, user::last_edit_time))
+                .filter(user::name.eq(NAME))
+                .first(&mut conn)?;
+        let session_count = |conn: &mut PgConnection| -> QueryResult<i64> {
+            user_session::table
+                .filter(user_session::user_id.eq(user_id))
+                .count()
+                .get_result(conn)
+        };
+
+        session::create(&mut conn, user_id, false)?;
+        session::create(&mut conn, user_id, true)?;
+        assert_eq!(session_count(&mut conn)?, 2);
+
+        let body = UserUpdateBody {
+            version,
+            name: None,
+            password: Some(SecretString::from("password_change")),
+            email: None,
+            rank: None,
+            avatar_style: None,
+            avatar_token: None,
+            avatar_url: None,
+        };
+        let ctx = state.make_context(Client::new(Some(user_id), rank), None);
+        update_impl(ctx, SmallString::from(NAME), [Field::Name].into(), body).await?;
+        assert_eq!(session_count(&mut conn)?, 0);
+
+        // Restore original password
+        diesel::update(user::table.find(user_id))
+            .set((user::password_hash.eq(password_hash), user::password_salt.eq(password_salt)))
+            .execute(&mut conn)?;
         Ok(())
     }
 

@@ -158,7 +158,7 @@ async fn reset_submit(
 async fn send_reset_email(Ctx(context, connection_pool): Ctx, identifier: SmallString) -> ApiResult<()> {
     let smtp_info = context.config.smtp().ok_or(ApiError::MissingSmtpInfo)?;
 
-    let reset = connection_pool
+    let reset_info = connection_pool
         .transaction(move |conn| {
             let by_email: Option<(i64, Option<SmallString>)> = user::table
                 .select((user::id, user::email))
@@ -176,10 +176,10 @@ async fn send_reset_email(Ctx(context, connection_pool): Ctx, identifier: SmallS
             let Some((user_id, Some(email))) = user_info else {
                 return Ok(None);
             };
-            password_reset::create(conn, user_id).map(|token| Some((email, token)))
+            password_reset::create_token(conn, user_id).map(|token| token.map(|token| (email, token)))
         })
         .await?;
-    let Some((user_email, token)) = reset else {
+    let Some((user_email, token)) = reset_info else {
         return Ok(());
     };
 

@@ -8,8 +8,14 @@ use time::Duration;
 
 pub const LIFETIME: Duration = Duration::hours(1);
 
-pub fn create(conn: &mut PgConnection, user_id: i64) -> QueryResult<String> {
+pub fn create_token(conn: &mut PgConnection, user_id: i64) -> QueryResult<Option<String>> {
     delete_expired(conn)?;
+    let recent_token = password_reset::table
+        .filter(password_reset::user_id.eq(user_id))
+        .filter(password_reset::creation_time.gt(DateTime::now() - REQUEST_COOLDOWN));
+    if diesel::select(exists(recent_token)).get_result(conn)? {
+        return Ok(None);
+    }
     diesel::delete(password_reset::table.filter(password_reset::user_id.eq(user_id))).execute(conn)?;
 
     let token = auth::generate_token();
@@ -19,7 +25,7 @@ pub fn create(conn: &mut PgConnection, user_id: i64) -> QueryResult<String> {
     }
     .insert_into(password_reset::table)
     .execute(conn)?;
-    Ok(token)
+    Ok(Some(token))
 }
 
 pub fn is_valid(conn: &mut PgConnection, token: &str) -> QueryResult<bool> {
@@ -44,6 +50,8 @@ pub fn consume(conn: &mut PgConnection, token: &str) -> QueryResult<Option<i64>>
     Ok(user_id)
 }
 
+const REQUEST_COOLDOWN: Duration = Duration::minutes(5);
+
 fn delete_expired(conn: &mut PgConnection) -> QueryResult<()> {
     diesel::delete(password_reset::table.filter(password_reset::creation_time.le(DateTime::now() - LIFETIME)))
         .execute(conn)?;
@@ -65,6 +73,13 @@ mod test {
             .first(conn)
     }
 
+    fn backdate(conn: &mut PgConnection, token: &str, age: Duration) -> QueryResult<()> {
+        diesel::update(password_reset::table.find(auth::hash_token(token)))
+            .set(password_reset::creation_time.eq(DateTime::now() - age))
+            .execute(conn)?;
+        Ok(())
+    }
+
     #[test]
     #[parallel]
     fn token_is_single_use() {
@@ -72,7 +87,7 @@ mod test {
             .unwrap()
             .test_transaction::<_, diesel::result::Error, _>(|conn| {
                 let user_id = user_id(conn)?;
-                let token = create(conn, user_id)?;
+                let token = create_token(conn, user_id)?.expect("First request should issue a token");
                 assert!(is_valid(conn, &token)?);
                 assert_eq!(consume(conn, &token)?, Some(user_id));
 
@@ -89,10 +104,25 @@ mod test {
             .unwrap()
             .test_transaction::<_, diesel::result::Error, _>(|conn| {
                 let user_id = user_id(conn)?;
-                let old_token = create(conn, user_id)?;
-                let new_token = create(conn, user_id)?;
+                let old_token = create_token(conn, user_id)?.expect("First request should issue a token");
+                backdate(conn, &old_token, REQUEST_COOLDOWN)?;
+                let new_token = create_token(conn, user_id)?.expect("Request after cooldown should issue a token");
                 assert!(!is_valid(conn, &old_token)?);
                 assert!(is_valid(conn, &new_token)?);
+                Ok(())
+            });
+    }
+
+    #[test]
+    #[parallel]
+    fn requests_within_cooldown_ignored() {
+        get_connection()
+            .unwrap()
+            .test_transaction::<_, diesel::result::Error, _>(|conn| {
+                let user_id = user_id(conn)?;
+                let token = create_token(conn, user_id)?.expect("First request should issue a token");
+                assert_eq!(create_token(conn, user_id)?, None);
+                assert!(is_valid(conn, &token)?, "Ignored request should not invalidate existing token");
                 Ok(())
             });
     }
@@ -104,10 +134,8 @@ mod test {
             .unwrap()
             .test_transaction::<_, diesel::result::Error, _>(|conn| {
                 let user_id = user_id(conn)?;
-                let token = create(conn, user_id)?;
-                diesel::update(password_reset::table.find(auth::hash_token(&token)))
-                    .set(password_reset::creation_time.eq(DateTime::now() - LIFETIME))
-                    .execute(conn)?;
+                let token = create_token(conn, user_id)?.expect("First request should issue a token");
+                backdate(conn, &token, LIFETIME)?;
                 assert!(!is_valid(conn, &token)?);
                 assert_eq!(consume(conn, &token)?, None);
 
