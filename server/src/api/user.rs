@@ -108,7 +108,7 @@ async fn list(
                     &ctx.config,
                     &selected_users,
                     resource.fields,
-                    Visibility::PublicOnly,
+                    Visibility::new(&ctx),
                 )?,
             }))
         })
@@ -149,12 +149,7 @@ async fn get(
                 ctx.verify_privilege(Action::UserView)?;
             }
 
-            let visibility = if viewing_self {
-                Visibility::Full
-            } else {
-                Visibility::PublicOnly
-            };
-            UserInfo::new_from_id(conn, &ctx.config, user_id, params.fields, visibility)
+            UserInfo::new_from_id(conn, &ctx.config, user_id, params.fields, Visibility::new(&ctx))
                 .map(Json)
                 .map_err(ApiError::from)
         })
@@ -245,7 +240,9 @@ async fn create_impl(ctx: Ctx, params: ResourceParams<Field>, body: UserCreateBo
         })
         .await?;
     connection_pool
-        .transaction(move |conn| UserInfo::new_from_id(conn, &ctx.config, user_id, params.fields, Visibility::Full))
+        .transaction(move |conn| {
+            UserInfo::new_from_id(conn, &ctx.config, user_id, params.fields, Visibility::owner(user_id))
+        })
         .await
         .map(Json)
 }
@@ -340,7 +337,7 @@ async fn update_impl(
     };
 
     let Ctx(ctx, connection_pool) = ctx;
-    let (user_id, visibility) = connection_pool
+    let user_id = connection_pool
         .transaction({
             let ctx = ctx.clone();
             move |conn| {
@@ -353,12 +350,9 @@ async fn update_impl(
                 api::verify_version(user_version, body.version)?;
 
                 let editing_self = ctx.client.id == Some(user_id);
-                let visibility = if editing_self {
-                    Visibility::Full
-                } else {
+                if !editing_self {
                     api::verify_rank(ctx.client, target_rank)?;
-                    Visibility::PublicOnly
-                };
+                }
 
                 if let Some(password) = body.password {
                     ctx.verify_privilege(Action::UserEditSelfPass)?;
@@ -439,13 +433,15 @@ async fn update_impl(
                     }
                 }
                 update::user::last_edit_time(conn, user_id)
-                    .map(|()| (user_id, visibility))
+                    .map(|()| user_id)
                     .map_err(ApiError::from)
             }
         })
         .await?;
     connection_pool
-        .transaction(move |conn| UserInfo::new_from_id(conn, &ctx.config, user_id, params.fields, visibility))
+        .transaction(move |conn| {
+            UserInfo::new_from_id(conn, &ctx.config, user_id, params.fields, Visibility::new(&ctx))
+        })
         .await
         .map(Json)
 }
@@ -638,6 +634,24 @@ mod test {
 
         verify_response(&format!("GET /user/{NAME}/?{FIELDS}"), "user/get/typical").await?;
         verify_response_with_user(UserRank::Regular, &format!("GET /user/{NAME}/?{FIELDS}"), "user/get/self").await?;
+        verify_response_with_user(
+            UserRank::Regular,
+            &format!("GET /user/power_user/?{FIELDS}"),
+            "user/get/email_hidden",
+        )
+        .await?;
+        verify_response_with_user(
+            UserRank::Moderator,
+            &format!("GET /user/power_user/?{FIELDS}"),
+            "user/get/email_lower_rank",
+        )
+        .await?;
+        verify_response_with_user(
+            UserRank::Moderator,
+            &format!("GET /user/administrator/?{FIELDS}"),
+            "user/get/email_higher_rank",
+        )
+        .await?;
 
         let new_last_edit_time = get_last_edit_time(&mut conn)?;
         assert_eq!(new_last_edit_time, last_edit_time);

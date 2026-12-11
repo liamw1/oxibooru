@@ -1,0 +1,12 @@
+{
+    "name": "power_user",
+    "email": "example@hotmail.com",
+    "rank": "power",
+    "avatarStyle": "gravatar",
+    "avatarUrl": "https://gravatar.com/avatar/463b3075b7bfd871fc68cf0292fb37d4ef1ec80bbab0d9369f86742d9e2dbbba?d=retro&s=300",
+    "commentCount": 0,
+    "uploadedPostCount": 0,
+    "likedPostCount": false,
+    "dislikedPostCount": false,
+    "favoritePostCount": 0
+}

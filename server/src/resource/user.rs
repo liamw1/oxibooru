@@ -1,7 +1,7 @@
-use crate::config::Config;
+use crate::app::Context;
+use crate::config::{Action, Config};
 use crate::content::hash;
 use crate::model::enums::{AvatarStyle, Score, UserRank};
-use crate::model::post::PostScore;
 use crate::model::user::User;
 use crate::resource;
 use crate::resource::field::{Batcher, Mask};
@@ -9,8 +9,7 @@ use crate::schema::{post_score, user};
 use crate::string::{SecretString, SmallString, lower};
 use crate::time::DateTime;
 use crate::user_stats;
-use diesel::dsl::count_star;
-use diesel::{BelongingToDsl, ExpressionMethods, Identifiable, PgConnection, QueryDsl, QueryResult, RunQueryDsl};
+use diesel::{ExpressionMethods, Identifiable, PgConnection, QueryDsl, QueryResult, RunQueryDsl};
 use serde::Serialize;
 use serde_with::skip_serializing_none;
 use server_macros::non_nullable_options;
@@ -42,10 +41,37 @@ impl MicroUser {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Visibility {
-    Full,
-    PublicOnly,
+#[derive(Clone, Copy)]
+pub struct Visibility {
+    client_id: Option<i64>,
+    client_rank: UserRank,
+    any_email: bool,
+}
+
+impl Visibility {
+    pub fn new(ctx: &Context) -> Self {
+        Self {
+            client_id: ctx.client.id,
+            client_rank: ctx.client.rank,
+            any_email: ctx.has_privilege(Action::UserEditAnyEmail),
+        }
+    }
+
+    pub fn owner(user_id: i64) -> Self {
+        Self {
+            client_id: Some(user_id),
+            client_rank: UserRank::Anonymous,
+            any_email: false,
+        }
+    }
+
+    fn is_owner(self, user_id: i64) -> bool {
+        self.client_id == Some(user_id)
+    }
+
+    fn shows_email(self, user_id: i64, user_rank: UserRank) -> bool {
+        self.is_owner(user_id) || (self.any_email && self.client_rank >= user_rank)
+    }
 }
 
 #[derive(Clone, Copy, EnumString, ToSchema)]
@@ -146,9 +172,12 @@ impl UserInfo {
             .map(|user| Self {
                 version: fields[Field::Version].then_some(user.last_edit_time),
                 name: fields[Field::Name].then_some(user.name),
-                email: fields[Field::Email].then_some(match visibility {
-                    Visibility::Full => PrivateData::Expose(user.email.map(SecretString::into_string)),
-                    Visibility::PublicOnly => PrivateData::Visible(false),
+                email: fields[Field::Email].then(|| {
+                    if visibility.shows_email(user.id, user.rank) {
+                        PrivateData::Expose(user.email.map(SecretString::into_string))
+                    } else {
+                        PrivateData::Visible(false)
+                    }
                 }),
                 rank: fields[Field::Rank].then_some(user.rank),
                 last_login_time: fields[Field::LastLoginTime].then_some(user.last_login_time),
@@ -206,22 +235,25 @@ fn get_ratings(
     score: Score,
     visibility: Visibility,
 ) -> QueryResult<Vec<PrivateData<i64>>> {
-    if visibility == Visibility::PublicOnly {
+    let Some(owner_id) = users.iter().map(|user| user.id).find(|&id| visibility.is_owner(id)) else {
         return Ok(vec![PrivateData::Visible(false); users.len()]);
-    }
+    };
 
-    PostScore::belonging_to(users)
-        .group_by(post_score::user_id)
-        .select((post_score::user_id, count_star()))
+    let rating_count = post_score::table
+        .filter(post_score::user_id.eq(owner_id))
         .filter(post_score::score.eq(score))
-        .load(conn)
-        .map(|like_counts| {
-            resource::order_as_padded(like_counts, users, |&(id, _)| id)
-                .into_iter()
-                .map(|like_count| like_count.map_or(0, |(_, count)| count))
-                .map(PrivateData::Expose)
-                .collect()
+        .count()
+        .first(conn)?;
+    Ok(users
+        .iter()
+        .map(|user| {
+            if user.id == owner_id {
+                PrivateData::Expose(rating_count)
+            } else {
+                PrivateData::Visible(false)
+            }
         })
+        .collect())
 }
 
 #[doc(hidden)]
