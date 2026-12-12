@@ -119,7 +119,7 @@ pub fn regenerate_thumbnails(state: &AppState, editor: &mut PostEditor) {
 }
 
 pub fn apply_implications(state: &AppState, editor: &mut PostEditor) {
-    let ctx = state.clone().make_context(admin::client());
+    let ctx = state.clone().make_context(admin::client(), None);
 
     input::user_input_loop(state, editor, |state: &AppState, editor: &mut PostEditor| {
         let post_ids = user_query(state, editor)?;
@@ -432,7 +432,7 @@ fn apply_implications_in_parallel(
         let old_snapshot_data = SnapshotData::retrieve(conn, old_post)?;
 
         let (tag_ids, tag_names) =
-            update::tag::get_or_create_tags(conn, ctx, old_snapshot_data.tags.clone(), FetchMode::Deep)?;
+            update::tag::get_or_create_tags(conn, ctx, &old_snapshot_data.tags, FetchMode::Deep)?;
         let mut missing_tags: Vec<_> = tag_ids
             .into_iter()
             .filter(|tag_id| !current_tag_ids.contains(tag_id))
