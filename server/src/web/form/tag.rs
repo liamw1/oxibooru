@@ -8,7 +8,7 @@ use crate::schema::tag_category;
 use crate::string::{LargeString, SmallString};
 use crate::time::DateTime;
 use crate::update::tag::FetchMode;
-use crate::web::form::{self, ElementClass, FormField};
+use crate::web::form::{self, ElementClass, FormField, SelectField};
 use crate::web::{Message, PathForm, WebResult};
 use crate::{string, update, web};
 use diesel::{QueryDsl, RunQueryDsl};
@@ -220,7 +220,7 @@ pub struct EditForm {
     pub operation: Operation,
     pub version: DateTime,
     pub names: Option<FormField<String>>,
-    pub category: Option<FormField<SmallString>>,
+    pub category: Option<SelectField<SmallString>>,
     pub implications: Option<FormField<ElementMap>>,
     pub suggestions: Option<FormField<ElementMap>>,
     pub description: Option<FormField<LargeString>>,
@@ -235,7 +235,7 @@ impl EditPathForm {
             operation: Operation::Init,
             version: info.version()?,
             names: info.names.as_ref().map(JoinExt::joined).map(FormField::from),
-            category: info.category.map(FormField::from),
+            category: info.category.map(SelectField::from),
             implications: info.implications.map(ElementMap::from).map(FormField::from),
             suggestions: info.suggestions.map(ElementMap::from).map(FormField::from),
             description: info.description.map(FormField::from),
@@ -256,7 +256,7 @@ impl EditPathForm {
     pub fn to_body(&self) -> TagUpdateBody {
         TagUpdateBody {
             version: self.version,
-            category: self.category.as_ref().and_then(FormField::form_value_cloned),
+            category: self.category.as_ref().and_then(SelectField::form_value_cloned),
             description: self.description.as_ref().and_then(FormField::form_value_cloned),
             names: self
                 .names

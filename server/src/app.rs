@@ -13,9 +13,11 @@ use crate::search::preferences::Preferences;
 use crate::{admin, api, db, filesystem, web};
 use axum::Router;
 use reqwest::Client as HttpClient;
+use std::borrow::Borrow;
 use std::error::Error;
 use std::fmt::Display;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use strum::IntoEnumIterator;
 use tokio::net::TcpListener;
 use tokio::runtime::Handle;
 #[cfg(unix)]
@@ -107,6 +109,10 @@ impl Context {
         self.config.public_info.enable_safety
     }
 
+    pub fn is_client(&self, owner: Option<&str>) -> bool {
+        self.client_user.as_ref().is_some_and(|user| Some(&*user.name) == owner)
+    }
+
     /// Checks if the client can perform given `action`.
     pub fn has_privilege(&self, action: Action) -> bool {
         self.client.rank >= self.config.privileges()[action]
@@ -173,24 +179,40 @@ impl Context {
             || self.has_privilege(Action::TagCategorySetDefault)
     }
 
-    pub fn can_edit_user(&self, name: &str) -> bool {
-        const FIELD_PRIVILEGES: [(Action, Action); 5] = [
-            (Action::UserEditSelfName, Action::UserEditAnyName),
-            (Action::UserEditSelfPass, Action::UserEditAnyPass),
-            (Action::UserEditSelfEmail, Action::UserEditAnyEmail),
-            (Action::UserEditSelfAvatar, Action::UserEditAnyAvatar),
-            (Action::UserEditSelfRank, Action::UserEditAnyRank),
-        ];
-        
-        let is_self = self.is_client(Some(name));
-        FIELD_PRIVILEGES
-            .into_iter()
-            .any(|(edit_self, edit_any)| self.has_privilege(edit_self) && (is_self || self.has_privilege(edit_any)))
+    pub fn can_edit_user(&self, name: &str, rank: impl Borrow<UserRank> + Copy) -> bool {
+        self.can_edit_user_name(name, rank)
+            || self.can_edit_user_password(name, rank)
+            || self.can_edit_user_email(name, rank)
+            || self.can_edit_user_avatar(name, rank)
+            || self.can_edit_user_rank(name, rank)
     }
 
-    pub fn can_delete_user(&self, name: &str) -> bool {
-        self.has_privilege(Action::UserDeleteSelf)
-            && (self.is_client(Some(name)) || self.has_privilege(Action::UserDeleteAny))
+    pub fn can_edit_user_name(&self, name: &str, rank: impl Borrow<UserRank>) -> bool {
+        self.can_act_on_user(name, *rank.borrow(), Action::UserEditSelfName, Action::UserEditAnyName)
+    }
+
+    pub fn can_edit_user_password(&self, name: &str, rank: impl Borrow<UserRank>) -> bool {
+        self.can_act_on_user(name, *rank.borrow(), Action::UserEditSelfPass, Action::UserEditAnyPass)
+    }
+
+    pub fn can_edit_user_email(&self, name: &str, rank: impl Borrow<UserRank>) -> bool {
+        self.can_act_on_user(name, *rank.borrow(), Action::UserEditSelfEmail, Action::UserEditAnyEmail)
+    }
+
+    pub fn can_edit_user_avatar(&self, name: &str, rank: impl Borrow<UserRank>) -> bool {
+        self.can_act_on_user(name, *rank.borrow(), Action::UserEditSelfAvatar, Action::UserEditAnyAvatar)
+    }
+
+    pub fn can_edit_user_rank(&self, name: &str, rank: impl Borrow<UserRank>) -> bool {
+        self.can_act_on_user(name, *rank.borrow(), Action::UserEditSelfRank, Action::UserEditAnyRank)
+    }
+
+    pub fn can_delete_user(&self, name: &str, rank: impl Borrow<UserRank>) -> bool {
+        self.can_act_on_user(name, *rank.borrow(), Action::UserDeleteSelf, Action::UserDeleteAny)
+    }
+
+    pub fn assignable_ranks(&self) -> impl Iterator<Item = UserRank> {
+        UserRank::iter().filter(|&rank| rank != UserRank::Anonymous && rank <= self.client.rank)
     }
 
     /// Returns error if client cannot perform given `action`.
@@ -215,8 +237,9 @@ impl Context {
         }
     }
 
-    fn is_client(&self, owner: Option<&str>) -> bool {
-        self.client_user.as_ref().is_some_and(|user| Some(&*user.name) == owner)
+    fn can_act_on_user(&self, name: &str, rank: UserRank, action_self: Action, action_any: Action) -> bool {
+        let can_act_on_other = self.has_privilege(action_any) && self.client.rank >= rank;
+        self.has_privilege(action_self) && (self.is_client(Some(name)) || can_act_on_other)
     }
 }
 

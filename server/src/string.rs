@@ -25,7 +25,7 @@ extern "SQL" {
 /// A wrapper over a [`String`] that's meant to contain sensitive data.
 /// Uses custom [`Debug`] implementation so that text can't be accidentally leaked
 /// via panic logs.
-#[derive(PartialEq, Eq, Deserialize, AsExpression, FromSqlRow, ToSchema)]
+#[derive(Clone, PartialEq, Eq, Deserialize, AsExpression, FromSqlRow, ToSchema)]
 #[diesel(sql_type = Text, sql_type = Citext)]
 #[schema(value_type = String, description = "")]
 pub struct SecretString(String);

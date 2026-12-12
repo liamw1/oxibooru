@@ -52,6 +52,14 @@ pub fn revoke(conn: &mut PgConnection, token: &str) -> QueryResult<()> {
     Ok(())
 }
 
+pub fn is_persistent(conn: &mut PgConnection, token: &str) -> QueryResult<Option<bool>> {
+    user_session::table
+        .find(auth::hash_token(token))
+        .select(user_session::persistent)
+        .first(conn)
+        .optional()
+}
+
 pub fn revoke_all(conn: &mut PgConnection, user_id: i64) -> QueryResult<()> {
     diesel::delete(user_session::table.filter(user_session::user_id.eq(user_id))).execute(conn)?;
     Ok(())

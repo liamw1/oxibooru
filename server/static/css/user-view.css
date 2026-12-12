@@ -44,6 +44,21 @@
     width: 30%;
 }
 
+#user #user-edit .avatar #avatar-radio label {
+    display: block;
+}
+
+#user #user-edit .avatar .thumbnail {
+    display: block;
+    width: 6em;
+    height: 6em;
+    margin-bottom: .5em;
+}
+
+#user #user-edit .avatar input[type=file] {
+    width: 100%;
+}
+
 #user #user-edit .avatar:after {
     content: ' ';
     display: block;

@@ -27,9 +27,22 @@ use utoipa::{PartialSchema, ToSchema};
 pub struct ParseExtensionError(String);
 
 #[derive(
-    Debug, Default, Clone, Copy, PartialEq, Eq, FromRepr, AsExpression, FromSqlRow, Serialize, Deserialize, ToSchema,
+    Debug,
+    Default,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Display,
+    FromRepr,
+    AsExpression,
+    FromSqlRow,
+    Serialize,
+    Deserialize,
+    ToSchema,
 )]
 #[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
 #[diesel(sql_type = SmallInt)]
 #[repr(i16)]
 pub enum AvatarStyle {
@@ -389,6 +402,8 @@ impl Serialize for PostFlags {
     Eq,
     PartialOrd,
     Ord,
+    Display,
+    EnumIter,
     EnumString,
     FromRepr,
     IntoStaticStr,

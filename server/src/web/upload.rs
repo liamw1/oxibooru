@@ -1,4 +1,4 @@
-use crate::api::error::{ApiError, ApiResult};
+use crate::api::error::ApiResult;
 use crate::api::post::{PostCreateBody, ReverseSearchBody};
 use crate::app::AppState;
 use crate::config::Action;
@@ -9,8 +9,9 @@ use crate::model::enums::PostSafety;
 use crate::resource::NotRequested;
 use crate::resource::post::Field;
 use crate::web::form::upload::{Content, Operation, Preview, SimilarPost, UploadForm, Uploadable};
+use crate::web::form::{self, MultipartForm};
 use crate::web::{Html, IntoHtmlExt, Message, Tab, WebError, WebResult};
-use crate::{api, filesystem, web};
+use crate::{api, web};
 use askama::Template;
 use axum::extract::{DefaultBodyLimit, Multipart};
 use axum::response::{IntoResponse, Response};
@@ -18,7 +19,7 @@ use axum::{Router, routing};
 use axum_extra::extract::CookieJar;
 use std::collections::HashMap;
 use strum::IntoEnumIterator;
-use url::{Url, form_urlencoded};
+use url::Url;
 
 pub const COPY_TAGS_DEFAULT: bool = false;
 pub const ADD_RELATION_DEFAULT: bool = true;
@@ -69,52 +70,33 @@ struct ParsedForm {
     held_files: HashMap<String, SavedFile>,
 }
 
-async fn parse_form(ctx: &Ctx, mut multipart: Multipart) -> ApiResult<ParsedForm> {
-    const CONTENT_FIELD: &str = "content";
-    const HELD_FIELD_PREFIX: &str = "held[";
+fn held_key(name: &str) -> Option<&str> {
+    name.strip_prefix("held[").and_then(|rest| rest.strip_suffix(']'))
+}
 
-    let mut fields = Vec::new();
+async fn parse_form(ctx: &Ctx, multipart: Multipart) -> ApiResult<ParsedForm> {
+    const CONTENT_FIELD: &str = "content";
+
+    let is_file_field = |name: &str| name == CONTENT_FIELD || held_key(name).is_some();
+    let verify_upload = || ctx.verify_privilege(Action::UploadCreate);
+    let MultipartForm { form, files } =
+        form::parse_multipart(&ctx.config, multipart, is_file_field, verify_upload).await?;
+
     let mut new_files = Vec::new();
     let mut held_files = HashMap::new();
-    while let Some(field) = multipart.next_field().await? {
-        let name = field.name().unwrap_or_default().to_owned();
-        let held_key = name
-            .strip_prefix(HELD_FIELD_PREFIX)
-            .and_then(|rest| rest.strip_suffix(']'));
-        if name != CONTENT_FIELD && held_key.is_none() {
-            fields.push((name, field.text().await?));
-            continue;
-        }
-
-        // Browsers send an empty part when no file is selected
-        let file_name = field.file_name().unwrap_or_default().to_owned();
-        if file_name.is_empty() {
-            continue;
-        }
-
-        ctx.verify_privilege(Action::UploadCreate)?;
-        let saved_file = filesystem::save_uploaded_file(&ctx.config, field).await;
-        match held_key {
+    for file in files {
+        match held_key(&file.field_name) {
             Some(key) => {
-                held_files.insert(key.to_owned(), saved_file);
+                held_files.insert(key.to_owned(), file.token);
             }
-            None => new_files.push((file_name, saved_file)),
+            None => new_files.push((file.file_name, file.token)),
         }
     }
-
-    // The regular fields are re-encoded so that they can be deserialized in the same way as any other form
-    let encoded_fields = form_urlencoded::Serializer::new(String::new())
-        .extend_pairs(fields)
-        .finish();
-    serde_qs::Config::new()
-        .use_form_encoding(true)
-        .deserialize_str(&encoded_fields)
-        .map_err(|err| ApiError::FromStr(err.into()))
-        .map(|form| ParsedForm {
-            form,
-            new_files,
-            held_files,
-        })
+    Ok(ParsedForm {
+        form,
+        new_files,
+        held_files,
+    })
 }
 
 fn add_to_queue(ctx: &Ctx, form: &mut UploadForm, new_files: Vec<(String, SavedFile)>) {

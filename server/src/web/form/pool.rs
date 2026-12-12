@@ -7,7 +7,7 @@ use crate::resource::{JoinExt, NotRequested};
 use crate::schema::pool_category;
 use crate::string::{LargeString, SmallString};
 use crate::time::DateTime;
-use crate::web::form::{self, ElementClass, FormField};
+use crate::web::form::{self, ElementClass, FormField, SelectField};
 use crate::web::{PathForm, WebResult};
 use crate::{string, update, web};
 use diesel::{QueryDsl, RunQueryDsl};
@@ -165,7 +165,7 @@ pub type EditPathForm = PathForm<SmallString, EditForm>;
 pub struct EditForm {
     pub version: DateTime,
     pub names: Option<FormField<String>>,
-    pub category: Option<FormField<SmallString>>,
+    pub category: Option<SelectField<SmallString>>,
     pub description: Option<FormField<LargeString>>,
     pub post_ids: Option<FormField<String>>,
 }
@@ -177,7 +177,7 @@ impl EditPathForm {
         let form = EditForm {
             version: pool.version()?,
             names: pool.names.as_ref().map(JoinExt::joined).map(FormField::from),
-            category: pool.category.map(FormField::from),
+            category: pool.category.map(SelectField::from),
             description: pool.description.map(FormField::from),
             post_ids,
         };
@@ -195,7 +195,7 @@ impl EditPathForm {
     pub fn to_body(&self) -> ApiResult<PoolUpdateBody> {
         Ok(PoolUpdateBody {
             version: self.version,
-            category: self.category.as_ref().and_then(FormField::form_value_cloned),
+            category: self.category.as_ref().and_then(SelectField::form_value_cloned),
             description: self.description.as_ref().and_then(FormField::form_value_cloned),
             names: self
                 .names

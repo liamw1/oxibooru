@@ -1,17 +1,111 @@
+use crate::api::user::UserUpdateBody;
+use crate::content::upload::UploadToken;
 use crate::extract::DeleteBody;
+use crate::filesystem::Directory;
+use crate::model::enums::{AvatarStyle, UserRank};
 use crate::resource::NotRequested;
 use crate::resource::user::UserInfo;
-use crate::string::SmallString;
+use crate::string::{SecretString, SmallString};
 use crate::time::DateTime;
 use crate::web::PathForm;
+use crate::web::form::{FormField, SelectField};
 use serde::Deserialize;
 use std::convert::Infallible;
+
+pub type EditPathForm = PathForm<SmallString, EditForm>;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub struct EditForm {
+    pub version: DateTime,
+    pub name: Option<FormField<SmallString>>,
+    pub password: Option<SecretString>,
+    pub email: Option<FormField<String>>,
+    pub rank: Option<SelectField<UserRank>>,
+    pub avatar_style: Option<SelectField<AvatarStyle>>,
+    pub avatar_token: Option<UploadToken>,
+    pub target_rank: UserRank,
+    pub avatar_url: String,
+}
+
+impl EditPathForm {
+    pub fn initialize(user: &UserInfo) -> Result<Self, NotRequested> {
+        let path = user.name()?.clone();
+        let form = EditForm {
+            version: user.version()?,
+            name: Some(FormField::from(path.clone())),
+            password: None,
+            email: user
+                .email()?
+                .exposed()
+                .map(|email| FormField::from(email.clone().unwrap_or_default())),
+            rank: Some(SelectField::from(user.rank()?)),
+            avatar_style: Some(SelectField::from(user.avatar_style()?)),
+            avatar_token: None,
+            target_rank: user.rank()?,
+            avatar_url: user.avatar_url()?.clone(),
+        };
+        Ok(Self { path, form })
+    }
+
+    pub fn name(&self) -> Result<&str, Infallible> {
+        Ok(&self.path)
+    }
+
+    pub fn has_manual_avatar(&self) -> bool {
+        self.avatar_style
+            .as_ref()
+            .is_some_and(|style| *style.current() == AvatarStyle::Manual)
+    }
+
+    pub fn set_avatar(&mut self, token: UploadToken) {
+        if let Some(style) = &mut self.avatar_style {
+            *style = SelectField {
+                current: AvatarStyle::Manual,
+                original: Some(*style.original()),
+            };
+        }
+        self.avatar_token = Some(token);
+    }
+
+    pub fn avatar_preview_url(&self) -> String {
+        if let Some(token) = &self.avatar_token
+            && self.has_manual_avatar()
+        {
+            format!("data/{}/{token}", Directory::TemporaryUploads)
+        } else {
+            self.avatar_url.clone()
+        }
+    }
+
+    pub fn to_body(&self) -> UserUpdateBody {
+        UserUpdateBody {
+            version: self.version,
+            name: self.name.as_ref().and_then(FormField::form_value_cloned),
+            password: self
+                .password
+                .as_ref()
+                .filter(|password| !password.read().is_empty())
+                .cloned(),
+            email: self
+                .email
+                .as_ref()
+                .and_then(FormField::form_value_deref)
+                .map(|email| (!email.is_empty()).then(|| SecretString::from(email))),
+            rank: self.rank.as_ref().and_then(SelectField::form_value_cloned),
+            avatar_style: self.avatar_style.as_ref().and_then(SelectField::form_value_cloned),
+            avatar_token: self.avatar_token.clone().filter(|_| self.has_manual_avatar()),
+            avatar_url: None,
+        }
+    }
+}
 
 pub type DeletePathForm = PathForm<SmallString, DeleteForm>;
 
 #[derive(Deserialize)]
 pub struct DeleteForm {
     pub version: DateTime,
+    pub rank: UserRank,
 }
 
 impl DeletePathForm {
@@ -19,6 +113,7 @@ impl DeletePathForm {
         let path = user.name()?.clone();
         let form = DeleteForm {
             version: user.version()?,
+            rank: user.rank()?,
         };
         Ok(Self { path, form })
     }

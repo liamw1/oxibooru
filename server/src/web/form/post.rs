@@ -8,7 +8,7 @@ use crate::string::{LargeString, SmallString};
 use crate::time::DateTime;
 use crate::web::form::pool::ElementMap as PoolElementMap;
 use crate::web::form::tag::ElementMap as TagElementMap;
-use crate::web::form::{self, FormField};
+use crate::web::form::{self, FormField, SelectField};
 use crate::web::{self, Message, PathForm, WebResult};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::convert::Infallible;
@@ -92,7 +92,7 @@ pub struct EditForm {
     pub version: DateTime,
     #[serde(default)]
     pub original_flags: Vec<PostFlag>,
-    pub safety: Option<FormField<PostSafety>>,
+    pub safety: Option<SelectField<PostSafety>>,
     pub relations: Option<FormField<String>>,
     pub flags: Option<FormField<Vec<PostFlag>>>,
     pub source: Option<FormField<LargeString>>,
@@ -123,7 +123,7 @@ impl EditPathForm {
             canvas_height: post.canvas_height()?,
             content_url: post.content_url().cloned()?,
             thumbnail_url: post.thumbnail_url().cloned()?,
-            safety: post.safety.map(FormField::from),
+            safety: post.safety.map(SelectField::from),
             relations: post.relations.as_ref().map(JoinExt::joined).map(FormField::from),
             flags: post.flags.map(PostFlags::to_vec).map(FormField::from),
             source: post.source.map(FormField::from),
@@ -194,7 +194,7 @@ impl EditPathForm {
     pub fn to_body(&self) -> ApiResult<PostUpdateBody> {
         Ok(PostUpdateBody {
             version: self.version,
-            safety: self.safety.as_ref().and_then(FormField::form_value).copied(),
+            safety: self.safety.as_ref().and_then(SelectField::form_value_cloned),
             source: self.source.as_ref().and_then(FormField::form_value_cloned),
             description: self.description.as_ref().and_then(FormField::form_value_cloned),
             relations: self

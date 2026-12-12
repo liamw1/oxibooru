@@ -1,9 +1,16 @@
+use crate::api::error::{ApiError, ApiResult};
+use crate::config::Config;
+use crate::content::upload::UploadToken;
+use crate::filesystem;
 use crate::string::{self, SmallString};
+use axum::extract::Multipart;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 use std::borrow::Cow;
 use std::num::ParseIntError;
 use std::ops::Deref;
 use strum::Display;
+use url::form_urlencoded;
 
 pub mod comment;
 pub mod login;
@@ -92,6 +99,92 @@ impl<T> From<T> for FormField<T> {
             original: None,
         }
     }
+}
+
+#[derive(Deserialize)]
+pub struct SelectField<T> {
+    current: T,
+    original: Option<T>,
+}
+
+impl<T> SelectField<T> {
+    pub fn current(&self) -> &T {
+        &self.current
+    }
+
+    pub fn original(&self) -> &T {
+        self.original.as_ref().unwrap_or(&self.current)
+    }
+}
+
+impl<T: Eq + Clone> SelectField<T> {
+    pub fn form_value_cloned(&self) -> Option<T> {
+        self.original
+            .as_ref()
+            .is_none_or(|original| self.current != *original)
+            .then(|| self.current.clone())
+    }
+}
+
+impl<T> From<T> for SelectField<T> {
+    fn from(value: T) -> Self {
+        Self {
+            current: value,
+            original: None,
+        }
+    }
+}
+
+pub struct UploadedFile {
+    pub field_name: String,
+    pub file_name: String,
+    pub token: ApiResult<UploadToken>,
+}
+
+pub struct MultipartForm<T> {
+    pub form: T,
+    pub files: Vec<UploadedFile>,
+}
+
+pub async fn parse_multipart<T: DeserializeOwned>(
+    config: &Config,
+    mut multipart: Multipart,
+    is_file_field: impl Fn(&str) -> bool,
+    verify_upload: impl Fn() -> ApiResult<()>,
+) -> ApiResult<MultipartForm<T>> {
+    let mut fields = Vec::new();
+    let mut files = Vec::new();
+    while let Some(field) = multipart.next_field().await? {
+        let field_name = field.name().unwrap_or_default().to_owned();
+        if !is_file_field(&field_name) {
+            fields.push((field_name, field.text().await?));
+            continue;
+        }
+
+        // Browsers send an empty part when no file is selected
+        let file_name = field.file_name().unwrap_or_default().to_owned();
+        if file_name.is_empty() {
+            continue;
+        }
+
+        verify_upload()?;
+        let token = filesystem::save_uploaded_file(config, field).await;
+        files.push(UploadedFile {
+            field_name,
+            file_name,
+            token,
+        });
+    }
+
+    // The regular fields are re-encoded so that they can be deserialized in the same way as any other form
+    let encoded_fields = form_urlencoded::Serializer::new(String::new())
+        .extend_pairs(fields)
+        .finish();
+    serde_qs::Config::new()
+        .use_form_encoding(true)
+        .deserialize_str(&encoded_fields)
+        .map_err(|err| ApiError::FromStr(err.into()))
+        .map(|form| MultipartForm { form, files })
 }
 
 fn some_default<T: Default>() -> Option<T> {

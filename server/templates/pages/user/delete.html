@@ -5,6 +5,7 @@
     <form method="post" action="user/{{ user.name()? }}/delete" hx-post="user/{{ user.name()? }}/delete"
         hx-target="#user" hx-swap="show:none">
         <input type="hidden" name="version" value="{{ user.version }}">
+        <input type="hidden" name="rank" value="{{ user.rank }}">
 
         <ul class="input">
             <li>

@@ -18,7 +18,6 @@ use lettre::message::Mailbox;
 use lettre::message::header::ContentType;
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{Address, Message as Email, SmtpTransport, Transport};
-use std::borrow::Cow;
 use std::sync::Arc;
 use tracing::error;
 
@@ -67,7 +66,7 @@ async fn request_submit(ctx: Ctx, Form(form): Form<RequestForm>) -> WebResult<Re
     RequestTemplate {
         ctx,
         active_tab: Tab::Login,
-        message: Message::Success(Cow::Borrowed(EMAIL_SENT_MESSAGE)),
+        message: Message::Success(EMAIL_SENT_MESSAGE.into()),
     }
     .into_response()
 }

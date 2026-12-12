@@ -2,6 +2,102 @@
 
 {% block content %}
 <div id="user-edit">
-    {# TODO #}
+    {% let name = user.name()? %}
+    {% let url = web::user_url(name) %}
+    <form method="post" action="{{ url }}/edit" hx-post="{{ url }}/edit" enctype="multipart/form-data" hx-target="#user"
+        hx-swap="show:none">
+        <input type="hidden" name="version" value="{{ user.version }}">
+        <input type="hidden" name="target-rank" value="{{ user.target_rank }}">
+        <input type="hidden" name="avatar-url" value="{{ user.avatar_url }}">
+
+        <ul class="input">
+            {% if let Some(name_field) = user.name && ctx.can_edit_user_name(name, rank) %}
+            <li>
+                <input type="hidden" name="name[original]" value="{{ name_field.original() }}">
+
+                <label for="user-edit-name">User name</label>
+                <input type="text" id="user-edit-name" name="name[current]" value="{{ name_field.current() }}"
+                    autocomplete="off" required pattern="{{ ctx.config.regex(RegexType::Username) }}">
+            </li>
+            {% endif %}
+
+            {% if ctx.can_edit_user_password(name, rank) %}
+            <li>
+                <label for="user-edit-password">Password</label>
+                <input type="password" id="user-edit-password" name="password" placeholder="leave blank if not changing"
+                    autocomplete="new-password" pattern="{{ ctx.config.regex(RegexType::Password) }}">
+            </li>
+            {% endif %}
+
+            {% if let Some(email) = user.email && ctx.can_edit_user_email(name, rank) %}
+            <li>
+                <input type="hidden" name="email[original]" value="{{ email.original() }}">
+
+                <label for="user-edit-email">Email</label>
+                <input type="email" id="user-edit-email" name="email[current]" value="{{ email.current() }}"
+                    autocomplete="off">
+            </li>
+            {% endif %}
+
+            {% if let Some(rank_field) = user.rank && ctx.can_edit_user_rank(name, rank) %}
+            <li>
+                <input type="hidden" name="rank[original]" value="{{ rank_field.original() }}">
+
+                <label for="user-edit-rank">Rank</label>
+                <select id="user-edit-rank" name="rank[current]">
+                    {% for r in ctx.assignable_ranks() %}
+                    <option value="{{ r }}" {% if r==*rank_field.current() %} selected {% endif %}>
+                        {{ r.title() | capitalize }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </li>
+            {% endif %}
+
+            {% if let Some(style) = user.avatar_style && ctx.can_edit_user_avatar(name, rank) %}
+            <li class="avatar">
+                <input type="hidden" name="avatar-style[original]" value="{{ style.original() }}">
+                {% if let Some(token) = user.avatar_token %}
+                <input type="hidden" name="avatar-token" value="{{ token }}">
+                {% endif %}
+
+                <label>Avatar</label>
+                <div id="avatar-radio">
+                    <label>
+                        <input type="radio" name="avatar-style[current]" value="gravatar" {% if
+                            *style.current()==AvatarStyle::Gravatar %} checked {% endif %}>
+                        <span class="radio">Gravatar</span>
+                    </label>
+                    <label>
+                        <input type="radio" name="avatar-style[current]" value="manual" {% if
+                            *style.current()==AvatarStyle::Manual %} checked {% endif %}>
+                        <span class="radio">Manual avatar</span>
+                    </label>
+                </div>
+                <div id="avatar-content">
+                    {% let preview_url = user.avatar_preview_url() %}
+                    <span class="thumbnail" style="background-image: url('{{ preview_url }}')">
+                        <img alt="Avatar preview" src="{{ preview_url }}">
+                    </span>
+                    <input type="file" id="user-edit-avatar" name="avatar" accept="image/*">
+                </div>
+            </li>
+            {% endif %}
+        </ul>
+
+        <div class="messages">
+            {% match message %}
+            {% when Message::Success(msg) %}
+            <div class="message success">{{ msg }}</div>
+            {% when Message::Error(err) %}
+            <div class="message error">{{ err }}</div>
+            {% when Message::None | Message::Attention %}
+            {% endmatch %}
+        </div>
+
+        <div class="buttons">
+            <button>Save settings</button>
+        </div>
+    </form>
 </div>
 {% endblock %}

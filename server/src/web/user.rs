@@ -1,15 +1,19 @@
+use crate::api::error::ApiResult;
 use crate::app::AppState;
-use crate::auth::session;
-use crate::config::Action;
-use crate::extract::{Ctx, HxRequest, Json, Offset, Path, Query, ResourceParams};
+use crate::auth::session::{self, SESSION_COOKIE};
+use crate::config::{Action, RegexType};
+use crate::extract::{Ctx, HxRequest, Json, JsonOrMultipart, Offset, Path, Query, ResourceParams};
+use crate::model::enums::{AvatarStyle, UserRank};
 use crate::resource::field::Mask;
 use crate::resource::user::{Field, UserInfo};
 use crate::string::SmallString;
-use crate::web::form::user::DeletePathForm;
+use crate::web::form::user::{DeletePathForm, EditPathForm};
+use crate::web::form::{self, MultipartForm};
 use crate::web::pager::{Page, Pager};
 use crate::web::{Html, IntoHtmlExt, Message, Tab, WebResult};
 use crate::{api, string, time, web};
 use askama::Template;
+use axum::extract::{DefaultBodyLimit, Multipart};
 use axum::response::{IntoResponse, Response};
 use axum::{Router, routing};
 use axum_extra::extract::CookieJar;
@@ -20,13 +24,17 @@ use std::borrow::Borrow;
 use std::num::NonZeroU64;
 use strum::Display;
 
-pub fn routes() -> Router<AppState> {
+pub fn routes(upload_limit: DefaultBodyLimit) -> Router<AppState> {
+    let upload_capable_routes = Router::new()
+        .route("/user/{name}/edit", routing::post(edit_submit))
+        .route_layer(upload_limit);
     Router::new()
         .route("/users", routing::get(list))
         .route("/user/{name}", routing::get(summary_tab))
         .route("/user/{name}/edit", routing::get(edit_tab))
         .route("/user/{name}/list-tokens", routing::get(tokens_tab))
         .route("/user/{name}/delete", routing::get(delete_tab).post(delete_submit))
+        .merge(upload_capable_routes)
 }
 
 const LIMIT: NonZeroU64 = NonZeroU64::new(30).unwrap();
@@ -43,8 +51,18 @@ const SUMMARY_FIELDS: [Field; 10] = [
     Field::DislikedPostCount,
     Field::FavoritePostCount,
 ];
-const NAME_FIELDS: [Field; 1] = [Field::Name];
-const DELETE_FIELDS: [Field; 2] = [Field::Version, Field::Name];
+const RANK_FIELDS: [Field; 2] = [Field::Name, Field::Rank];
+const EDIT_FIELDS: [Field; 6] = [
+    Field::Version,
+    Field::Name,
+    Field::Email,
+    Field::Rank,
+    Field::AvatarStyle,
+    Field::AvatarUrl,
+];
+const DELETE_FIELDS: [Field; 3] = [Field::Version, Field::Name, Field::Rank];
+
+const SAVED_MESSAGE: &str = "Settings updated.";
 const DELETED_MESSAGE: &str = "Account deleted.";
 
 #[derive(PartialEq, Eq)]
@@ -131,19 +149,29 @@ struct UserPage<T> {
     active_tab: Tab,
     active_user_tab: UserTab,
     user: T,
+    rank: UserRank,
     message: Message,
+}
+
+impl<T> UserPage<T> {
+    fn with(ctx: Ctx, active_user_tab: UserTab, user: T, rank: UserRank, message: Message) -> Self {
+        Self {
+            ctx,
+            active_tab: Tab::User,
+            active_user_tab,
+            user,
+            rank,
+            message,
+        }
+    }
 }
 
 impl UserPage<UserInfo> {
     async fn new(ctx: Ctx, path: Path<SmallString>, active_user_tab: UserTab, fields: Mask<Field>) -> WebResult<Self> {
         let Json(user) = api::user::get(ctx.clone(), path, Query(fields.into())).await?;
-        Ok(Self {
-            ctx,
-            active_tab: Tab::User,
-            active_user_tab,
-            user,
-            message: Message::None,
-        })
+
+        let rank = user.rank()?;
+        Ok(Self::with(ctx, active_user_tab, user, rank, Message::None))
     }
 }
 
@@ -166,18 +194,114 @@ async fn summary_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebRes
 
 #[derive(Deref, Template)]
 #[template(path = "pages/user/edit.html")]
-struct EditPageTemplate(UserPage<UserInfo>);
+struct EditPageTemplate(UserPage<EditPathForm>);
 
 #[derive(Deref, Template)]
 #[template(path = "pages/user/edit.html", block = "user")]
-struct EditFragmentTemplate(UserPage<UserInfo>);
+struct EditFragmentTemplate(UserPage<EditPathForm>);
 
-async fn edit_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
-    let page_info = UserPage::new(ctx, path, UserTab::Edit, NAME_FIELDS.into()).await?;
+fn render_edit(page_info: UserPage<EditPathForm>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
     if hx.full_page() {
-        EditPageTemplate(page_info).into_html()
+        EditPageTemplate(page_info).into_response_with_jar(jar)
     } else {
-        EditFragmentTemplate(page_info).into_html()
+        EditFragmentTemplate(page_info).into_response_with_jar(jar)
+    }
+}
+
+async fn edit_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
+    let Json(user) = api::user::get(ctx.clone(), path, Query(EDIT_FIELDS.into())).await?;
+    let rank = user.rank()?;
+
+    let (jar, message) = web::redirect_message(jar);
+    let page_info = UserPage::with(ctx, UserTab::Edit, EditPathForm::initialize(&user)?, rank, message);
+    render_edit(page_info, hx, jar)
+}
+
+async fn session_persistence(ctx: &Ctx, jar: &CookieJar) -> ApiResult<bool> {
+    let Some(token) = jar.get(SESSION_COOKIE).map(|cookie| cookie.value().to_owned()) else {
+        return Ok(false);
+    };
+    let Ctx(_, connection_pool) = ctx;
+    connection_pool
+        .transaction(move |conn| session::is_persistent(conn, &token))
+        .await
+        .map(|persistent| persistent.unwrap_or(false))
+}
+
+async fn edit_submit(
+    ctx: Ctx,
+    hx: HxRequest,
+    mut jar: CookieJar,
+    Path(name): Path<SmallString>,
+    multipart: Multipart,
+) -> WebResult<Response> {
+    const AVATAR_FIELD: &str = "avatar";
+
+    let editing_self = ctx.0.is_client(Some(&name));
+    let verify_upload = || {
+        ctx.verify_privilege(Action::UserEditSelfAvatar)?;
+        if !editing_self {
+            ctx.verify_privilege(Action::UserEditAnyAvatar)?;
+        }
+        Ok(())
+    };
+    let is_file_field = |field_name: &str| field_name == AVATAR_FIELD;
+    let MultipartForm { form, files } =
+        form::parse_multipart(&ctx.config, multipart, is_file_field, verify_upload).await?;
+    let mut form = EditPathForm { path: name, form };
+
+    let mut upload_error = None;
+    if let Some(file) = files.into_iter().next() {
+        match file.token {
+            Ok(token) => form.set_avatar(token),
+            Err(err) => upload_error = Some(err),
+        }
+    }
+
+    // When editing self, a redirect may be needed due to top navigation changes
+    let body = form.to_body();
+    let changes_navigation = editing_self
+        && (body.name.is_some() || body.rank.is_some() || body.avatar_style.is_some() || body.avatar_token.is_some());
+
+    // Changing the password revoked every session, so we have to create a new one
+    let needs_new_session = editing_self && body.password.is_some();
+    let persistent = if needs_new_session {
+        session_persistence(&ctx, &jar).await?
+    } else {
+        false
+    };
+
+    let result = if let Some(err) = upload_error {
+        Err(err)
+    } else {
+        api::user::update(ctx.clone(), form.path(), Query(EDIT_FIELDS.into()), JsonOrMultipart::Json(body)).await
+    };
+    match result {
+        Ok(Json(user)) => {
+            if needs_new_session && let Some(user_id) = ctx.client.id {
+                let Ctx(context, connection_pool) = &ctx;
+                let token = connection_pool
+                    .transaction(move |conn| session::create(conn, user_id, persistent))
+                    .await?;
+                jar = jar.add(session::cookie(&context.config, token, persistent));
+            }
+
+            let new_name = user.name()?;
+            if !hx.htmx() || new_name != &form.path || changes_navigation {
+                let edit_url = format!("/{}/edit", web::user_url(new_name));
+                return Ok(web::redirect_with_message(&edit_url, hx, jar, SAVED_MESSAGE));
+            }
+
+            let rank = user.rank()?;
+            let message = Message::Success(SAVED_MESSAGE.into());
+            let page_info = UserPage::with(ctx, UserTab::Edit, EditPathForm::initialize(&user)?, rank, message);
+            render_edit(page_info, hx, jar)
+        }
+        Err(err) => {
+            let rank = form.target_rank;
+            let page_info = UserPage::with(ctx, UserTab::Edit, form, rank, Message::Error(err));
+            render_edit(page_info, hx, jar)
+        }
     }
 }
 
@@ -190,7 +314,7 @@ struct TokensPageTemplate(UserPage<UserInfo>);
 struct TokensFragmentTemplate(UserPage<UserInfo>);
 
 async fn tokens_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
-    let page_info = UserPage::new(ctx, path, UserTab::Tokens, NAME_FIELDS.into()).await?;
+    let page_info = UserPage::new(ctx, path, UserTab::Tokens, RANK_FIELDS.into()).await?;
     if hx.full_page() {
         TokensPageTemplate(page_info).into_html()
     } else {
@@ -216,22 +340,19 @@ fn render_delete(page_info: UserPage<DeletePathForm>, hx: HxRequest) -> WebResul
 
 async fn delete_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
     let Json(user) = api::user::get(ctx.clone(), path, Query(DELETE_FIELDS.into())).await?;
-    let page_info = UserPage {
-        ctx,
-        active_tab: Tab::User,
-        active_user_tab: UserTab::Delete,
-        user: DeletePathForm::initialize(&user)?,
-        message: Message::None,
-    };
+
+    let rank = user.rank()?;
+    let page_info = UserPage::with(ctx, UserTab::Delete, DeletePathForm::initialize(&user)?, rank, Message::None);
     render_delete(page_info, hx)
 }
 
 async fn delete_submit(ctx: Ctx, hx: HxRequest, mut jar: CookieJar, form: DeletePathForm) -> WebResult<Response> {
     match api::user::delete(ctx.clone(), form.path(), Json(form.to_body())).await {
         Ok(Json(())) => {
+            let Ctx(ctx, _) = ctx;
             let Path(name) = form.path();
-            let is_self = ctx.client_user.as_ref().is_some_and(|user| user.name == name);
 
+            let is_self = ctx.is_client(Some(&name));
             if is_self {
                 jar = jar.remove(session::removal_cookie());
             }
@@ -243,13 +364,8 @@ async fn delete_submit(ctx: Ctx, hx: HxRequest, mut jar: CookieJar, form: Delete
             Ok(web::redirect_with_message(redirect_url, hx, jar, DELETED_MESSAGE))
         }
         Err(err) => {
-            let page_info = UserPage {
-                ctx,
-                active_tab: Tab::User,
-                active_user_tab: UserTab::Delete,
-                user: form,
-                message: Message::Error(err),
-            };
+            let rank = form.rank;
+            let page_info = UserPage::with(ctx, UserTab::Delete, form, rank, Message::Error(err));
             render_delete(page_info, hx).map(Html::into_response)
         }
     }

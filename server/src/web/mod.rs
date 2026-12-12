@@ -145,7 +145,7 @@ pub fn routes(state: AppState) -> Router {
         .merge(tag::routes())
         .merge(tag_category::routes())
         .merge(upload::routes(upload_limit))
-        .merge(user::routes())
+        .merge(user::routes(upload_limit))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::cross_origin_protection))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::convert_error))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::session))
