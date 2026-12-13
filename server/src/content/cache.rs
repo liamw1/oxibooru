@@ -95,8 +95,12 @@ fn compute_properties_no_cache(ctx: &Ctx, token: UploadToken) -> ApiResult<Cache
     };
 
     let image = decode::representative_image(&ctx.config, &temp_path, mime_type)?;
-    let width = i32::try_from(image.width()).map_err(|_| LimitErrorKind::DimensionError)?;
-    let height = i32::try_from(image.height()).map_err(|_| LimitErrorKind::DimensionError)?;
+    let width = i32::try_from(image.width())
+        .ok()
+        .ok_or(LimitErrorKind::DimensionError)?;
+    let height = i32::try_from(image.height())
+        .ok()
+        .ok_or(LimitErrorKind::DimensionError)?;
     Ok(CachedProperties {
         token,
         checksum,

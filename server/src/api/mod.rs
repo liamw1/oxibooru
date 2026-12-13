@@ -29,6 +29,7 @@ pub mod tag;
 pub mod tag_category;
 mod upload;
 pub mod user;
+pub mod user_token;
 
 pub fn routes(state: AppState) -> OpenApiRouter {
     let max_upload_size = usize::try_from(state.config.limits.max_upload_size).unwrap_or(usize::MAX);
@@ -47,6 +48,7 @@ pub fn routes(state: AppState) -> OpenApiRouter {
         .merge(tag_category::routes())
         .merge(upload::routes(upload_limit))
         .merge(user::routes(upload_limit))
+        .merge(user_token::routes())
         .layer((
             TraceLayer::new_for_http(),
             TimeoutLayer::with_status_code(StatusCode::REQUEST_TIMEOUT, request_timeout),

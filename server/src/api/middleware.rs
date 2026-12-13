@@ -135,6 +135,7 @@ async fn post_to_webhook(url: Url, snapshot: Arc<SnapshotInfo>) {
 mod test {
     use crate::api::error::ApiResult;
     use crate::auth::{header, session};
+    use crate::model::enums::SessionKind;
     use crate::test::*;
     use crate::time::DateTime;
     use base64::Engine;
@@ -148,7 +149,7 @@ mod test {
         const EXPIRED_TOKEN: &str = "expired_token";
 
         let mut conn = get_connection()?;
-        session::insert_test_session(&mut conn, 2, EXPIRED_TOKEN, Some(DateTime::test_date()))?;
+        session::insert_test_session(&mut conn, 2, EXPIRED_TOKEN, SessionKind::Api, Some(DateTime::test_date()))?;
 
         let basic_auth = Some(format!("Basic {}", BASE64_STANDARD.encode("regular_user:password")));
         verify_response_with_credentials(basic_auth, QUERY, "middleware/basic_auth").await?;

@@ -66,6 +66,79 @@
     clear: both;
 }
 
+#user #user-tokens form {
+    width: 100%;
+}
+
+#user #user-tokens .new-token {
+    margin-bottom: .5em;
+}
+
+#user #user-tokens .new-token p {
+    margin: 0 0 .75em;
+    text-box: trim-both cap alphabetic;
+}
+
+#user #user-tokens .new-token input {
+    width: 100%;
+    box-sizing: border-box;
+    font-family: monospace;
+    cursor: text;
+}
+
+#user #user-tokens form .input:has(+ .messages .message) {
+    margin-bottom: 1em;
+}
+
+#user #user-tokens .no-tokens {
+    margin-top: 1.5em;
+}
+
+#user #user-tokens .tokens {
+    list-style: none;
+    margin: 1.5em 0 0;
+    padding: 0;
+}
+
+#user #user-tokens .tokens li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1em;
+    padding: .75em 0;
+    border-top: 1px solid var(--line-color);
+}
+
+#user #user-tokens .tokens .token-info {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#user #user-tokens .tokens .token-name {
+    font-size: 1.15em;
+}
+
+#user #user-tokens .tokens dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0 .75em;
+    margin: .25em 0 0;
+    font-size: .9em;
+}
+
+#user #user-tokens .tokens dt {
+    color: var(--inactive-link-color);
+}
+
+#user #user-tokens .tokens dd {
+    margin: 0;
+}
+
+#user #user-tokens .tokens form {
+    width: auto;
+    margin: 0;
+}
+
 #user #user-delete form {
     width: 100%;
 }

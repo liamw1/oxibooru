@@ -1,0 +1,88 @@
+{% extends "pages/user/base.html" %}
+
+{% block content %}
+<div id="user-tokens">
+    {% let name = user.name()? %}
+    {% let url = web::user_url(name) %}
+    {% let can_revoke_tokens = ctx.can_delete_user_token(name, rank) %}
+
+    {% if let Some(token) = user.created_token %}
+    <div class="messages new-token">
+        <div class="message success">
+            <p>API token created. Copy it now, it won't be shown again.</p>
+            <input type="text" id="new-token" value="{{ token }}" aria-label="Token" readonly>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if ctx.can_create_user_token(name, rank) %}
+    <form method="post" action="{{ url }}/tokens/create" hx-post="{{ url }}/tokens/create" hx-target="#user"
+        hx-swap="show:none">
+        <ul class="input">
+            <li>
+                <label for="token-name">Name</label>
+                <input type="text" id="token-name" name="name" value="{{ user.form.name }}" required maxlength="64"
+                    autocomplete="off" placeholder="e.g. upload script">
+            </li>
+            <li>
+                <label for="token-expiration">Expires</label>
+                <input type="date" id="token-expiration" name="expiration_date" min="{{ user.min_expiration_date() }}"
+                    value="{% if let Some(date) = user.form.expiration_date %}{{ date }}{% endif %}">
+                <p class="hint">Leave empty for a token that never expires. Expires at the end of the day (UTC).</p>
+            </li>
+        </ul>
+
+        <div class="messages">
+            {% match message %}
+            {% when Message::Success(msg) %}
+            <div class="message success">{{ msg }}</div>
+            {% when Message::Error(err) %}
+            <div class="message error">{{ err }}</div>
+            {% when Message::None | Message::Attention %}
+            {% endmatch %}
+        </div>
+
+        <div class="buttons">
+            <button>Create API token</button>
+        </div>
+    </form>
+    {% endif %}
+
+    {% if user.tokens.is_empty() %}
+    <p class="no-tokens">No API tokens.</p>
+    {% else %}
+    <ul class="tokens">
+        {% for token in user.tokens %}
+        {% let creation_time = token.creation_time()? %}
+        {% let last_usage_time = token.last_usage_time()? %}
+        <li>
+            <div class="token-info">
+                <span class="token-name">{{ token.name()? }}</span>
+                <dl>
+                    <dt>Created</dt>
+                    <dd><time datetime="{{ creation_time }}" title="{{ creation_time }}">{{ time::since(creation_time) }}</time></dd>
+                    <dt>Last used</dt>
+                    <dd><time datetime="{{ last_usage_time }}" title="{{ last_usage_time }}">{{ time::since(last_usage_time) }}</time></dd>
+                    <dt>Expires</dt>
+                    <dd>
+                        {% if let Some(expiration_time) = token.expiration_time()? %}
+                        <time datetime="{{ expiration_time }}" title="{{ expiration_time }}">{{ expiration_time.date() }}</time>
+                        {% else %}
+                        Never
+                        {% endif %}
+                    </dd>
+                </dl>
+            </div>
+            {% if can_revoke_tokens %}
+            <form method="post" action="{{ url }}/tokens/revoke" hx-post="{{ url }}/tokens/revoke" hx-target="#user"
+                hx-swap="show:none">
+                <input type="hidden" name="id" value="{{ token.id()? }}">
+                <button>Revoke</button>
+            </form>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</div>
+{% endblock %}

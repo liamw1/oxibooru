@@ -1,0 +1,5 @@
+{
+    "description": "Token name must be between 1 and 64 characters",
+    "name": "InvalidTokenName",
+    "title": "Invalid Token Name"
+}

@@ -9,7 +9,7 @@ use crate::db::Connection;
 use crate::filesystem::Directory;
 use crate::model::comment::{NewComment, NewCommentScore};
 use crate::model::enums::{
-    AvatarStyle, MimeType, PostFlag, PostFlags, PostSafety, PostType, ResourceType, Score, UserRank,
+    AvatarStyle, MimeType, PostFlag, PostFlags, PostSafety, PostType, ResourceType, Score, SessionKind, UserRank,
 };
 use crate::model::pool::{NewPool, NewPoolName, PoolPost};
 use crate::model::pool_category::NewPoolCategory;
@@ -53,7 +53,7 @@ pub fn test_token(username: &str) -> String {
 
 pub fn create_test_sessions(conn: &mut PgConnection) -> QueryResult<()> {
     for (user_id, user) in (1..).zip(USERS) {
-        session::insert_test_session(conn, user_id, &test_token(user.name), None)?;
+        session::insert_test_session(conn, user_id, &test_token(user.name), SessionKind::Api, None)?;
     }
     Ok(())
 }

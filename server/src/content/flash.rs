@@ -306,7 +306,8 @@ fn decompress_zlib(data: &[u8]) -> Result<Vec<u8>, Error> {
     let mut out_data = Vec::new();
     ZlibDecoder::new(data)
         .read_to_end(&mut out_data)
-        .map_err(|_| Error::InvalidZlibCompression)?;
+        .ok()
+        .ok_or(Error::InvalidZlibCompression)?;
     out_data.shrink_to_fit();
     Ok(out_data)
 }

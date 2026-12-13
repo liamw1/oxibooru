@@ -121,6 +121,7 @@ pub enum ErrorName {
     InvalidEnum,
     InvalidEpfValue,
     InvalidExponent,
+    InvalidExpirationTime,
     InvalidEncryption,
     InvalidFilename,
     InvalidFormat,
@@ -157,6 +158,7 @@ pub enum ErrorName {
     InvalidRenderingIntent,
     InvalidSignature,
     InvalidSort,
+    InvalidTokenName,
     InvalidTransformId,
     InvalidUintConfig,
     InvalidUploadToken,
@@ -338,6 +340,8 @@ pub enum ErrorName {
     UsernamePasswordMismatch,
     UsernameTokenMismatch,
     UserNotFound,
+    UserTokenNameAlreadyExists,
+    UserTokenNotFound,
     Utf8ConversionError,
     ValueTooLong,
     ValueTooShort,
@@ -490,6 +494,7 @@ impl ErrorKind for crate::model::enums::ResourceProperty {
             Self::TagCategoryName => ErrorName::TagCategoryNameAlreadyExists,
             Self::UserName => ErrorName::UserNameAlreadyExists,
             Self::UserEmail => ErrorName::UserEmailAlreadyExists,
+            Self::UserTokenName => ErrorName::UserTokenNameAlreadyExists,
         }
     }
 }
@@ -504,6 +509,7 @@ impl ErrorKind for crate::model::enums::ResourceType {
             Self::Tag | Self::TagImplication | Self::TagSuggestion => ErrorName::TagNotFound,
             Self::TagCategory => ErrorName::TagCategoryNotFound,
             Self::User => ErrorName::UserNotFound,
+            Self::UserToken => ErrorName::UserTokenNotFound,
         }
     }
 }
@@ -917,6 +923,8 @@ impl ErrorKind for crate::api::error::ApiError {
             Self::InvalidHeader(_) => ErrorName::InvalidHeader,
             Self::InvalidMime(_) => ErrorName::InvalidMime,
             Self::InvalidSort => ErrorName::InvalidSort,
+            Self::InvalidExpirationTime => ErrorName::InvalidExpirationTime,
+            Self::InvalidTokenName => ErrorName::InvalidTokenName,
             Self::InvalidTime(err) => err.kind(),
             Self::InvalidUploadToken => ErrorName::InvalidUploadToken,
             Self::InvalidUserRank => ErrorName::InvalidUserRank,

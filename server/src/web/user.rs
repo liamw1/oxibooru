@@ -6,14 +6,18 @@ use crate::extract::{Ctx, HxRequest, Json, JsonOrMultipart, Offset, Path, Query,
 use crate::model::enums::{AvatarStyle, SessionKind, UserRank};
 use crate::resource::field::Mask;
 use crate::resource::user::{Field, UserInfo};
+use crate::resource::user_token::Field as TokenField;
 use crate::string::SmallString;
-use crate::web::form::user::{DeletePathForm, EditPathForm};
+use crate::web::form::user::{
+    DeletePathForm, EditPathForm, TokenCreateForm, TokenCreatePathForm, TokenList, TokenRevokePathForm,
+};
 use crate::web::form::{self, MultipartForm};
 use crate::web::pager::{Page, Pager};
-use crate::web::{Html, IntoHtmlExt, Message, Tab, WebResult};
+use crate::web::{Html, IntoHtmlExt, Message, PathForm, Tab, WebResult};
 use crate::{api, string, time, web};
 use askama::Template;
 use axum::extract::{DefaultBodyLimit, Multipart};
+use axum::http::header::CACHE_CONTROL;
 use axum::response::{IntoResponse, Response};
 use axum::{Router, routing};
 use axum_extra::extract::CookieJar;
@@ -32,6 +36,9 @@ pub fn routes(upload_limit: DefaultBodyLimit) -> Router<AppState> {
         .route("/users", routing::get(list))
         .route("/user/{name}", routing::get(summary_tab))
         .route("/user/{name}/edit", routing::get(edit_tab))
+        .route("/user/{name}/tokens", routing::get(tokens_tab))
+        .route("/user/{name}/tokens/create", routing::post(tokens_create))
+        .route("/user/{name}/tokens/revoke", routing::post(tokens_revoke))
         .route("/user/{name}/delete", routing::get(delete_tab).post(delete_submit))
         .merge(upload_capable_routes)
 }
@@ -58,15 +65,18 @@ const EDIT_FIELDS: [Field; 6] = [
     Field::AvatarStyle,
     Field::AvatarUrl,
 ];
+const RANK_FIELDS: [Field; 2] = [Field::Name, Field::Rank];
 const DELETE_FIELDS: [Field; 3] = [Field::Version, Field::Name, Field::Rank];
 
 const SAVED_MESSAGE: &str = "Settings updated.";
 const DELETED_MESSAGE: &str = "Account deleted.";
+const TOKEN_REVOKED_MESSAGE: &str = "API token revoked.";
 
 #[derive(PartialEq, Eq)]
 enum UserTab {
     Summary,
     Edit,
+    Tokens,
     Delete,
 }
 
@@ -300,6 +310,84 @@ async fn edit_submit(
             render_edit(page_info, hx, jar)
         }
     }
+}
+
+#[derive(Deref, Template)]
+#[template(path = "pages/user/tokens.html")]
+struct TokensPageTemplate(UserPage<TokenList>);
+
+#[derive(Deref, Template)]
+#[template(path = "pages/user/tokens.html", block = "user")]
+struct TokensFragmentTemplate(UserPage<TokenList>);
+
+fn render_tokens(page_info: UserPage<TokenList>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
+    if hx.full_page() {
+        TokensPageTemplate(page_info).into_response_with_jar(jar)
+    } else {
+        TokensFragmentTemplate(page_info).into_response_with_jar(jar)
+    }
+}
+
+async fn tokens_page(
+    ctx: Ctx,
+    name: SmallString,
+    message: Message,
+    created_token: Option<String>,
+) -> WebResult<UserPage<TokenList>> {
+    let Json(user) = api::user::get(ctx.clone(), Path(name.clone()), Query(RANK_FIELDS.into())).await?;
+    let Json(response) = api::user_token::list(ctx.clone(), Path(name.clone()), Query(Mask::all().into())).await?;
+
+    let rank = user.rank()?;
+    let token_list = TokenList {
+        name,
+        tokens: response.results,
+        created_token,
+        form: TokenCreateForm::default(),
+    };
+    Ok(UserPage::with(ctx, UserTab::Tokens, token_list, rank, message))
+}
+
+async fn tokens_tab(ctx: Ctx, Path(name): Path<SmallString>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
+    let (jar, message) = web::redirect_message(jar);
+    let page_info = tokens_page(ctx, name, message, None).await?;
+    render_tokens(page_info, hx, jar)
+}
+
+async fn tokens_create(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: TokenCreatePathForm) -> WebResult<Response> {
+    let result =
+        api::user_token::create(ctx.clone(), form.path(), Query([TokenField::Token].into()), Json(form.to_body()))
+            .await;
+
+    let PathForm { path: name, form } = form;
+    let page_info = match result {
+        Ok(Json(created)) => tokens_page(ctx, name, Message::None, created.token).await?,
+        Err(err) => {
+            let mut page_info = tokens_page(ctx, name, Message::Error(err), None).await?;
+            page_info.user.form = form;
+            page_info
+        }
+    };
+
+    // The response may contain a newly created token, which shouldn't be stored anywhere
+    let response = render_tokens(page_info, hx, jar)?;
+    Ok(([(CACHE_CONTROL, "no-store")], response).into_response())
+}
+
+async fn tokens_revoke(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: TokenRevokePathForm) -> WebResult<Response> {
+    let PathForm { path: name, form } = form;
+    let message = match api::user_token::delete(ctx.clone(), Path((name.clone(), form.id))).await {
+        Ok(Json(())) => {
+            if !hx.htmx() {
+                let tokens_url = format!("/{}/tokens", web::user_url(&name));
+                return Ok(web::redirect_with_message(&tokens_url, hx, jar, TOKEN_REVOKED_MESSAGE));
+            }
+            Message::Success(TOKEN_REVOKED_MESSAGE.into())
+        }
+        Err(err) => Message::Error(err),
+    };
+
+    let page_info = tokens_page(ctx, name, message, None).await?;
+    render_tokens(page_info, hx, jar)
 }
 
 #[derive(Deref, Template)]

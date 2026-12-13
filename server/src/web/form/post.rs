@@ -11,7 +11,6 @@ use crate::web::form::tag::ElementMap as TagElementMap;
 use crate::web::form::{self, FormField, SelectField};
 use crate::web::{self, Message, PathForm, WebResult};
 use serde::{Deserialize, Deserializer, Serialize};
-use std::convert::Infallible;
 use std::str::FromStr;
 use strum::Display;
 
@@ -136,35 +135,35 @@ impl EditPathForm {
         Ok(Self { path, form })
     }
 
-    pub fn id(&self) -> Result<i64, Infallible> {
+    pub fn id(&self) -> Result<i64, !> {
         Ok(self.path)
     }
 
-    pub fn type_(&self) -> Result<PostType, Infallible> {
+    pub fn type_(&self) -> Result<PostType, !> {
         Ok(self.type_)
     }
 
-    pub fn mime_type(&self) -> Result<MimeType, Infallible> {
+    pub fn mime_type(&self) -> Result<MimeType, !> {
         Ok(self.mime_type)
     }
 
-    pub fn canvas_width(&self) -> Result<i32, Infallible> {
+    pub fn canvas_width(&self) -> Result<i32, !> {
         Ok(self.canvas_width)
     }
 
-    pub fn canvas_height(&self) -> Result<i32, Infallible> {
+    pub fn canvas_height(&self) -> Result<i32, !> {
         Ok(self.canvas_height)
     }
 
-    pub fn content_url(&self) -> Result<&str, Infallible> {
+    pub fn content_url(&self) -> Result<&str, !> {
         Ok(&self.content_url)
     }
 
-    pub fn thumbnail_url(&self) -> Result<&str, Infallible> {
+    pub fn thumbnail_url(&self) -> Result<&str, !> {
         Ok(&self.thumbnail_url)
     }
 
-    pub fn flags(&self) -> Result<PostFlags, Infallible> {
+    pub fn flags(&self) -> Result<PostFlags, !> {
         Ok(PostFlags::from_slice(&self.original_flags))
     }
 
@@ -180,7 +179,7 @@ impl EditPathForm {
         0 // TODO
     }
 
-    pub fn notes(&self) -> Result<&[Note], Infallible> {
+    pub fn notes(&self) -> Result<&[Note], !> {
         Ok(&[]) // TODO
     }
 

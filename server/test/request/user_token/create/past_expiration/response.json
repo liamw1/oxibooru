@@ -1,0 +1,5 @@
+{
+    "description": "Expiration time must be in the future",
+    "name": "InvalidExpirationTime",
+    "title": "Invalid Expiration Time"
+}

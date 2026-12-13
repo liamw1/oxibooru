@@ -290,7 +290,7 @@ diesel::table! {
         id -> Bytea,
         user_id -> Int8,
         kind -> Int2,
-        note -> Text,
+        name -> Nullable<Citext>,
         creation_time -> Timestamptz,
         expiration_time -> Nullable<Timestamptz>,
         last_usage_time -> Timestamptz,

@@ -128,7 +128,7 @@ impl Sub<Duration> for DateTime {
 
 impl Display for DateTime {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        let formatted_datetime = self.0.format(&Rfc3339).map_err(|_| std::fmt::Error)?;
+        let formatted_datetime = self.0.format(&Rfc3339).ok().ok_or(std::fmt::Error)?;
         f.write_str(&formatted_datetime)
     }
 }

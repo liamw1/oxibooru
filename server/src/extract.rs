@@ -18,7 +18,6 @@ use mime::{APPLICATION, FORM_DATA, JSON, MULTIPART};
 use serde::{Deserialize, Serialize};
 use serde_qs::axum::{QsForm, QsQueryRejection};
 use std::borrow::Cow;
-use std::convert::Infallible;
 use std::num::NonZeroU64;
 use std::ops::Deref;
 use std::str::FromStr;
@@ -330,7 +329,7 @@ impl<S> FromRequestParts<S> for HxRequest
 where
     S: Send + Sync,
 {
-    type Rejection = Infallible;
+    type Rejection = !;
 
     fn from_request_parts(parts: &mut Parts, _state: &S) -> impl Future<Output = Result<Self, Self::Rejection>> {
         let request_type = parts

@@ -74,6 +74,10 @@ interactively by visiting `<oxibooru_domain>/docs`.
         - [Creating user](#creating-user)
         - [Updating user](#updating-user)
         - [Deleting user](#deleting-user)
+    - User tokens
+        - [Listing user tokens](#listing-user-tokens)
+        - [Creating user token](#creating-user-token)
+        - [Deleting user token](#deleting-user-token)
     - Password reset
         - [Request password reset](#request-password-reset)
         - [Confirm password reset](#confirm-password-reset)
@@ -88,6 +92,7 @@ interactively by visiting `<oxibooru_domain>/docs`.
 
    - [User](#user)
    - [Micro user](#micro-user)
+   - [User token](#user-token)
    - [Tag category](#tag-category)
    - [Tag](#tag)
    - [Micro tag](#micro-tag)
@@ -111,9 +116,10 @@ interactively by visiting `<oxibooru_domain>/docs`.
 ### Authentication
 
 Authentication is achieved by sending an API token with every privileged
-request. API tokens are created from the user's page in the web client, where
-they can also be revoked at any time. Tokens can be given an expiration time
-when they are created.
+request. API tokens are created from the API tokens tab of the user's page in
+the web client, where they can also be revoked at any time. Tokens can be given
+an expiration time when they are created. An authenticated client can also
+manage tokens through the [user token endpoints](#listing-user-tokens).
 
 The `Authorization` header uses the type `Token`, followed by the username and
 token joined by a colon and encoded as Base64. Because the token is sent with
@@ -1806,6 +1812,93 @@ data.
 
     Deletes existing user.
 
+### Listing user tokens
+- **Request**
+
+    `GET /user-tokens/<user_name>`
+
+- **Output**
+
+    ```json5
+    {
+        "results": [
+            <user-token>,
+            <user-token>,
+            <user-token>
+        ]
+    }
+    ```
+    ...where `<user-token>` is a [user token resource](#user-token).
+
+- **Errors**
+
+    - the user does not exist
+    - privileges are too low
+
+- **Description**
+
+    Lists the API tokens of the given user, newest first. The token values
+    themselves are not included and are only returned when a token is created.
+
+### Creating user token
+- **Request**
+
+    `POST /user-token/<user_name>`
+
+- **Input**
+
+    ```json5
+    {
+        "name":           <name>,
+        "expirationTime": <expiration-time>  // optional
+    }
+    ```
+
+- **Output**
+
+    A [user token resource](#user-token), including its `token`.
+
+- **Errors**
+
+    - the user does not exist
+    - the user already has a token with this name
+    - the name is empty or longer than 64 characters
+    - the expiration time is not in the future
+    - privileges are too low
+
+- **Description**
+
+    Creates a new API token for the given user. The token is only returned in
+    this response and cannot be retrieved later. Tokens without an expiration
+    time never expire.
+
+### Deleting user token
+- **Request**
+
+    `DELETE /user-token/<user_name>/<id>`
+
+- **Input**
+
+    ```json5
+    {}
+    ```
+
+- **Output**
+
+    ```json5
+    {}
+    ```
+
+- **Errors**
+
+    - the user does not exist
+    - the token ID is malformed
+    - privileges are too low
+
+- **Description**
+
+    Revokes an API token of the given user.
+
 ### Request password reset
 - **Request**
 
@@ -2041,6 +2134,33 @@ A single user.
 **Description**
 
 A [user resource](#user) stripped down to `name` and `avatarUrl` fields.
+
+### User token
+**Description**
+
+An API token of a user.
+
+**Structure**
+
+```json5
+{
+    "id":             <id>,
+    "name":           <name>,
+    "token":          <token>,
+    "creationTime":   <creation-time>,
+    "expirationTime": <expiration-time>,
+    "lastUsageTime":  <last-usage-time>
+}
+```
+
+**Field meaning**
+- `<id>`: hex-encoded identifier of the token. It is not the token itself.
+- `<name>`: the name of the token.
+- `<token>`: the token that can be used to authenticate the user. Only present
+  in the response to [creating the token](#creating-user-token).
+- `<creation-time>`: time the token was created, formatted as per RFC 3339.
+- `<expiration-time>`: time when the token expires, or `null` if it never expires.
+- `<last-usage-time>`: the last time the token was used, formatted as per RFC 3339.
 
 ### Tag category
 **Description**

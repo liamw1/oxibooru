@@ -4,12 +4,13 @@ use crate::content::upload::UploadToken;
 use crate::filesystem;
 use crate::string::{self, SmallString};
 use axum::extract::Multipart;
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, IntoDeserializer};
 use serde::{Deserialize, Deserializer};
 use std::borrow::Cow;
 use std::num::ParseIntError;
 use std::ops::Deref;
 use strum::Display;
+use time::Date;
 use url::form_urlencoded;
 
 pub mod comment;
@@ -201,6 +202,14 @@ fn split_into_ids(joined_ids: &str) -> Result<Vec<i64>, ParseIntError> {
     string::split_unescaped_whitespace(joined_ids)
         .map(str::parse)
         .collect::<Result<_, _>>()
+}
+
+fn optional_date<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Date>, D::Error> {
+    let value: Option<String> = Option::deserialize(deserializer)?;
+    value
+        .filter(|value| !value.is_empty())
+        .map(|value| Date::deserialize(IntoDeserializer::into_deserializer(value)))
+        .transpose()
 }
 
 fn checkbox_state<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {

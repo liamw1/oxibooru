@@ -55,10 +55,14 @@ pub enum ApiError {
     InsufficientPrivileges,
     InvalidEmailAddress(#[from] lettre::address::AddressError),
     InvalidEmail(#[from] lettre::error::Error),
+    #[error("Expiration time must be in the future")]
+    InvalidExpirationTime,
     InvalidHeader(#[from] reqwest::header::InvalidHeaderValue),
     InvalidMime(#[from] mime::FromStrError),
     #[error("Invalid sort token")]
     InvalidSort,
+    #[error("Token name must be between 1 and 64 characters")]
+    InvalidTokenName,
     InvalidTime(#[from] crate::search::TimeParsingError),
     #[error("Upload token is invalid")]
     InvalidUploadToken,
@@ -147,6 +151,8 @@ impl ApiError {
             | Self::InvalidEmail(_)
             | Self::InvalidEmailAddress(_)
             | Self::InvalidSort
+            | Self::InvalidExpirationTime
+            | Self::InvalidTokenName
             | Self::InvalidTime(_)
             | Self::InvalidUploadToken
             | Self::InvalidUserRank
@@ -204,6 +210,8 @@ impl ApiError {
             Self::InvalidHeader(_) => "Invalid Header",
             Self::InvalidMime(_) => "Invalid MIME",
             Self::InvalidSort => "Invalid Sort",
+            Self::InvalidExpirationTime => "Invalid Expiration Time",
+            Self::InvalidTokenName => "Invalid Token Name",
             Self::InvalidTime(_) => "Invalid Time",
             Self::InvalidUploadToken => "Invalid Upload Token",
             Self::InvalidUserRank => "Invalid User Rank",

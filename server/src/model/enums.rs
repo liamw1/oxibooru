@@ -560,6 +560,7 @@ pub enum ResourceType {
     TagImplication,
     TagSuggestion,
     User,
+    UserToken,
 }
 
 impl ToSql<SmallInt, Pg> for ResourceType {
@@ -589,6 +590,7 @@ pub enum ResourceProperty {
     TagCategoryName,
     UserName,
     UserEmail,
+    UserTokenName,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr, AsExpression, FromSqlRow)]

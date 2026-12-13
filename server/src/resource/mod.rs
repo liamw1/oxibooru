@@ -13,6 +13,7 @@ pub mod snapshot;
 pub mod tag;
 pub mod tag_category;
 pub mod user;
+pub mod user_token;
 
 // NOTE: The more complicated queries in this module rely on the behavior of diesel's
 // grouped_by function preserving the relative order between elements. This seems to be the

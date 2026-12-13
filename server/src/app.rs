@@ -211,6 +211,18 @@ impl Context {
         self.can_act_on_user(name, *rank.borrow(), Action::UserDeleteSelf, Action::UserDeleteAny)
     }
 
+    pub fn can_list_user_tokens(&self, name: &str, rank: impl Borrow<UserRank>) -> bool {
+        self.can_act_on_user(name, *rank.borrow(), Action::UserTokenListSelf, Action::UserTokenListAny)
+    }
+
+    pub fn can_create_user_token(&self, name: &str, rank: impl Borrow<UserRank>) -> bool {
+        self.can_act_on_user(name, *rank.borrow(), Action::UserTokenCreateSelf, Action::UserTokenCreateAny)
+    }
+
+    pub fn can_delete_user_token(&self, name: &str, rank: impl Borrow<UserRank>) -> bool {
+        self.can_act_on_user(name, *rank.borrow(), Action::UserTokenDeleteSelf, Action::UserTokenDeleteAny)
+    }
+
     pub fn assignable_ranks(&self) -> impl Iterator<Item = UserRank> {
         UserRank::iter().filter(|&rank| rank != UserRank::Anonymous && rank <= self.client.rank)
     }

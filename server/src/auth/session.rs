@@ -35,18 +35,21 @@ impl Session {
 }
 
 pub fn create(conn: &mut PgConnection, user_id: i64, kind: SessionKind) -> QueryResult<String> {
-    delete_expired(conn)?;
     update::user::last_login_time(conn, user_id)?;
+    insert(conn, user_id, kind, None, None)
+}
 
-    let token = auth::random_token::<32>();
-    NewUserSession {
-        id: auth::hash_token(&token),
-        user_id,
-        kind,
-    }
-    .insert_into(user_session::table)
-    .execute(conn)?;
-    Ok(token)
+pub fn create_api(
+    conn: &mut PgConnection,
+    user_id: i64,
+    name: &str,
+    expiration_time: Option<DateTime>,
+) -> QueryResult<String> {
+    insert(conn, user_id, SessionKind::Api, Some(name), expiration_time)
+}
+
+pub fn id(token: &str) -> Checksum {
+    auth::hash_token(token)
 }
 
 pub fn revoke(conn: &mut PgConnection, token: &str) -> QueryResult<()> {
@@ -125,22 +128,43 @@ pub fn removal_cookie() -> Cookie<'static> {
     Cookie::build(SESSION_COOKIE).path("/").build() // TODO: Adjust to base URL
 }
 
+pub fn delete_expired(conn: &mut PgConnection) -> QueryResult<()> {
+    let now = DateTime::now();
+    let past_max_lifetime = user_session::kind
+        .ne(SessionKind::Api)
+        .and(user_session::creation_time.le(now - MAX_LIFETIME));
+    let transient_idle = user_session::kind
+        .eq(SessionKind::Transient)
+        .and(user_session::last_usage_time.le(now - TRANSIENT_IDLE_LIFETIME));
+    let persistent_idle = user_session::kind
+        .eq(SessionKind::Persistent)
+        .and(user_session::last_usage_time.le(now - PERSISTENT_IDLE_LIFETIME));
+    let api_expired = user_session::kind
+        .eq(SessionKind::Api)
+        .and(user_session::expiration_time.le(now));
+    let expired = past_max_lifetime.or(transient_idle).or(persistent_idle).or(api_expired);
+    diesel::delete(user_session::table.filter(expired)).execute(conn)?;
+    Ok(())
+}
+
 #[cfg(test)]
 pub fn insert_test_session(
     conn: &mut PgConnection,
     user_id: i64,
     token: &str,
+    kind: SessionKind,
     expiration_time: Option<DateTime>,
 ) -> QueryResult<()> {
-    diesel::insert_into(user_session::table)
-        .values((
-            user_session::id.eq(auth::hash_token(token)),
-            user_session::user_id.eq(user_id),
-            user_session::kind.eq(SessionKind::Api),
-            user_session::expiration_time.eq(expiration_time),
-        ))
-        .on_conflict_do_nothing()
-        .execute(conn)?;
+    NewUserSession {
+        id: auth::hash_token(token),
+        user_id,
+        kind,
+        name: (kind == SessionKind::Api).then_some(token),
+        expiration_time,
+    }
+    .insert_into(user_session::table)
+    .on_conflict_do_nothing()
+    .execute(conn)?;
     Ok(())
 }
 
@@ -200,6 +224,28 @@ enum Lookup<'a> {
     Api { username: &'a str },
 }
 
+fn insert(
+    conn: &mut PgConnection,
+    user_id: i64,
+    kind: SessionKind,
+    name: Option<&str>,
+    expiration_time: Option<DateTime>,
+) -> QueryResult<String> {
+    delete_expired(conn)?;
+
+    let token = auth::random_token::<32>();
+    NewUserSession {
+        id: auth::hash_token(&token),
+        user_id,
+        kind,
+        name,
+        expiration_time,
+    }
+    .insert_into(user_session::table)
+    .execute(conn)?;
+    Ok(token)
+}
+
 fn find(conn: &mut PgConnection, id: &Checksum, lookup: Lookup) -> QueryResult<Option<SessionRow>> {
     let mut query = user_session::table
         .inner_join(user::table)
@@ -223,23 +269,4 @@ fn find(conn: &mut PgConnection, id: &Checksum, lookup: Lookup) -> QueryResult<O
             .filter(user::name.eq(username)),
     };
     query.first(conn).optional()
-}
-
-fn delete_expired(conn: &mut PgConnection) -> QueryResult<()> {
-    let now = DateTime::now();
-    let past_max_lifetime = user_session::kind
-        .ne(SessionKind::Api)
-        .and(user_session::creation_time.le(now - MAX_LIFETIME));
-    let transient_idle = user_session::kind
-        .eq(SessionKind::Transient)
-        .and(user_session::last_usage_time.le(now - TRANSIENT_IDLE_LIFETIME));
-    let persistent_idle = user_session::kind
-        .eq(SessionKind::Persistent)
-        .and(user_session::last_usage_time.le(now - PERSISTENT_IDLE_LIFETIME));
-    let api_expired = user_session::kind
-        .eq(SessionKind::Api)
-        .and(user_session::expiration_time.le(now));
-    let expired = past_max_lifetime.or(transient_idle).or(persistent_idle).or(api_expired);
-    diesel::delete(user_session::table.filter(expired)).execute(conn)?;
-    Ok(())
 }

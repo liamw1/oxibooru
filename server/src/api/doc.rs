@@ -12,6 +12,7 @@ pub const TAG_TAG: &str = "Tag";
 pub const TAG_CATEGORY_TAG: &str = "Tag-Category";
 pub const UPLOAD_TAG: &str = "Upload";
 pub const USER_TAG: &str = "User";
+pub const USER_TOKEN_TAG: &str = "User-Token";
 
 #[derive(OpenApi)]
 #[openapi(
@@ -28,6 +29,7 @@ pub const USER_TAG: &str = "User";
         (name = TAG_CATEGORY_TAG, description = "Tag category API endpoints"),
         (name = UPLOAD_TAG, description = "Upload API endpoints"),
         (name = USER_TAG, description = "User API endpoints"),
+        (name = USER_TOKEN_TAG, description = "API token endpoints"),
         (name = "Authentication", description = AUTHENTICATION_DESCRIPTION),
         (name = "Basic-Requests", description = BASIC_REQUESTS_DESCRIPTION),
         (name = "File-Uploads", description = FILE_UPLOADS_DESCRIPTION),
@@ -42,9 +44,10 @@ pub struct ApiDoc;
 
 const AUTHENTICATION_DESCRIPTION: &str = r"
 Authentication is achieved by sending an API token with every privileged
-request. API tokens are created from the user's page in the web client, where
-they can also be revoked at any time. Tokens can be given an expiration time
-when they are created.
+request. API tokens are created from the API tokens tab of the user's page in
+the web client, where they can also be revoked at any time. Tokens can be given
+an expiration time when they are created. An authenticated client can also
+manage tokens through the user token endpoints.
 
 The `Authorization` header uses the type `Token`, followed by the username and
 token joined by a colon and encoded as Base64. Because the token is sent with

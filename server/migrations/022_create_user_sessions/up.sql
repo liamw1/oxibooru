@@ -4,13 +4,12 @@ CREATE TABLE "user_session" (
     "id" BYTEA PRIMARY KEY,
     "user_id" BIGINT NOT NULL REFERENCES "user" ON DELETE CASCADE,
     "kind" SMALLINT NOT NULL,
-    "note" TEXT NOT NULL DEFAULT '',
+    "name" CITEXT,
     "creation_time" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "expiration_time" TIMESTAMP WITH TIME ZONE,
-    "last_usage_time" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+    "last_usage_time" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE ("user_id", "name")
 );
-
-CREATE INDEX "idx_user_session_user_id" ON "user_session" USING BTREE ("user_id");
 
 CREATE TABLE "password_reset" (
     "id" BYTEA PRIMARY KEY,

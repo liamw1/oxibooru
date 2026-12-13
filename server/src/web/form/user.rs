@@ -1,16 +1,18 @@
 use crate::api::user::UserUpdateBody;
+use crate::api::user_token::UserTokenCreateBody;
 use crate::content::upload::UploadToken;
 use crate::extract::DeleteBody;
 use crate::filesystem::Directory;
 use crate::model::enums::{AvatarStyle, UserRank};
 use crate::resource::NotRequested;
 use crate::resource::user::UserInfo;
+use crate::resource::user_token::UserTokenInfo;
 use crate::string::{SecretString, SmallString};
 use crate::time::DateTime;
 use crate::web::PathForm;
-use crate::web::form::{FormField, SelectField};
+use crate::web::form::{self, FormField, SelectField};
 use serde::Deserialize;
-use std::convert::Infallible;
+use time::Date;
 
 pub type EditPathForm = PathForm<SmallString, EditForm>;
 
@@ -48,7 +50,7 @@ impl EditPathForm {
         Ok(Self { path, form })
     }
 
-    pub fn name(&self) -> Result<&str, Infallible> {
+    pub fn name(&self) -> Result<&str, !> {
         Ok(&self.path)
     }
 
@@ -118,11 +120,56 @@ impl DeletePathForm {
         Ok(Self { path, form })
     }
 
-    pub fn name(&self) -> Result<&str, Infallible> {
+    pub fn name(&self) -> Result<&str, !> {
         Ok(&self.path)
     }
 
     pub fn to_body(&self) -> DeleteBody {
         DeleteBody { version: self.version }
+    }
+}
+
+pub type TokenCreatePathForm = PathForm<SmallString, TokenCreateForm>;
+
+#[derive(Default, Deserialize)]
+pub struct TokenCreateForm {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default, deserialize_with = "form::optional_date")]
+    pub expiration_date: Option<Date>,
+}
+
+impl TokenCreatePathForm {
+    pub fn to_body(&self) -> UserTokenCreateBody {
+        UserTokenCreateBody {
+            name: self.form.name.clone(),
+            expiration_time: self
+                .expiration_date
+                .map(|date| date.next_day().unwrap_or(Date::MAX).midnight().assume_utc().into()),
+        }
+    }
+}
+
+pub type TokenRevokePathForm = PathForm<SmallString, TokenRevokeForm>;
+
+#[derive(Deserialize)]
+pub struct TokenRevokeForm {
+    pub id: String,
+}
+
+pub struct TokenList {
+    pub name: SmallString,
+    pub tokens: Vec<UserTokenInfo>,
+    pub created_token: Option<String>,
+    pub form: TokenCreateForm,
+}
+
+impl TokenList {
+    pub fn name(&self) -> Result<&str, !> {
+        Ok(&self.name)
+    }
+
+    pub fn min_expiration_date(&self) -> Date {
+        DateTime::now().date()
     }
 }

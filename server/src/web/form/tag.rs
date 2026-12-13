@@ -14,7 +14,6 @@ use crate::{string, update, web};
 use diesel::{QueryDsl, RunQueryDsl};
 use serde::{Deserialize, Deserializer};
 use std::collections::{BTreeMap, HashSet};
-use std::convert::Infallible;
 use std::ops::{Deref, DerefMut};
 use std::str::FromStr;
 
@@ -245,11 +244,11 @@ impl EditPathForm {
         Ok(Self { path, form })
     }
 
-    pub fn primary_name(&self) -> Result<&str, Infallible> {
+    pub fn primary_name(&self) -> Result<&str, !> {
         Ok(&self.path)
     }
 
-    pub fn url(&self) -> Result<String, Infallible> {
+    pub fn url(&self) -> Result<String, !> {
         Ok(web::tag_url(&self.path))
     }
 
@@ -350,11 +349,11 @@ impl MergePathForm {
         Ok(Self { path, form })
     }
 
-    pub fn primary_name(&self) -> Result<&str, Infallible> {
+    pub fn primary_name(&self) -> Result<&str, !> {
         Ok(&self.path)
     }
 
-    pub fn url(&self) -> Result<String, Infallible> {
+    pub fn url(&self) -> Result<String, !> {
         Ok(web::tag_url(&self.path))
     }
 }
@@ -378,19 +377,19 @@ impl DeletePathForm {
         Ok(Self { path, form })
     }
 
-    pub fn primary_name(&self) -> Result<&str, Infallible> {
+    pub fn primary_name(&self) -> Result<&str, !> {
         Ok(&self.path)
     }
 
-    pub fn url(&self) -> Result<String, Infallible> {
+    pub fn url(&self) -> Result<String, !> {
         Ok(web::tag_url(&self.path))
     }
 
-    pub fn search_url(&self) -> Result<String, Infallible> {
+    pub fn search_url(&self) -> Result<String, !> {
         Ok(web::tag_search_url(&self.path))
     }
 
-    pub fn usages(&self) -> Result<i64, Infallible> {
+    pub fn usages(&self) -> Result<i64, !> {
         Ok(self.usages)
     }
 

@@ -42,10 +42,23 @@ pub struct User {
 #[derive(Insertable)]
 #[diesel(table_name = user_session)]
 #[diesel(check_for_backend(Pg))]
-pub struct NewUserSession {
+pub struct NewUserSession<'a> {
     pub id: Checksum,
     pub user_id: i64,
     pub kind: SessionKind,
+    pub name: Option<&'a str>,
+    pub expiration_time: Option<DateTime>,
+}
+
+#[derive(Queryable, Selectable)]
+#[diesel(table_name = user_session)]
+#[diesel(check_for_backend(Pg))]
+pub struct UserSession {
+    pub id: Checksum,
+    pub name: Option<String>,
+    pub creation_time: DateTime,
+    pub expiration_time: Option<DateTime>,
+    pub last_usage_time: DateTime,
 }
 
 #[derive(Insertable)]
