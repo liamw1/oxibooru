@@ -463,6 +463,19 @@ button.link:focus {
     word-wrap: break-word;
 }
 
+/* Only the button opens the file picker, not the filename beside it. The file dropper is excluded as its
+   invisible input has to catch clicks and drops over the whole dropper. */
+input[type=file]:not(.file-dropper-holder input) {
+    min-width: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+input[type=file]:not(.file-dropper-holder input)::file-selector-button {
+    pointer-events: auto;
+    cursor: pointer;
+}
+
 /* The file input is stretched invisibly over the dropper so that clicks and dropped files go to it */
 .file-dropper-holder .file-dropper-wrapper {
     position: relative;

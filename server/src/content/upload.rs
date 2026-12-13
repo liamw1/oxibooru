@@ -27,6 +27,8 @@ pub struct UploadToken {
 
 impl UploadToken {
     pub fn new(mime_type: MimeType) -> Self {
+        // 12 random bytes base64-encodes into a 16 byte string, which along with the a 4-5 byte extension
+        // comfortably fits within SmallString's 24 byte limit for stack allocation.
         let token = format_compact!("{}.{}", auth::random_token::<12>(), mime_type.extension()).into();
         Self { token, mime_type }
     }

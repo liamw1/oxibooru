@@ -148,10 +148,6 @@
     margin: -.1em .6em 0 0;
 }
 
-.post-view .readonly-sidebar .details .zoom {
-    margin-top: 1em;
-}
-
 .post-view .readonly-sidebar .details .zoom button {
     color: var(--main-color);
     background-color: transparent;
@@ -298,6 +294,18 @@
 
 .post-view .edit-sidebar form {
     width: auto;
+}
+
+.post-view .edit-sidebar .post-content input[type=file],
+.post-view .edit-sidebar .post-thumbnail input[type=file] {
+    display: block;
+    width: 100%;
+    margin-bottom: .4em;
+}
+
+.post-view .edit-sidebar .post-thumbnail input[type=text],
+.post-view .edit-sidebar .post-thumbnail .hint {
+    margin-bottom: .6em;
 }
 
 .post-view .edit-sidebar label:not(.file-dropper) {

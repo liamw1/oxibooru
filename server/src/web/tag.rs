@@ -261,7 +261,6 @@ async fn edit_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest, jar: CookieJ
 
 async fn edit_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: EditPathForm) -> WebResult<Response> {
     let (updated_form, focus, message) = match form.operation {
-        Operation::Init => unreachable!(),
         Operation::Auto => form.auto_modify(ctx.clone()).await?,
         Operation::AddImplication => form.with_new_implications(ctx.clone()).await?,
         Operation::AddSuggestion => form.with_new_suggestions(ctx.clone()).await?,

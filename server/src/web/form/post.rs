@@ -1,5 +1,6 @@
-use crate::api::error::ApiResult;
+use crate::api::error::{ApiError, ApiResult};
 use crate::api::post::{FeatureBody, PostMergeBody, PostUpdateBody};
+use crate::content::upload::UploadToken;
 use crate::extract::{Ctx, DeleteBody, MergeBody};
 use crate::model::enums::{MimeType, PostFlag, PostFlags, PostSafety, PostType};
 use crate::resource::post::{Mode, Note, PostInfo};
@@ -13,6 +14,7 @@ use crate::web::{self, Message, PathForm, WebResult};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::str::FromStr;
 use strum::Display;
+use url::Url;
 
 #[derive(Clone, Copy, Display, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -40,7 +42,6 @@ pub enum Operation {
     AddPool,
     RemoveTag(i64),
     RemovePool(i64),
-    Init, // For initializing form: cannot be deserialized into
 }
 
 impl FromStr for Operation {
@@ -105,6 +106,16 @@ pub struct EditForm {
     canvas_height: i32,
     content_url: String,
     thumbnail_url: String,
+    #[serde(default, deserialize_with = "form::checkbox_state")]
+    pub has_custom_thumbnail: bool,
+    pub content_token: Option<UploadToken>,
+    #[serde(default)]
+    pub new_content_url: String,
+    pub thumbnail_token: Option<UploadToken>,
+    #[serde(default)]
+    pub new_thumbnail_url: String,
+    #[serde(default, deserialize_with = "form::checkbox_state")]
+    pub remove_thumbnail: bool,
     new_tags: Option<SmallString>,
     new_pools: Option<SmallString>,
 }
@@ -113,7 +124,7 @@ impl EditPathForm {
     pub fn initialize(post: PostInfo) -> Result<Self, NotRequested> {
         let path = post.id()?;
         let form = EditForm {
-            operation: Operation::Init,
+            operation: Operation::Auto,
             version: post.version()?,
             original_flags: post.flags().map(PostFlags::to_vec)?,
             type_: post.type_()?,
@@ -122,6 +133,12 @@ impl EditPathForm {
             canvas_height: post.canvas_height()?,
             content_url: post.content_url().cloned()?,
             thumbnail_url: post.thumbnail_url().cloned()?,
+            has_custom_thumbnail: post.has_custom_thumbnail()?,
+            content_token: None,
+            new_content_url: String::new(),
+            thumbnail_token: None,
+            new_thumbnail_url: String::new(),
+            remove_thumbnail: false,
             safety: post.safety.map(SelectField::from),
             relations: post.relations.as_ref().map(JoinExt::joined).map(FormField::from),
             flags: post.flags.map(PostFlags::to_vec).map(FormField::from),
@@ -214,11 +231,23 @@ impl EditPathForm {
                 .map(PoolElementMap::names),
             notes: None,
             flags: self.flags.as_ref().and_then(FormField::form_value_cloned),
-            content_token: None,
-            content_url: None,
-            thumbnail_token: None,
-            thumbnail_url: None,
+            content_token: self.content_token.clone(),
+            content_url: parse_url(&self.new_content_url)?,
+            thumbnail_token: if self.remove_thumbnail {
+                Some(None)
+            } else {
+                self.thumbnail_token.clone().map(Some)
+            },
+            thumbnail_url: parse_url(&self.new_thumbnail_url)?,
         })
+    }
+
+    pub fn replaces_media(&self) -> bool {
+        self.content_token.is_some()
+            || self.thumbnail_token.is_some()
+            || self.remove_thumbnail
+            || !self.new_content_url.trim().is_empty()
+            || !self.new_thumbnail_url.trim().is_empty()
     }
 
     pub fn to_feature_body(&self) -> FeatureBody {
@@ -333,4 +362,12 @@ impl MergePathForm {
             replace_content: self.content != self.merge_to,
         }
     }
+}
+
+fn parse_url(url: &str) -> ApiResult<Option<Url>> {
+    let url = url.trim();
+    if url.is_empty() {
+        return Ok(None);
+    }
+    Url::parse(url).map(Some).map_err(|err| ApiError::FromStr(err.into()))
 }

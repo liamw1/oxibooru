@@ -4,7 +4,6 @@ use crate::app::AppState;
 use crate::config::Action;
 use crate::extract::{Ctx, Form, HxRequest, Json, JsonOrMultipart, Offset, Path, Query, ResourceParams};
 use crate::model::enums::{PostFlag, PostSafety, PostType, Rating};
-use crate::resource::NotRequested;
 use crate::resource::comment::CommentInfo;
 use crate::resource::field::Mask;
 use crate::resource::pool_category::PoolCategoryInfo;
@@ -13,14 +12,15 @@ use crate::resource::tag_category::TagCategoryInfo;
 use crate::string::LargeString;
 use crate::web::comment::{CommentState, EditTab, Location, NewDraft};
 use crate::web::cookie::safety::SafetyFilter;
-use crate::web::form::FormField;
 use crate::web::form::post::{
     EditMode, EditPathForm, Focus, MergePathForm, MergeSearchPathForm, Operation, SafetyToggleForm, Side,
 };
+use crate::web::form::{self, FormField, MultipartForm};
 use crate::web::pager::{Page, Pager};
 use crate::web::{Html, IntoHtmlExt, Message, Tab, WebResult, markdown};
 use crate::{api, time, unit, web};
 use askama::Template;
+use axum::extract::{DefaultBodyLimit, Multipart};
 use axum::response::Response;
 use axum::{Router, routing};
 use axum_extra::extract::CookieJar;
@@ -44,14 +44,18 @@ impl MainParams {
     }
 }
 
-pub fn routes() -> Router<AppState> {
+pub fn routes(upload_limit: DefaultBodyLimit) -> Router<AppState> {
+    let upload_capable_routes = Router::new()
+        .route("/post/{post_id}/edit", routing::post(edit_submit))
+        .route_layer(upload_limit);
     Router::new()
         .route("/posts", routing::get(gallery))
         .route("/posts/safety", routing::post(toggle_safety))
         .route("/post/{post_id}", routing::get(view))
-        .route("/post/{post_id}/edit", routing::get(edit).post(edit_submit))
+        .route("/post/{post_id}/edit", routing::get(edit))
         .route("/post/{post_id}/merge", routing::get(merge).post(merge_submit))
         .route("/post/{post_id}/merge/search", routing::post(merge_search))
+        .merge(upload_capable_routes)
 }
 
 pub async fn render_with_comment_state(
@@ -82,7 +86,7 @@ const FEATURED_MESSAGE: &str = "Post featured.";
 const DELETED_MESSAGE: &str = "Post deleted.";
 const MERGED_MESSAGE: &str = "Post merged.";
 
-const VIEW_FIELDS: [Field; 24] = [
+const VIEW_FIELDS: [Field; 25] = [
     Field::Id,
     Field::User,
     Field::FileSize,
@@ -98,6 +102,7 @@ const VIEW_FIELDS: [Field; 24] = [
     Field::CreationTime,
     Field::ContentUrl,
     Field::ThumbnailUrl,
+    Field::HasCustomThumbnail,
     Field::Tags,
     Field::Comments,
     Field::Relations,
@@ -316,24 +321,12 @@ impl PostPage<PostInfo> {
 #[template(path = "pages/post/view.html")]
 struct ViewTemplate(PostPage<PostInfo>);
 
-impl ViewTemplate {
-    fn full_content_url(&self) -> Result<String, NotRequested> {
-        self.post.content_url().map(|url| self.ctx.full_url(url))
-    }
-}
-
 #[derive(Template)]
 #[template(path = "pages/post/view.html", block = "sidebar_content")]
 struct ViewFragmentTemplate {
     ctx: Ctx,
     post: PostInfo,
     params: MainParams,
-}
-
-impl ViewFragmentTemplate {
-    fn full_content_url(&self) -> Result<String, NotRequested> {
-        self.post.content_url().map(|url| self.ctx.full_url(url))
-    }
 }
 
 async fn view(ctx: Ctx, path: Path<i64>, Query(params): Query<MainParams>, hx: HxRequest) -> WebResult<Html> {
@@ -415,14 +408,45 @@ async fn edit_page(
 
 async fn edit_submit(
     ctx: Ctx,
+    Path(post_id): Path<i64>,
     Query(params): Query<MainParams>,
     hx: HxRequest,
     jar: CookieJar,
-    form: EditPathForm,
+    multipart: Multipart,
 ) -> WebResult<Response> {
+    const CONTENT_FIELD: &str = "content";
+    const THUMBNAIL_FIELD: &str = "thumbnail";
+
+    let is_file_field = |field_name: &str| field_name == CONTENT_FIELD || field_name == THUMBNAIL_FIELD;
+    let verify_upload = |field_name: &str| {
+        let action = if field_name == CONTENT_FIELD {
+            Action::PostEditContent
+        } else {
+            Action::PostEditThumbnail
+        };
+        ctx.verify_privilege(action)
+    };
+    let MultipartForm { form, files } =
+        form::parse_multipart(&ctx.config, multipart, is_file_field, verify_upload).await?;
+    let mut form = EditPathForm { path: post_id, form };
+
+    let mut upload_error = None;
+    for file in files {
+        match file.token {
+            Ok(token) => {
+                if file.field_name == CONTENT_FIELD {
+                    form.content_token = Some(token);
+                } else {
+                    form.thumbnail_token = Some(token);
+                }
+            }
+            Err(err) => upload_error = Some(err),
+        }
+    }
+
     let fields = Mask::from(VIEW_FIELDS) | Field::Version;
     let (updated_form, focus, message) = match form.operation {
-        Operation::Init => unreachable!(),
+        _ if let Some(err) = upload_error => (form, Focus::None, Message::Error(err)),
         Operation::Auto => form.auto_modify(ctx.clone()).await?,
         Operation::AddTag => form.with_new_tags(ctx.clone()).await?,
         Operation::AddPool => form.with_new_pools(ctx.clone()).await?,
@@ -430,10 +454,16 @@ async fn edit_submit(
         Operation::RemovePool(index) => form.with_pool_removed(index),
         Operation::Save => {
             let focus = Focus::None;
-            let body = form.to_body().map(JsonOrMultipart::Json)?;
-            match api::post::update(ctx.clone(), form.path(), Query(fields.into()), body).await {
+            let result = match form.to_body() {
+                Ok(body) => {
+                    api::post::update(ctx.clone(), form.path(), Query(fields.into()), JsonOrMultipart::Json(body)).await
+                }
+                Err(err) => Err(err),
+            };
+            match result {
                 Ok(Json(post)) => {
-                    if !hx.htmx() {
+                    // The sidebar is all htmx swaps, so new content or thumbnails need a full reload to show up
+                    if !hx.htmx() || form.replaces_media() {
                         let new_url = post.url(Mode::Edit, &params)?;
                         return Ok(web::redirect_with_message(&new_url, hx, jar, SAVED_MESSAGE));
                     }

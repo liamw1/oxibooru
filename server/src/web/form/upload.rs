@@ -20,7 +20,6 @@ pub enum Operation {
     Remove(usize),
     MoveUp(usize),
     MoveDown(usize),
-    Init, // For initializing form: cannot be deserialized into
 }
 
 impl FromStr for Operation {
@@ -197,7 +196,7 @@ pub struct UploadForm {
 impl UploadForm {
     pub fn initialize() -> Self {
         Self {
-            operation: Operation::Init,
+            operation: Operation::Add,
             uploads: BTreeMap::new(),
             urls: String::new(),
             new_files: Vec::new(),

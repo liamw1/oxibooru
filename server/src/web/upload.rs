@@ -78,7 +78,7 @@ async fn parse_form(ctx: &Ctx, multipart: Multipart) -> ApiResult<ParsedForm> {
     const CONTENT_FIELD: &str = "content";
 
     let is_file_field = |name: &str| name == CONTENT_FIELD || held_key(name).is_some();
-    let verify_upload = || ctx.verify_privilege(Action::UploadCreate);
+    let verify_upload = |_: &str| ctx.verify_privilege(Action::UploadCreate);
     let MultipartForm { form, files } =
         form::parse_multipart(&ctx.config, multipart, is_file_field, verify_upload).await?;
 
@@ -304,7 +304,6 @@ async fn submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, multipart: Multipart) -
     let mut state = QueueState::Idle;
     let upload_count = form.uploads.len();
     match form.operation {
-        Operation::Init => unreachable!(),
         Operation::Remove(index) => form.remove_upload(index),
         Operation::MoveUp(index) => form.move_upload_up(index),
         Operation::MoveDown(index) => form.move_upload_down(index),

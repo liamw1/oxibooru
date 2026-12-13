@@ -139,7 +139,7 @@ pub fn routes(state: AppState) -> Router {
         .merge(password_reset::routes())
         .merge(pool::routes())
         .merge(pool_category::routes())
-        .merge(post::routes())
+        .merge(post::routes(upload_limit))
         .merge(settings::routes())
         .merge(snapshot::routes())
         .merge(tag::routes())

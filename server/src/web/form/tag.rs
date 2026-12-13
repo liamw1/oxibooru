@@ -32,7 +32,6 @@ pub enum Operation {
     AddSuggestion,
     RemoveImplication(i64),
     RemoveSuggestion(i64),
-    Init, // For initializing form: cannot be deserialized into
 }
 
 impl FromStr for Operation {
@@ -231,7 +230,7 @@ impl EditPathForm {
     pub fn initialize(info: TagInfo) -> Result<Self, NotRequested> {
         let path = info.primary_name().map(SmallString::from)?;
         let form = EditForm {
-            operation: Operation::Init,
+            operation: Operation::Auto,
             version: info.version()?,
             names: info.names.as_ref().map(JoinExt::joined).map(FormField::from),
             category: info.category.map(SelectField::from),

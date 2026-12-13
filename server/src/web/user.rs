@@ -8,6 +8,7 @@ use crate::resource::field::Mask;
 use crate::resource::user::{Field, UserInfo};
 use crate::resource::user_token::Field as TokenField;
 use crate::string::SmallString;
+use crate::time::DateTime;
 use crate::web::form::user::{
     DeletePathForm, EditPathForm, TokenCreateForm, TokenCreatePathForm, TokenList, TokenRevokePathForm,
 };
@@ -245,7 +246,7 @@ async fn edit_submit(
     const AVATAR_FIELD: &str = "avatar";
 
     let editing_self = ctx.0.is_client(Some(&name));
-    let verify_upload = || {
+    let verify_upload = |_: &str| {
         ctx.verify_privilege(Action::UserEditSelfAvatar)?;
         if !editing_self {
             ctx.verify_privilege(Action::UserEditAnyAvatar)?;

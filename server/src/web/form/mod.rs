@@ -151,7 +151,7 @@ pub async fn parse_multipart<T: DeserializeOwned>(
     config: &Config,
     mut multipart: Multipart,
     is_file_field: impl Fn(&str) -> bool,
-    verify_upload: impl Fn() -> ApiResult<()>,
+    verify_upload: impl Fn(&str) -> ApiResult<()>,
 ) -> ApiResult<MultipartForm<T>> {
     let mut fields = Vec::new();
     let mut files = Vec::new();
@@ -168,7 +168,7 @@ pub async fn parse_multipart<T: DeserializeOwned>(
             continue;
         }
 
-        verify_upload()?;
+        verify_upload(&field_name)?;
         let token = filesystem::save_uploaded_file(config, field).await;
         files.push(UploadedFile {
             field_name,

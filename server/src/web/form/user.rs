@@ -168,8 +168,4 @@ impl TokenList {
     pub fn name(&self) -> Result<&str, !> {
         Ok(&self.name)
     }
-
-    pub fn min_expiration_date(&self) -> Date {
-        DateTime::now().date()
-    }
 }

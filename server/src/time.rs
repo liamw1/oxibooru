@@ -86,6 +86,10 @@ impl DateTime {
         Ok(Self(utc_time))
     }
 
+    pub fn current_date() -> Date {
+        DateTime::now().date()
+    }
+
     #[cfg(test)]
     pub const fn test_date() -> Self {
         Self(time::macros::datetime!(2008-09-15 0:00 UTC))

@@ -3,7 +3,7 @@
 {% block sidebar_content %}
 <div id="sidebar-content" class="edit-sidebar">
     <form method="post" action="{{ post.url(Mode::Edit, params)? }}" hx-post="{{ post.url(Mode::Edit, params)? }}"
-        hx-target="#sidebar-content">
+        hx-target="#sidebar-content" enctype="multipart/form-data">
         <input type="hidden" name="version" value="{{ post.version }}">
 
         {# Extra fields needed for re-render #}
@@ -13,6 +13,7 @@
         <input type="hidden" name="canvas-height" value="{{ post.canvas_height()? }}">
         <input type="hidden" name="content-url" value="{{ post.content_url()? }}">
         <input type="hidden" name="thumbnail-url" value="{{ post.thumbnail_url()? }}">
+        <input type="hidden" name="has-custom-thumbnail" value="{{ post.has_custom_thumbnail }}">
         {% for (i, flag) in post.original_flags.iter().enumerate() %}
         <input type="hidden" name="original-flags[{{ i }}]" value="{{ flag }}">
         {% endfor %}
@@ -207,20 +208,47 @@
             </div>
         </details>
         {% endif %}
-        <details class="expander" data-expander="content">
+        {% if ctx.has_privilege(Action::PostEditContent) || ctx.has_privilege(Action::PostEditThumbnail) %}
+        <details class="expander" data-expander="content" {% if post.replaces_media() %} open {% endif %}>
             <summary>
                 <span>Content</span>
                 <i class="fa fa-chevron-down"></i>
             </summary>
             <div class="expander-content">
+                {% if ctx.has_privilege(Action::PostEditContent) %}
                 <section class="post-content">
-                    {# TODO #}
+                    <label id="new-content-label">Replace content</label>
+                    <input type="file" name="content">
+                    <input type="text" name="new-content-url" value="{{ post.new_content_url }}"
+                        placeholder="…or URL to download from">
+                    {% if let Some(token) = post.content_token %}
+                    <input type="hidden" name="content-token" value="{{ token }}">
+                    <p class="hint">A new file is uploaded and will replace the content when you save.</p>
+                    {% endif %}
                 </section>
+                {% endif %}
+                {% if ctx.has_privilege(Action::PostEditThumbnail) %}
                 <section class="post-thumbnail">
-                    {# TODO #}
+                    <label id="new-thumbnail-label">Replace thumbnail</label>
+                    <input type="file" name="thumbnail">
+                    <input type="text" name="new-thumbnail-url" value="{{ post.new_thumbnail_url }}"
+                        placeholder="…or URL to download from">
+                    {% if let Some(token) = post.thumbnail_token %}
+                    <input type="hidden" name="thumbnail-token" value="{{ token }}">
+                    <p class="hint">A new thumbnail is uploaded and will be used when you save.</p>
+                    {% endif %}
+                    {% if post.has_custom_thumbnail %}
+                    <label>
+                        <input type="checkbox" name="remove-thumbnail" value="true" {% if post.remove_thumbnail %}
+                            checked {% endif %}>
+                        <span class="checkbox">Remove custom thumbnail</span>
+                    </label>
+                    {% endif %}
                 </section>
+                {% endif %}
             </div>
         </details>
+        {% endif %}
         {% if ctx.has_privilege(Action::PostFeature) || ctx.has_privilege(Action::PostMerge) ||
         ctx.has_privilege(Action::PostDelete) %}
         <details class="expander" data-expander="management">

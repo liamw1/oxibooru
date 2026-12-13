@@ -26,7 +26,7 @@
             </li>
             <li>
                 <label for="token-expiration">Expires</label>
-                <input type="date" id="token-expiration" name="expiration_date" min="{{ user.min_expiration_date() }}"
+                <input type="date" id="token-expiration" name="expiration_date" min="{{ DateTime::current_date() }}"
                     value="{% if let Some(date) = user.form.expiration_date %}{{ date }}{% endif %}">
                 <p class="hint">Leave empty for a token that never expires. Expires at the end of the day (UTC).</p>
             </li>
@@ -60,13 +60,16 @@
                 <span class="token-name">{{ token.name()? }}</span>
                 <dl>
                     <dt>Created</dt>
-                    <dd><time datetime="{{ creation_time }}" title="{{ creation_time }}">{{ time::since(creation_time) }}</time></dd>
+                    <dd><time datetime="{{ creation_time }}" title="{{ creation_time }}">{{ time::since(creation_time)
+                            }}</time></dd>
                     <dt>Last used</dt>
-                    <dd><time datetime="{{ last_usage_time }}" title="{{ last_usage_time }}">{{ time::since(last_usage_time) }}</time></dd>
+                    <dd><time datetime="{{ last_usage_time }}" title="{{ last_usage_time }}">{{
+                            time::since(last_usage_time) }}</time></dd>
                     <dt>Expires</dt>
                     <dd>
                         {% if let Some(expiration_time) = token.expiration_time()? %}
-                        <time datetime="{{ expiration_time }}" title="{{ expiration_time }}">{{ expiration_time.date() }}</time>
+                        <time datetime="{{ expiration_time }}" title="{{ expiration_time }}">{{ expiration_time.date()
+                            }}</time>
                         {% else %}
                         Never
                         {% endif %}
