@@ -2,13 +2,13 @@ use crate::api::comment::{CommentCreateBody, CommentUpdateBody};
 use crate::api::error::ApiError;
 use crate::app::AppState;
 use crate::config::Action;
-use crate::extract::{Ctx, DeleteBody, Form, HxRequest, Json, Offset, Path, Query, ResourceParams};
+use crate::extract::{Ctx, DeleteBody, Form, HxRequest, Json, Offset, Path, Query, RatingBody, ResourceParams};
 use crate::model::enums::Rating;
 use crate::resource::comment::{CommentInfo, Field as CommentField};
 use crate::resource::post::{Field, Mode, PostInfo};
 use crate::time::DateTime;
 use crate::web::cookie::safety::SafetyFilter;
-use crate::web::form::comment::{CreateForm, EditForm, Operation};
+use crate::web::form::comment::{CreateForm, EditForm, Operation, ScoreForm};
 use crate::web::pager::{Page, Pager};
 use crate::web::post::MainParams;
 use crate::web::{Html, IntoHtmlExt, Message, Tab, WebError, WebResult, markdown};
@@ -184,6 +184,7 @@ pub fn routes() -> Router<AppState> {
         .route("/comments", routing::get(list))
         .route("/comment/{comment_id}/edit", routing::get(edit).post(edit_submit))
         .route("/comment/{comment_id}/delete", routing::post(delete_submit))
+        .route("/comment/{comment_id}/score", routing::post(score_submit))
         .route("/post/{post_id}/comment", routing::post(create_submit))
 }
 
@@ -196,6 +197,13 @@ const COMMENT_FIELDS: [CommentField; 8] = [
     CommentField::Text,
     CommentField::CreationTime,
     CommentField::User,
+    CommentField::Score,
+    CommentField::OwnScore,
+];
+
+const SCORE_FIELDS: [CommentField; 4] = [
+    CommentField::Id,
+    CommentField::PostId,
     CommentField::Score,
     CommentField::OwnScore,
 ];
@@ -408,6 +416,33 @@ async fn delete_submit(
             };
             render(&hx, ctx, &jar, location, comment, Some(CommentState::DeleteFailed(failure))).await
         }
+    }
+}
+
+#[derive(Template)]
+#[template(path = "partials/comment_score.html")]
+struct ScoreTemplate {
+    comment: CommentInfo,
+    location: Location,
+}
+
+async fn score_submit(
+    ctx: Ctx,
+    Path(comment_id): Path<i64>,
+    Query(location): Query<Location>,
+    hx: HxRequest,
+    jar: CookieJar,
+    Form(form): Form<ScoreForm>,
+) -> WebResult<Response> {
+    let score = Rating::from(form.operation);
+    let body = Json(RatingBody { score });
+    let Json(comment) = api::comment::rate(ctx.clone(), Path(comment_id), Query(SCORE_FIELDS.into()), body).await?;
+
+    if hx.full_page() {
+        let redirect_url = location.redirect_url(&comment)?;
+        Ok(web::redirect(&redirect_url, hx, jar))
+    } else {
+        ScoreTemplate { comment, location }.into_response()
     }
 }
 

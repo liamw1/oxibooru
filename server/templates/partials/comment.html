@@ -54,15 +54,7 @@
                 {#- -#}
                 <wbr>
                 {%- if ctx.has_privilege(Action::CommentScore) -%}
-                <div class="score-container">
-                    <a class="upvote">
-                        <i class="fa fa-thumbs{% if comment.own_score()? != Rating::Like %}-o{% endif %}-up"></i>
-                    </a>
-                    <span class="value">{{ comment.score()? }}</span>
-                    <a class="downvote">
-                        <i class="fa fa-thumbs{% if comment.own_score()? != Rating::Dislike %}-o{% endif %}-down"></i>
-                    </a>
-                </div>
+                {% include "partials/comment_score.html" %}
                 {%- endif -%}
 
                 {%- if can_edit_comment || can_delete_comment -%}

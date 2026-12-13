@@ -103,6 +103,10 @@
     display: inline-block;
 }
 
+.comment-container .comment header form.score-container {
+    width: auto;
+}
+
 .comment-container .comment header:before {
     position: absolute;
     display: block;
@@ -131,6 +135,7 @@
 .comment-container .comment header .delete:not(.inactive) label,
 .comment-container .comment header .delete:not(.inactive) button,
 .comment-container .comment header .score-container a:not(.inactive),
+.comment-container .comment header .score-container button,
 .comment-container .comment header .nickname a:not(.inactive) {
     color: color-mix(in srgb, var(--main-color), var(--inactive-link-color));
 }
@@ -188,6 +193,7 @@
     display: inline-block;
     width: 1em;
     margin: 0;
+    text-align: left;
 }
 
 .comment-container .comment header .value {
@@ -238,6 +244,7 @@
 .darktheme .comment-container .comment header .delete:not(.inactive) label,
 .darktheme .comment-container .comment header .delete:not(.inactive) button,
 .darktheme .comment-container .comment header .score-container a:not(.inactive),
+.darktheme .comment-container .comment header .score-container button,
 .darktheme .comment-container .comment header .nickname a:not(.inactive) {
     color: color-mix(in srgb, var(--main-color), var(--inactive-link-color-darktheme));
 }
