@@ -2,7 +2,7 @@ use crate::api::doc::TAG_TAG;
 use crate::api::error::{ApiError, ApiResult};
 use crate::app::{AppState, Context};
 use crate::config::Action;
-use crate::extract::{Ctx, DeleteBody, Json, MergeBody, PageParams, PagedResponse, Path, Query, ResourceParams};
+use crate::extract::{DeleteBody, Json, MergeBody, PageParams, PagedResponse, Path, Query, ResourceParams};
 use crate::model::enums::ResourceType;
 use crate::model::tag::{NewTag, Tag};
 use crate::resource::tag::{Field, TagInfo};
@@ -78,7 +78,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
     ),
 )]
 pub async fn list(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Query(resource): Query<ResourceParams<Field>>,
     Query(page): Query<PageParams>,
 ) -> ApiResult<Json<PagedResponse<TagInfo>>> {
@@ -87,21 +87,20 @@ pub async fn list(
 
     let offset = page.offset.unwrap_or(0);
     let limit = page.limit();
-    connection_pool
-        .transaction(move |conn| {
-            let mut query_builder = QueryBuilder::new(&ctx, resource.criteria())?;
-            query_builder.set_offset_and_limit(offset, limit);
+    ctx.transaction(move |conn, ctx| {
+        let mut query_builder = QueryBuilder::new(ctx, resource.criteria())?;
+        query_builder.set_offset_and_limit(offset, limit);
 
-            let (total, selected_tags) = query_builder.list(conn)?;
-            Ok::<_, ApiError>(Json(PagedResponse {
-                query: resource.query,
-                offset,
-                limit,
-                total,
-                results: TagInfo::new_batch_from_ids(conn, &selected_tags, resource.fields)?,
-            }))
-        })
-        .await
+        let (total, selected_tags) = query_builder.list(conn)?;
+        Ok::<_, ApiError>(Json(PagedResponse {
+            query: resource.query,
+            offset,
+            limit,
+            total,
+            results: TagInfo::new_batch_from_ids(conn, &selected_tags, resource.fields)?,
+        }))
+    })
+    .await
 }
 
 /// Retrieves information about an existing tag.
@@ -121,20 +120,19 @@ pub async fn list(
     ),
 )]
 pub async fn get(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(name): Path<SmallString>,
     Query(params): Query<ResourceParams<Field>>,
 ) -> ApiResult<Json<TagInfo>> {
     ctx.verify_privilege(Action::TagView)?;
 
-    connection_pool
-        .transaction(move |conn| {
-            let tag_id = verify_visibility(conn, &ctx, &name)?;
-            TagInfo::new_from_id(conn, tag_id, params.fields)
-                .map(Json)
-                .map_err(ApiError::from)
-        })
-        .await
+    ctx.transaction(move |conn, ctx| {
+        let tag_id = verify_visibility(conn, ctx, &name)?;
+        TagInfo::new_from_id(conn, tag_id, params.fields)
+            .map(Json)
+            .map_err(ApiError::from)
+    })
+    .await
 }
 
 /// A sibling tag with its co-occurrence count.
@@ -175,44 +173,43 @@ pub struct TagSiblings {
     ),
 )]
 pub async fn get_siblings(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(name): Path<SmallString>,
     Query(params): Query<ResourceParams<Field>>,
 ) -> ApiResult<Json<TagSiblings>> {
     ctx.verify_privilege(Action::TagView)?;
     ctx.verify_privilege(Action::TagList)?;
 
-    connection_pool
-        .transaction(move |conn| {
-            let tag_id = verify_visibility(conn, &ctx, &name)?;
-            let posts_tagged_on = post_tag::table
-                .select(post_tag::post_id)
-                .filter(post_tag::tag_id.eq(tag_id))
-                .into_boxed();
-            let mut sibling_query = post_tag::table
-                .group_by(post_tag::tag_id)
-                .select((post_tag::tag_id, count_star()))
-                .filter(post_tag::post_id.eq_any(posts_tagged_on))
-                .filter(post_tag::tag_id.ne(tag_id))
-                .order((count_star().desc(), post_tag::tag_id))
-                .limit(MAX_TAG_SIBLINGS)
-                .into_boxed();
+    ctx.transaction(move |conn, ctx| {
+        let tag_id = verify_visibility(conn, ctx, &name)?;
+        let posts_tagged_on = post_tag::table
+            .select(post_tag::post_id)
+            .filter(post_tag::tag_id.eq(tag_id))
+            .into_boxed();
+        let mut sibling_query = post_tag::table
+            .group_by(post_tag::tag_id)
+            .select((post_tag::tag_id, count_star()))
+            .filter(post_tag::post_id.eq_any(posts_tagged_on))
+            .filter(post_tag::tag_id.ne(tag_id))
+            .order((count_star().desc(), post_tag::tag_id))
+            .limit(MAX_TAG_SIBLINGS)
+            .into_boxed();
 
-            if let Some(hidden_tags) = ctx.preferences().hidden_tags() {
-                sibling_query = sibling_query.filter(post_tag::tag_id.ne_all(hidden_tags));
-            }
+        if let Some(hidden_tags) = ctx.preferences().hidden_tags() {
+            sibling_query = sibling_query.filter(post_tag::tag_id.ne_all(hidden_tags));
+        }
 
-            let (sibling_ids, common_post_counts): (Vec<_>, Vec<_>) =
-                sibling_query.load::<(i64, i64)>(conn)?.into_iter().unzip();
+        let (sibling_ids, common_post_counts): (Vec<_>, Vec<_>) =
+            sibling_query.load::<(i64, i64)>(conn)?.into_iter().unzip();
 
-            let results = TagInfo::new_batch_from_ids(conn, &sibling_ids, params.fields)?
-                .into_iter()
-                .zip(common_post_counts)
-                .map(|(tag, occurrences)| TagSibling { tag, occurrences })
-                .collect();
-            Ok::<_, ApiError>(Json(TagSiblings { results }))
-        })
-        .await
+        let results = TagInfo::new_batch_from_ids(conn, &sibling_ids, params.fields)?
+            .into_iter()
+            .zip(common_post_counts)
+            .map(|(tag, occurrences)| TagSibling { tag, occurrences })
+            .collect();
+        Ok::<_, ApiError>(Json(TagSiblings { results }))
+    })
+    .await
 }
 
 /// Request body for creating a tag.
@@ -256,7 +253,7 @@ pub struct TagCreateBody {
     ),
 )]
 pub async fn create(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Query(params): Query<ResourceParams<Field>>,
     Json(body): Json<TagCreateBody>,
 ) -> ApiResult<Json<TagInfo>> {
@@ -266,8 +263,8 @@ pub async fn create(
         return Err(ApiError::NoNamesGiven(ResourceType::Tag));
     }
 
-    let tag = connection_pool
-        .transaction(move |conn| {
+    let tag = ctx
+        .transaction(move |conn, ctx| {
             let (category_id, category) = tag_category::table
                 .select((tag_category::id, tag_category::name))
                 .filter(tag_category::name.eq(body.category))
@@ -283,14 +280,10 @@ pub async fn create(
 
             // Add names, implications, and suggestions
             update::tag::set_names(conn, &ctx.config, tag.id, &body.names)?;
-            let (implied_ids, implications) = update::tag::get_or_create_tags(
-                conn,
-                &ctx,
-                &body.implications.unwrap_or_default(),
-                FetchMode::Acyclic,
-            )?;
+            let (implied_ids, implications) =
+                update::tag::get_or_create_tags(conn, ctx, &body.implications.unwrap_or_default(), FetchMode::Acyclic)?;
             let (suggested_ids, suggestions) =
-                update::tag::get_or_create_tags(conn, &ctx, &body.suggestions.unwrap_or_default(), FetchMode::Acyclic)?;
+                update::tag::get_or_create_tags(conn, ctx, &body.suggestions.unwrap_or_default(), FetchMode::Acyclic)?;
             update::tag::set_implications(conn, tag.id, &implied_ids)?;
             update::tag::set_suggestions(conn, tag.id, &suggested_ids)?;
 
@@ -305,7 +298,7 @@ pub async fn create(
             Ok::<_, ApiError>(tag)
         })
         .await?;
-    connection_pool
+    ctx.connection_pool
         .transaction(move |conn| TagInfo::new(conn, tag, params.fields))
         .await
         .map(Json)
@@ -331,7 +324,7 @@ pub async fn create(
     ),
 )]
 pub async fn merge(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Query(params): Query<ResourceParams<Field>>,
     Json(body): Json<MergeBody<SmallString>>,
 ) -> ApiResult<Json<TagInfo>> {
@@ -349,25 +342,22 @@ pub async fn merge(
             .map(|last_edit_time| (tag_id, last_edit_time))
     };
 
-    let merged_tag_id = connection_pool
-        .transaction({
-            let ctx = ctx.clone();
-            move |conn| {
-                let (absorbed_id, absorbed_version) = get_tag_info(conn, &ctx, &body.remove)?;
-                let (merge_to_id, merge_to_version) = get_tag_info(conn, &ctx, &body.merge_to)?;
-                if absorbed_id == merge_to_id {
-                    return Err(ApiError::SelfMerge(ResourceType::Tag));
-                }
-                api::verify_version(absorbed_version, body.remove_version)?;
-                api::verify_version(merge_to_version, body.merge_to_version)?;
-
-                update::tag::merge(conn, absorbed_id, merge_to_id)?;
-                snapshot::tag::merge_snapshot(conn, ctx.client, body.remove, &body.merge_to)?;
-                Ok::<_, ApiError>(merge_to_id)
+    let merged_tag_id = ctx
+        .transaction(move |conn, ctx| {
+            let (absorbed_id, absorbed_version) = get_tag_info(conn, ctx, &body.remove)?;
+            let (merge_to_id, merge_to_version) = get_tag_info(conn, ctx, &body.merge_to)?;
+            if absorbed_id == merge_to_id {
+                return Err(ApiError::SelfMerge(ResourceType::Tag));
             }
+            api::verify_version(absorbed_version, body.remove_version)?;
+            api::verify_version(merge_to_version, body.merge_to_version)?;
+
+            update::tag::merge(conn, absorbed_id, merge_to_id)?;
+            snapshot::tag::merge_snapshot(conn, ctx.client, body.remove, &body.merge_to)?;
+            Ok::<_, ApiError>(merge_to_id)
         })
         .await?;
-    connection_pool
+    ctx.connection_pool
         .transaction(move |conn| TagInfo::new_from_id(conn, merged_tag_id, params.fields))
         .await
         .map(Json)
@@ -420,80 +410,77 @@ pub struct TagUpdateBody {
     ),
 )]
 pub async fn update(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(name): Path<SmallString>,
     Query(params): Query<ResourceParams<Field>>,
     Json(body): Json<TagUpdateBody>,
 ) -> ApiResult<Json<TagInfo>> {
     ctx.verify_privilege(Action::TagView)?;
 
-    let tag_id = connection_pool
-        .transaction({
-            let ctx = ctx.clone();
-            move |conn| {
-                let tag_id = verify_visibility(conn, &ctx, &name)?;
-                let old_tag: Tag = tag::table
-                    .find(tag_id)
+    let tag_id = ctx
+        .transaction(move |conn, ctx| {
+            let tag_id = verify_visibility(conn, ctx, &name)?;
+            let old_tag: Tag = tag::table
+                .find(tag_id)
+                .first(conn)
+                .optional()?
+                .ok_or(ApiError::NotFound(ResourceType::Tag))?;
+            api::verify_version(old_tag.last_edit_time, body.version)?;
+
+            let mut new_tag = old_tag.clone();
+            let old_snapshot_data = SnapshotData::retrieve(conn, old_tag)?;
+            let mut new_snapshot_data = old_snapshot_data.clone();
+
+            if let Some(category) = body.category {
+                ctx.verify_privilege(Action::TagEditCategory)?;
+
+                let category_id: i64 = tag_category::table
+                    .select(tag_category::id)
+                    .filter(tag_category::name.eq(&category))
                     .first(conn)
                     .optional()?
-                    .ok_or(ApiError::NotFound(ResourceType::Tag))?;
-                api::verify_version(old_tag.last_edit_time, body.version)?;
-
-                let mut new_tag = old_tag.clone();
-                let old_snapshot_data = SnapshotData::retrieve(conn, old_tag)?;
-                let mut new_snapshot_data = old_snapshot_data.clone();
-
-                if let Some(category) = body.category {
-                    ctx.verify_privilege(Action::TagEditCategory)?;
-
-                    let category_id: i64 = tag_category::table
-                        .select(tag_category::id)
-                        .filter(tag_category::name.eq(&category))
-                        .first(conn)
-                        .optional()?
-                        .ok_or(ApiError::NotFound(ResourceType::TagCategory))?;
-                    new_tag.category_id = category_id;
-                    new_snapshot_data.category = category;
-                }
-                if let Some(description) = body.description {
-                    ctx.verify_privilege(Action::TagEditDescription)?;
-                    new_tag.description = description.clone();
-                    new_snapshot_data.description = description;
-                }
-                if let Some(names) = body.names {
-                    ctx.verify_privilege(Action::TagEditName)?;
-                    if names.is_empty() {
-                        return Err(ApiError::NoNamesGiven(ResourceType::Tag));
-                    }
-
-                    update::tag::set_names(conn, &ctx.config, tag_id, &names)?;
-                    new_snapshot_data.names = names;
-                }
-                if let Some(implications) = body.implications {
-                    ctx.verify_privilege(Action::TagEditImplication)?;
-
-                    let (implied_ids, implications) =
-                        update::tag::get_or_create_tags(conn, &ctx, &implications, FetchMode::Acyclic)?;
-                    update::tag::set_implications(conn, tag_id, &implied_ids)?;
-                    new_snapshot_data.implications = implications;
-                }
-                if let Some(suggestions) = body.suggestions {
-                    ctx.verify_privilege(Action::TagEditSuggestion)?;
-
-                    let (suggested_ids, suggestions) =
-                        update::tag::get_or_create_tags(conn, &ctx, &suggestions, FetchMode::Acyclic)?;
-                    update::tag::set_suggestions(conn, tag_id, &suggested_ids)?;
-                    new_snapshot_data.suggestions = suggestions;
-                }
-
-                new_tag.last_edit_time = DateTime::now();
-                let _: Tag = new_tag.save_changes(conn)?;
-                snapshot::tag::modification_snapshot(conn, ctx.client, old_snapshot_data, new_snapshot_data)?;
-                Ok::<_, ApiError>(tag_id)
+                    .ok_or(ApiError::NotFound(ResourceType::TagCategory))?;
+                new_tag.category_id = category_id;
+                new_snapshot_data.category = category;
             }
+            if let Some(description) = body.description {
+                ctx.verify_privilege(Action::TagEditDescription)?;
+                new_tag.description = description.clone();
+                new_snapshot_data.description = description;
+            }
+            if let Some(names) = body.names {
+                ctx.verify_privilege(Action::TagEditName)?;
+                if names.is_empty() {
+                    return Err(ApiError::NoNamesGiven(ResourceType::Tag));
+                }
+
+                update::tag::set_names(conn, &ctx.config, tag_id, &names)?;
+                new_snapshot_data.names = names;
+            }
+            if let Some(implications) = body.implications {
+                ctx.verify_privilege(Action::TagEditImplication)?;
+
+                let (implied_ids, implications) =
+                    update::tag::get_or_create_tags(conn, ctx, &implications, FetchMode::Acyclic)?;
+                update::tag::set_implications(conn, tag_id, &implied_ids)?;
+                new_snapshot_data.implications = implications;
+            }
+            if let Some(suggestions) = body.suggestions {
+                ctx.verify_privilege(Action::TagEditSuggestion)?;
+
+                let (suggested_ids, suggestions) =
+                    update::tag::get_or_create_tags(conn, ctx, &suggestions, FetchMode::Acyclic)?;
+                update::tag::set_suggestions(conn, tag_id, &suggested_ids)?;
+                new_snapshot_data.suggestions = suggestions;
+            }
+
+            new_tag.last_edit_time = DateTime::now();
+            let _: Tag = new_tag.save_changes(conn)?;
+            snapshot::tag::modification_snapshot(conn, ctx.client, old_snapshot_data, new_snapshot_data)?;
+            Ok::<_, ApiError>(tag_id)
         })
         .await?;
-    connection_pool
+    ctx.connection_pool
         .transaction(move |conn| TagInfo::new_from_id(conn, tag_id, params.fields))
         .await
         .map(Json)
@@ -518,30 +505,29 @@ pub async fn update(
     ),
 )]
 pub async fn delete(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(name): Path<SmallString>,
     Json(client_version): Json<DeleteBody>,
 ) -> ApiResult<Json<()>> {
     ctx.verify_privilege(Action::TagDelete)?;
 
-    connection_pool
-        .transaction(move |conn| {
-            let tag_id = verify_visibility(conn, &ctx, &name)?;
-            let tag: Tag = tag::table
-                .find(tag_id)
-                .first(conn)
-                .optional()?
-                .ok_or(ApiError::NotFound(ResourceType::Tag))?;
-            api::verify_version(tag.last_edit_time, *client_version)?;
+    ctx.transaction(move |conn, ctx| {
+        let tag_id = verify_visibility(conn, ctx, &name)?;
+        let tag: Tag = tag::table
+            .find(tag_id)
+            .first(conn)
+            .optional()?
+            .ok_or(ApiError::NotFound(ResourceType::Tag))?;
+        api::verify_version(tag.last_edit_time, *client_version)?;
 
-            let tag_id = tag.id;
-            let tag_data = SnapshotData::retrieve(conn, tag)?;
-            snapshot::tag::deletion_snapshot(conn, ctx.client, tag_data)?;
+        let tag_id = tag.id;
+        let tag_data = SnapshotData::retrieve(conn, tag)?;
+        snapshot::tag::deletion_snapshot(conn, ctx.client, tag_data)?;
 
-            diesel::delete(tag::table.find(tag_id)).execute(conn)?;
-            Ok::<_, ApiError>(Json(()))
-        })
-        .await
+        diesel::delete(tag::table.find(tag_id)).execute(conn)?;
+        Ok::<_, ApiError>(Json(()))
+    })
+    .await
 }
 
 const MAX_TAG_SIBLINGS: i64 = 50;

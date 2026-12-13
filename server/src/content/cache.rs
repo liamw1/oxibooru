@@ -1,10 +1,10 @@
 use crate::api::error::ApiResult;
+use crate::app::Context;
 use crate::content::hash::{Checksum, Md5Checksum};
 use crate::content::signature::COMPRESSED_SIGNATURE_LEN;
 use crate::content::thumbnail::ThumbnailType;
 use crate::content::upload::UploadToken;
 use crate::content::{decode, hash, signature, thumbnail};
-use crate::extract::Ctx;
 use crate::model::enums::{MimeType, PostFlag, PostFlags, PostType};
 use crate::{content, filesystem};
 use image::DynamicImage;
@@ -57,7 +57,7 @@ impl RingCache {
 }
 
 /// Computes content properties and caches them in memory.
-pub fn compute_properties(ctx: &Ctx, content_token: UploadToken) -> ApiResult<CachedProperties> {
+pub fn compute_properties(ctx: &Context, content_token: UploadToken) -> ApiResult<CachedProperties> {
     let properties = compute_properties_no_cache(ctx, content_token)?;
 
     let properties_copy = properties.clone();
@@ -67,7 +67,7 @@ pub fn compute_properties(ctx: &Ctx, content_token: UploadToken) -> ApiResult<Ca
 }
 
 /// Returns cached properties of content or computes them if not in cache.
-pub fn remove_or_compute_properties(ctx: &Ctx, content_token: UploadToken) -> ApiResult<CachedProperties> {
+pub fn remove_or_compute_properties(ctx: &Context, content_token: UploadToken) -> ApiResult<CachedProperties> {
     let maybe_properties = ctx.get_content_cache().remove(&content_token);
     match maybe_properties {
         Some(properties) => Ok(properties),
@@ -76,7 +76,7 @@ pub fn remove_or_compute_properties(ctx: &Ctx, content_token: UploadToken) -> Ap
 }
 
 /// Computes content properties without storing them in cache.
-fn compute_properties_no_cache(ctx: &Ctx, token: UploadToken) -> ApiResult<CachedProperties> {
+fn compute_properties_no_cache(ctx: &Context, token: UploadToken) -> ApiResult<CachedProperties> {
     let temp_path = token.path(&ctx.config);
     let file_size = content::map_read_result(filesystem::file_size(&temp_path))?;
     let (checksum, md5_checksum) = content::map_read_result(hash::compute_checksums(&temp_path))?;

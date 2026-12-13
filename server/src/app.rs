@@ -3,8 +3,7 @@ use crate::api::middleware;
 use crate::auth::Client;
 use crate::config::{Action, Config, Env};
 use crate::content::cache::RingCache;
-use crate::db::AsyncConnectionPool;
-use crate::extract::Ctx;
+use crate::db::{AsyncConnectionPool, Connection};
 use crate::model::enums::UserRank;
 use crate::resource::NotRequested;
 use crate::resource::comment::CommentInfo;
@@ -12,10 +11,12 @@ use crate::resource::user::MicroUser;
 use crate::search::preferences::Preferences;
 use crate::{admin, api, db, filesystem, web};
 use axum::Router;
+use diesel::result::Error as DieselError;
 use reqwest::Client as HttpClient;
 use std::borrow::Borrow;
 use std::error::Error;
 use std::fmt::Display;
+use std::ops::Deref;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use strum::IntoEnumIterator;
 use tokio::net::TcpListener;
@@ -57,32 +58,41 @@ impl AppState {
         }
     }
 
-    pub fn make_context(self, client: Client, client_user: Option<MicroUser>) -> Ctx {
-        Ctx(
-            Context {
-                client,
-                client_user,
-                env: self.env,
-                config: self.config,
-                downloader: self.downloader,
-                content_cache: self.content_cache,
-            },
-            self.connection_pool,
-        )
+    pub fn make_context(self, client: Client, client_user: Option<MicroUser>) -> Context {
+        Context {
+            state: self,
+            client,
+            client_user,
+        }
     }
 }
 
 #[derive(Clone)]
 pub struct Context {
-    pub env: Arc<Env>,
-    pub config: Arc<Config>,
+    pub state: AppState,
     pub client: Client,
     pub client_user: Option<MicroUser>,
-    pub downloader: HttpClient,
-    pub content_cache: Arc<Mutex<RingCache>>,
+}
+
+impl Deref for Context {
+    type Target = AppState;
+    fn deref(&self) -> &Self::Target {
+        &self.state
+    }
 }
 
 impl Context {
+    pub async fn transaction<T, E, F>(&self, f: F) -> ApiResult<T>
+    where
+        T: Send + 'static,
+        E: From<DieselError> + Send + 'static,
+        F: FnOnce(&mut Connection, &Self) -> Result<T, E> + Send + 'static,
+        ApiError: From<E>,
+    {
+        let ctx = self.clone();
+        self.connection_pool.transaction(move |conn| f(conn, &ctx)).await
+    }
+
     pub fn site_name(&self) -> &str {
         &self.config.public_info.name
     }

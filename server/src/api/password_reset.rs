@@ -1,9 +1,9 @@
 use crate::api::doc::PASSWORD_RESET_TAG;
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::auth::password;
 use crate::content::hash;
-use crate::extract::{Ctx, Json, Path};
+use crate::extract::{Json, Path};
 use crate::model::enums::ResourceType;
 use crate::schema::user;
 use crate::string::{SecretString, SmallString};
@@ -45,10 +45,10 @@ pub fn routes() -> OpenApiRouter<AppState> {
         (status = 422, description = "User hasn't provided an email address"),
     ),
 )]
-pub async fn request_reset(Ctx(ctx, connection_pool): Ctx, Path(identifier): Path<SmallString>) -> ApiResult<Json<()>> {
+pub async fn request_reset(ctx: Context, Path(identifier): Path<SmallString>) -> ApiResult<Json<()>> {
     let smtp_info = ctx.config.smtp().ok_or(ApiError::MissingSmtpInfo)?;
 
-    let mut conn = connection_pool.get().await?;
+    let mut conn = ctx.connection_pool.get().await?;
     let (_id, username, user_email, password_salt) = get_user_info(conn.as_mut(), &identifier)?;
     let user_email = user_email.ok_or(ApiError::NoEmail)?;
     let user_mailbox = Mailbox::new(None, Address::from_str(&user_email)?);
@@ -128,31 +128,30 @@ impl Serialize for NewPassword {
     ),
 )]
 pub async fn reset_password(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(username): Path<SmallString>,
     Json(confirmation): Json<ResetToken>,
 ) -> ApiResult<Json<NewPassword>> {
     const TEMPORARY_PASSWORD_LENGTH: u8 = 16;
 
-    connection_pool
-        .transaction(move |conn| {
-            let (user_id, _name, _email, password_salt) = get_user_info(conn, &username)?;
-            if confirmation.token != hash::compute_url_safe_hash(password_salt.as_bytes()) {
-                return Err(ApiError::UnauthorizedPasswordReset);
-            }
+    ctx.transaction(move |conn, ctx| {
+        let (user_id, _name, _email, password_salt) = get_user_info(conn, &username)?;
+        if confirmation.token != hash::compute_url_safe_hash(password_salt.as_bytes()) {
+            return Err(ApiError::UnauthorizedPasswordReset);
+        }
 
-            let temporary_password = generate_temporary_password(TEMPORARY_PASSWORD_LENGTH);
+        let temporary_password = generate_temporary_password(TEMPORARY_PASSWORD_LENGTH);
 
-            let (hash, salt) = password::hash_password(&ctx.config, &temporary_password)?;
-            diesel::update(user::table.find(user_id))
-                .set((user::password_salt.eq(salt.as_str()), user::password_hash.eq(hash)))
-                .execute(conn)?;
+        let (hash, salt) = password::hash_password(&ctx.config, &temporary_password)?;
+        diesel::update(user::table.find(user_id))
+            .set((user::password_salt.eq(salt.as_str()), user::password_hash.eq(hash)))
+            .execute(conn)?;
 
-            Ok(Json(NewPassword {
-                password: temporary_password,
-            }))
-        })
-        .await
+        Ok(Json(NewPassword {
+            password: temporary_password,
+        }))
+    })
+    .await
 }
 
 /// Creates a random sequence of printable ASCII characters of the given `length`.

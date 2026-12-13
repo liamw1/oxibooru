@@ -1,7 +1,7 @@
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::config::Action;
-use crate::extract::{Ctx, Form, HxRequest, Json, Path, Query};
+use crate::extract::{Form, HxRequest, Json, Path, Query};
 use crate::resource::tag_category::{Field, TagCategoryInfo};
 use crate::string::SmallString;
 use crate::web::form::tag_category::{ListForm, Operation, Row};
@@ -18,7 +18,7 @@ pub fn routes() -> Router<AppState> {
     Router::new().route("/tag-categories", routing::get(list).post(list_submit))
 }
 
-pub async fn get_categories(ctx: Ctx) -> ApiResult<Vec<TagCategoryInfo>> {
+pub async fn get_categories(ctx: Context) -> ApiResult<Vec<TagCategoryInfo>> {
     const FIELDS: [Field; 2] = [Field::Name, Field::Color];
     api::tag_category::list(ctx, Query(FIELDS.into()))
         .await
@@ -38,7 +38,7 @@ const LIST_FIELDS: [Field; 6] = [
 ];
 
 struct ListPage {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     categories: BTreeMap<i64, Row>,
     message: Message,
@@ -53,7 +53,7 @@ struct ListPageTemplate(ListPage);
 #[template(path = "pages/tag/categories.html", block = "categories")]
 struct ListFragmentTemplate(ListPage);
 
-async fn get_rows(ctx: Ctx) -> WebResult<BTreeMap<i64, Row>> {
+async fn get_rows(ctx: Context) -> WebResult<BTreeMap<i64, Row>> {
     let Json(response) = api::tag_category::list(ctx, Query(LIST_FIELDS.into())).await?;
     ListForm::initialize(&response.results).map_err(WebError::from)
 }
@@ -66,7 +66,7 @@ fn render(page: ListPage, hx: HxRequest) -> WebResult<Html> {
     }
 }
 
-async fn list(ctx: Ctx, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
+async fn list(ctx: Context, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
     let categories = get_rows(ctx.clone()).await?;
     let (jar, message) = web::redirect_message(jar);
     let page = ListPage {
@@ -79,7 +79,7 @@ async fn list(ctx: Ctx, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
     render(page, hx).map(|html| (jar, html).into_response())
 }
 
-async fn save_rows(ctx: &Ctx, rows: &mut BTreeMap<i64, Row>) -> WebResult<Vec<SaveError>> {
+async fn save_rows(ctx: &Context, rows: &mut BTreeMap<i64, Row>) -> WebResult<Vec<SaveError>> {
     let mut errors = Vec::new();
     for row in rows.values_mut().filter(|row| !row.deleted) {
         let fields = Query(LIST_FIELDS.into());
@@ -138,7 +138,12 @@ async fn save_rows(ctx: &Ctx, rows: &mut BTreeMap<i64, Row>) -> WebResult<Vec<Sa
     Ok(errors)
 }
 
-async fn list_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, Form(mut form): Form<ListForm>) -> WebResult<Response> {
+async fn list_submit(
+    ctx: Context,
+    hx: HxRequest,
+    jar: CookieJar,
+    Form(mut form): Form<ListForm>,
+) -> WebResult<Response> {
     let mut errors = Vec::new();
     let message = match form.operation {
         Operation::Add => form.add_row(),

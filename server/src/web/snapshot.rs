@@ -1,6 +1,6 @@
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::config::Action;
-use crate::extract::{Ctx, Json, Offset, Query, ResourceParams};
+use crate::extract::{Json, Offset, Query, ResourceParams};
 use crate::resource::snapshot::{Field, SnapshotInfo};
 use crate::web::pager::{Page, Pager};
 use crate::web::{Html, IntoHtmlExt, Tab, WebResult};
@@ -18,13 +18,13 @@ const LIMIT: NonZeroU64 = NonZeroU64::new(25).unwrap();
 #[derive(Template)]
 #[template(path = "pages/snapshot/list.html")]
 struct ListTemplate<'a> {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     snapshots: Vec<SnapshotInfo>,
     pager: Pager<'a, ()>,
 }
 
-async fn history(ctx: Ctx, Query(offset): Query<Offset>) -> WebResult<Html> {
+async fn history(ctx: Context, Query(offset): Query<Offset>) -> WebResult<Html> {
     let fields = [Field::User, Field::Operation, Field::Time].into();
 
     let resource_params = Query(ResourceParams { query: None, fields });

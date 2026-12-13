@@ -1,8 +1,8 @@
 use crate::api::doc::POOL_CATEGORY_TAG;
 use crate::api::error::{self, ApiError, ApiResult};
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::config::{Action, RegexType};
-use crate::extract::{Ctx, DeleteBody, Json, Path, Query, ResourceParams, UnpagedResponse};
+use crate::extract::{DeleteBody, Json, Path, Query, ResourceParams, UnpagedResponse};
 use crate::model::enums::{ResourceProperty, ResourceType};
 use crate::model::pool_category::{NewPoolCategory, PoolCategory};
 use crate::resource::pool_category::{Field, PoolCategoryInfo};
@@ -37,13 +37,13 @@ pub fn routes() -> OpenApiRouter<AppState> {
     ),
 )]
 pub async fn list(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Query(params): Query<ResourceParams<Field>>,
 ) -> ApiResult<Json<UnpagedResponse<PoolCategoryInfo>>> {
     ctx.verify_privilege(Action::PoolCategoryView)?;
     ctx.verify_privilege(Action::PoolCategoryList)?;
 
-    connection_pool
+    ctx.connection_pool
         .transaction(move |conn| PoolCategoryInfo::all(conn, params.fields))
         .await
         .map(|results| UnpagedResponse { results })
@@ -66,13 +66,13 @@ pub async fn list(
     ),
 )]
 pub async fn get(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(name): Path<SmallString>,
     Query(params): Query<ResourceParams<Field>>,
 ) -> ApiResult<Json<PoolCategoryInfo>> {
     ctx.verify_privilege(Action::PoolCategoryView)?;
 
-    connection_pool
+    ctx.connection_pool
         .transaction(move |conn| {
             let category = pool_category::table
                 .filter(pool_category::name.eq(name))
@@ -114,15 +114,15 @@ pub struct PoolCategoryCreateBody {
     ),
 )]
 pub async fn create(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Query(params): Query<ResourceParams<Field>>,
     Json(body): Json<PoolCategoryCreateBody>,
 ) -> ApiResult<Json<PoolCategoryInfo>> {
     ctx.verify_privilege(Action::PoolCategoryCreate)?;
     api::verify_matches_regex(&ctx.config, &body.name, RegexType::PoolCategory)?;
 
-    let category = connection_pool
-        .transaction(move |conn| {
+    let category = ctx
+        .transaction(move |conn, ctx| {
             let category = NewPoolCategory {
                 name: &body.name,
                 color: &body.color,
@@ -137,7 +137,7 @@ pub async fn create(
             Ok::<_, ApiError>(category)
         })
         .await?;
-    connection_pool
+    ctx.connection_pool
         .transaction(move |conn| PoolCategoryInfo::new(conn, category, params.fields))
         .await
         .map(Json)
@@ -179,15 +179,15 @@ pub struct PoolCategoryUpdateBody {
     ),
 )]
 pub async fn update(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(name): Path<SmallString>,
     Query(params): Query<ResourceParams<Field>>,
     Json(body): Json<PoolCategoryUpdateBody>,
 ) -> ApiResult<Json<PoolCategoryInfo>> {
     ctx.verify_privilege(Action::PoolCategoryView)?;
 
-    let updated_category = connection_pool
-        .transaction(move |conn| {
+    let updated_category = ctx
+        .transaction(move |conn, ctx| {
             let old_category: PoolCategory = pool_category::table
                 .filter(pool_category::name.eq(name))
                 .first(conn)
@@ -213,7 +213,7 @@ pub async fn update(
             Ok::<_, ApiError>(saved_category)
         })
         .await?;
-    connection_pool
+    ctx.connection_pool
         .transaction(move |conn| PoolCategoryInfo::new(conn, updated_category, params.fields))
         .await
         .map(Json)
@@ -237,15 +237,15 @@ pub async fn update(
     ),
 )]
 pub async fn set_default(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(name): Path<SmallString>,
     Query(params): Query<ResourceParams<Field>>,
 ) -> ApiResult<Json<PoolCategoryInfo>> {
     ctx.verify_privilege(Action::PoolCategoryView)?;
     ctx.verify_privilege(Action::PoolCategorySetDefault)?;
 
-    let new_default_category: PoolCategory = connection_pool
-        .transaction(move |conn| {
+    let new_default_category: PoolCategory = ctx
+        .transaction(move |conn, ctx| {
             let mut category: PoolCategory = pool_category::table
                 .filter(pool_category::name.eq(name))
                 .first(conn)
@@ -289,7 +289,7 @@ pub async fn set_default(
             Ok::<_, ApiError>(new_default_category)
         })
         .await?;
-    connection_pool
+    ctx.connection_pool
         .transaction(move |conn| PoolCategoryInfo::new(conn, new_default_category, params.fields))
         .await
         .map(Json)
@@ -315,30 +315,29 @@ pub async fn set_default(
     ),
 )]
 pub async fn delete(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(name): Path<SmallString>,
     Json(client_version): Json<DeleteBody>,
 ) -> ApiResult<Json<()>> {
     ctx.verify_privilege(Action::PoolCategoryDelete)?;
 
-    connection_pool
-        .transaction(move |conn| {
-            let category: PoolCategory = pool_category::table
-                .filter(pool_category::name.eq(name))
-                .first(conn)
-                .optional()?
-                .ok_or(ApiError::NotFound(ResourceType::PoolCategory))?;
+    ctx.transaction(move |conn, ctx| {
+        let category: PoolCategory = pool_category::table
+            .filter(pool_category::name.eq(name))
+            .first(conn)
+            .optional()?
+            .ok_or(ApiError::NotFound(ResourceType::PoolCategory))?;
 
-            if category.id == 0 {
-                return Err(ApiError::DeleteDefault(ResourceType::PoolCategory));
-            }
-            api::verify_version(category.last_edit_time, *client_version)?;
+        if category.id == 0 {
+            return Err(ApiError::DeleteDefault(ResourceType::PoolCategory));
+        }
+        api::verify_version(category.last_edit_time, *client_version)?;
 
-            diesel::delete(pool_category::table.find(category.id)).execute(conn)?;
-            snapshot::pool_category::deletion_snapshot(conn, ctx.client, &category)?;
-            Ok(Json(()))
-        })
-        .await
+        diesel::delete(pool_category::table.find(category.id)).execute(conn)?;
+        snapshot::pool_category::deletion_snapshot(conn, ctx.client, &category)?;
+        Ok(Json(()))
+    })
+    .await
 }
 
 #[cfg(test)]

@@ -3,7 +3,7 @@ use crate::api::error::{ApiError, ApiResult};
 use crate::api::{self, error};
 use crate::app::{AppState, Context};
 use crate::config::Action;
-use crate::extract::{Ctx, DeleteBody, Json, PageParams, PagedResponse, Path, Query, RatingBody, ResourceParams};
+use crate::extract::{DeleteBody, Json, PageParams, PagedResponse, Path, Query, RatingBody, ResourceParams};
 use crate::model::comment::{NewComment, NewCommentScore};
 use crate::model::enums::{ResourceType, Score};
 use crate::resource::comment::{CommentInfo, Field};
@@ -68,7 +68,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
     )
 )]
 pub async fn list(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Query(resource): Query<ResourceParams<Field>>,
     Query(page): Query<PageParams>,
 ) -> ApiResult<Json<PagedResponse<CommentInfo>>> {
@@ -77,21 +77,20 @@ pub async fn list(
 
     let offset = page.offset.unwrap_or(0);
     let limit = page.limit();
-    connection_pool
-        .transaction(move |conn| {
-            let mut query_builder = QueryBuilder::new(&ctx, resource.criteria())?;
-            query_builder.set_offset_and_limit(offset, limit);
+    ctx.transaction(move |conn, ctx| {
+        let mut query_builder = QueryBuilder::new(ctx, resource.criteria())?;
+        query_builder.set_offset_and_limit(offset, limit);
 
-            let (total, selected_comments) = query_builder.list(conn)?;
-            Ok::<_, ApiError>(Json(PagedResponse {
-                query: resource.query,
-                offset,
-                limit,
-                total,
-                results: CommentInfo::new_batch_from_ids(conn, &ctx, &selected_comments, resource.fields)?,
-            }))
-        })
-        .await
+        let (total, selected_comments) = query_builder.list(conn)?;
+        Ok::<_, ApiError>(Json(PagedResponse {
+            query: resource.query,
+            offset,
+            limit,
+            total,
+            results: CommentInfo::new_batch_from_ids(conn, ctx, &selected_comments, resource.fields)?,
+        }))
+    })
+    .await
 }
 
 /// Retrieves information about an existing comment.
@@ -111,20 +110,19 @@ pub async fn list(
     ),
 )]
 pub async fn get(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(comment_id): Path<i64>,
     Query(params): Query<ResourceParams<Field>>,
 ) -> ApiResult<Json<CommentInfo>> {
     ctx.verify_privilege(Action::CommentView)?;
 
-    connection_pool
-        .transaction(move |conn| {
-            verify_visibility(conn, &ctx, comment_id)?;
-            CommentInfo::new_from_id(conn, &ctx, comment_id, params.fields)
-                .map(Json)
-                .map_err(ApiError::from)
-        })
-        .await
+    ctx.transaction(move |conn, ctx| {
+        verify_visibility(conn, ctx, comment_id)?;
+        CommentInfo::new_from_id(conn, ctx, comment_id, params.fields)
+            .map(Json)
+            .map_err(ApiError::from)
+    })
+    .await
 }
 
 /// Request body for creating a comment.
@@ -151,14 +149,14 @@ pub struct CommentCreateBody {
     ),
 )]
 pub async fn create(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Query(params): Query<ResourceParams<Field>>,
     Json(body): Json<CommentCreateBody>,
 ) -> ApiResult<Json<CommentInfo>> {
     ctx.verify_privilege(Action::CommentCreate)?;
 
-    let comment = connection_pool
-        .transaction(move |conn| {
+    let comment = ctx
+        .transaction(move |conn, ctx| {
             let insert_result = NewComment {
                 user_id: ctx.client.id,
                 post_id: body.post_id,
@@ -169,8 +167,7 @@ pub async fn create(
             error::map_foreign_key_violation(insert_result, ResourceType::Post)
         })
         .await?;
-    connection_pool
-        .transaction(move |conn| CommentInfo::new(conn, &ctx, comment, params.fields))
+    ctx.transaction(move |conn, ctx| CommentInfo::new(conn, ctx, comment, params.fields))
         .await
         .map(Json)
 }
@@ -202,7 +199,7 @@ pub struct CommentUpdateBody {
     ),
 )]
 pub async fn update(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(comment_id): Path<i64>,
     Query(params): Query<ResourceParams<Field>>,
     Json(body): Json<CommentUpdateBody>,
@@ -210,33 +207,28 @@ pub async fn update(
     ctx.verify_privilege(Action::CommentView)?;
     ctx.verify_privilege(Action::CommentEditOwn)?;
 
-    connection_pool
-        .transaction({
-            let ctx = ctx.clone();
-            move |conn| {
-                verify_visibility(conn, &ctx, comment_id)?;
+    ctx.transaction(move |conn, ctx| {
+        verify_visibility(conn, ctx, comment_id)?;
 
-                let (comment_owner, comment_version): (Option<_>, _) = comment::table
-                    .find(comment_id)
-                    .select((comment::user_id, comment::last_edit_time))
-                    .first(conn)
-                    .optional()?
-                    .ok_or(ApiError::NotFound(ResourceType::Comment))?;
+        let (comment_owner, comment_version): (Option<_>, _) = comment::table
+            .find(comment_id)
+            .select((comment::user_id, comment::last_edit_time))
+            .first(conn)
+            .optional()?
+            .ok_or(ApiError::NotFound(ResourceType::Comment))?;
 
-                if ctx.client.id.is_none_or(|client_id| comment_owner != Some(client_id)) {
-                    ctx.verify_privilege(Action::CommentEditAny)?;
-                }
-                api::verify_version(comment_version, body.version)?;
+        if ctx.client.id.is_none_or(|client_id| comment_owner != Some(client_id)) {
+            ctx.verify_privilege(Action::CommentEditAny)?;
+        }
+        api::verify_version(comment_version, body.version)?;
 
-                diesel::update(comment::table.find(comment_id))
-                    .set((comment::text.eq(body.text), comment::last_edit_time.eq(DateTime::now())))
-                    .execute(conn)
-                    .map_err(ApiError::from)
-            }
-        })
-        .await?;
-    connection_pool
-        .transaction(move |conn| CommentInfo::new_from_id(conn, &ctx, comment_id, params.fields))
+        diesel::update(comment::table.find(comment_id))
+            .set((comment::text.eq(body.text), comment::last_edit_time.eq(DateTime::now())))
+            .execute(conn)
+            .map_err(ApiError::from)
+    })
+    .await?;
+    ctx.transaction(move |conn, ctx| CommentInfo::new_from_id(conn, ctx, comment_id, params.fields))
         .await
         .map(Json)
 }
@@ -261,7 +253,7 @@ pub async fn update(
     ),
 )]
 pub async fn rate(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(comment_id): Path<i64>,
     Query(params): Query<ResourceParams<Field>>,
     Json(body): Json<RatingBody>,
@@ -270,29 +262,24 @@ pub async fn rate(
     ctx.verify_privilege(Action::CommentScore)?;
 
     let user_id = ctx.client.id.ok_or(ApiError::NotLoggedIn)?;
-    connection_pool
-        .transaction({
-            let ctx = ctx.clone();
-            move |conn| {
-                verify_visibility(conn, &ctx, comment_id)?;
+    ctx.transaction(move |conn, ctx| {
+        verify_visibility(conn, ctx, comment_id)?;
 
-                diesel::delete(comment_score::table.find((comment_id, user_id))).execute(conn)?;
-                if let Ok(score) = Score::try_from(*body) {
-                    let insert_result = NewCommentScore {
-                        comment_id,
-                        user_id,
-                        score,
-                    }
-                    .insert_into(comment_score::table)
-                    .execute(conn);
-                    error::map_foreign_key_violation(insert_result, ResourceType::Comment)?;
-                }
-                Ok::<_, ApiError>(())
+        diesel::delete(comment_score::table.find((comment_id, user_id))).execute(conn)?;
+        if let Ok(score) = Score::try_from(*body) {
+            let insert_result = NewCommentScore {
+                comment_id,
+                user_id,
+                score,
             }
-        })
-        .await?;
-    connection_pool
-        .transaction(move |conn| CommentInfo::new_from_id(conn, &ctx, comment_id, params.fields))
+            .insert_into(comment_score::table)
+            .execute(conn);
+            error::map_foreign_key_violation(insert_result, ResourceType::Comment)?;
+        }
+        Ok::<_, ApiError>(())
+    })
+    .await?;
+    ctx.transaction(move |conn, ctx| CommentInfo::new_from_id(conn, ctx, comment_id, params.fields))
         .await
         .map(Json)
 }
@@ -314,32 +301,31 @@ pub async fn rate(
     ),
 )]
 pub async fn delete(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(comment_id): Path<i64>,
     Json(client_version): Json<DeleteBody>,
 ) -> ApiResult<Json<()>> {
     ctx.verify_privilege(Action::CommentDeleteOwn)?;
 
-    connection_pool
-        .transaction(move |conn| {
-            verify_visibility(conn, &ctx, comment_id)?;
+    ctx.transaction(move |conn, ctx| {
+        verify_visibility(conn, ctx, comment_id)?;
 
-            let (comment_owner, comment_version): (Option<_>, _) = comment::table
-                .find(comment_id)
-                .select((comment::user_id, comment::last_edit_time))
-                .first(conn)
-                .optional()?
-                .ok_or(ApiError::NotFound(ResourceType::Comment))?;
+        let (comment_owner, comment_version): (Option<_>, _) = comment::table
+            .find(comment_id)
+            .select((comment::user_id, comment::last_edit_time))
+            .first(conn)
+            .optional()?
+            .ok_or(ApiError::NotFound(ResourceType::Comment))?;
 
-            if ctx.client.id.is_none_or(|client_id| comment_owner != Some(client_id)) {
-                ctx.verify_privilege(Action::CommentDeleteAny)?;
-            }
-            api::verify_version(comment_version, *client_version)?;
+        if ctx.client.id.is_none_or(|client_id| comment_owner != Some(client_id)) {
+            ctx.verify_privilege(Action::CommentDeleteAny)?;
+        }
+        api::verify_version(comment_version, *client_version)?;
 
-            diesel::delete(comment::table.find(comment_id)).execute(conn)?;
-            Ok::<_, ApiError>(Json(()))
-        })
-        .await
+        diesel::delete(comment::table.find(comment_id)).execute(conn)?;
+        Ok::<_, ApiError>(Json(()))
+    })
+    .await
 }
 
 fn verify_visibility(conn: &mut PgConnection, ctx: &Context, comment_id: i64) -> ApiResult<()> {

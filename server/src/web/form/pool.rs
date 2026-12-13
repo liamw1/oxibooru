@@ -1,6 +1,7 @@
 use crate::api::error::{ApiError, ApiResult};
 use crate::api::pool::PoolUpdateBody;
-use crate::extract::{Ctx, DeleteBody};
+use crate::app::Context;
+use crate::extract::DeleteBody;
 use crate::model::pool_category::PoolCategory;
 use crate::resource::pool::{Field, MicroPool, PoolInfo};
 use crate::resource::{JoinExt, NotRequested};
@@ -74,19 +75,19 @@ impl ElementMap {
         self.values().map(|element| element.primary_name.clone()).collect()
     }
 
-    pub async fn append_pools(&mut self, Ctx(ctx, connection_pool): Ctx, joined_names: &str) -> WebResult<()> {
+    pub async fn append_pools(&mut self, ctx: Context, joined_names: &str) -> WebResult<()> {
         const FIELDS: [Field; 3] = [Field::Category, Field::Names, Field::PostCount];
 
         let input_names: HashSet<_> = string::split_unescaped_whitespace(joined_names).collect();
         let input_names_vec: Vec<_> = input_names.iter().copied().map(SmallString::from).collect();
-        let (added_pools, new_names, default_category) = connection_pool
-            .transaction(move |conn| {
+        let (added_pools, new_names, default_category) = ctx
+            .transaction(move |conn, ctx| {
                 let default_category: SmallString = pool_category::table
                     .select(pool_category::name)
                     .filter(PoolCategory::is_default())
                     .first(conn)?;
-                let (pool_ids, new_names) = update::pool::fetch_pools(conn, &ctx, &input_names_vec)?;
-                let pools = PoolInfo::new_batch_from_ids(conn, &ctx, &pool_ids, FIELDS.into())?;
+                let (pool_ids, new_names) = update::pool::fetch_pools(conn, ctx, &input_names_vec)?;
+                let pools = PoolInfo::new_batch_from_ids(conn, ctx, &pool_ids, FIELDS.into())?;
                 Ok::<_, ApiError>((pools, new_names, default_category))
             })
             .await?;

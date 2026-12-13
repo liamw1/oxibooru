@@ -1,6 +1,5 @@
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::config::Action;
-use crate::extract::Ctx;
 use crate::web::WebResult;
 use crate::web::{Html, IntoHtmlExt, Tab};
 use askama::Template;
@@ -44,13 +43,13 @@ enum SearchTab {
 #[derive(Template)]
 #[template(path = "pages/help.html")]
 struct Help {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     active_help_tab: HelpTab,
     active_search_tab: SearchTab,
 }
 
-fn regular_page(ctx: Ctx, active_help_tab: HelpTab) -> WebResult<Html> {
+fn regular_page(ctx: Context, active_help_tab: HelpTab) -> WebResult<Html> {
     Help {
         ctx,
         active_tab: Tab::Help,
@@ -60,7 +59,7 @@ fn regular_page(ctx: Ctx, active_help_tab: HelpTab) -> WebResult<Html> {
     .into_html()
 }
 
-fn search_page(ctx: Ctx, active_search_tab: SearchTab) -> WebResult<Html> {
+fn search_page(ctx: Context, active_search_tab: SearchTab) -> WebResult<Html> {
     Help {
         ctx,
         active_tab: Tab::Help,
@@ -70,38 +69,38 @@ fn search_page(ctx: Ctx, active_search_tab: SearchTab) -> WebResult<Html> {
     .into_html()
 }
 
-async fn about(ctx: Ctx) -> WebResult<Html> {
+async fn about(ctx: Context) -> WebResult<Html> {
     regular_page(ctx, HelpTab::About)
 }
 
-async fn keyboard(ctx: Ctx) -> WebResult<Html> {
+async fn keyboard(ctx: Context) -> WebResult<Html> {
     regular_page(ctx, HelpTab::Keyboard)
 }
 
-async fn comments(ctx: Ctx) -> WebResult<Html> {
+async fn comments(ctx: Context) -> WebResult<Html> {
     regular_page(ctx, HelpTab::Comments)
 }
 
-async fn tos(ctx: Ctx) -> WebResult<Html> {
+async fn tos(ctx: Context) -> WebResult<Html> {
     regular_page(ctx, HelpTab::Tos)
 }
 
-async fn search_general(ctx: Ctx) -> WebResult<Html> {
+async fn search_general(ctx: Context) -> WebResult<Html> {
     search_page(ctx, SearchTab::General)
 }
 
-async fn search_posts(ctx: Ctx) -> WebResult<Html> {
+async fn search_posts(ctx: Context) -> WebResult<Html> {
     search_page(ctx, SearchTab::Posts)
 }
 
-async fn search_users(ctx: Ctx) -> WebResult<Html> {
+async fn search_users(ctx: Context) -> WebResult<Html> {
     search_page(ctx, SearchTab::Users)
 }
 
-async fn search_tags(ctx: Ctx) -> WebResult<Html> {
+async fn search_tags(ctx: Context) -> WebResult<Html> {
     search_page(ctx, SearchTab::Tags)
 }
 
-async fn search_pools(ctx: Ctx) -> WebResult<Html> {
+async fn search_pools(ctx: Context) -> WebResult<Html> {
     search_page(ctx, SearchTab::Pools)
 }

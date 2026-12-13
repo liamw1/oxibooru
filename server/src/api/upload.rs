@@ -1,10 +1,10 @@
 use crate::api::doc::UPLOAD_TAG;
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::config::Action;
 use crate::content::upload::{PartName, UploadToken};
 use crate::content::{download, upload};
-use crate::extract::{Ctx, Json, JsonOrMultipart};
+use crate::extract::{Json, JsonOrMultipart};
 use axum::extract::DefaultBodyLimit;
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -43,7 +43,7 @@ struct UploadResponse {
     token: UploadToken,
 }
 
-async fn upload_from_url(ctx: &Ctx, body: UploadBody) -> ApiResult<Json<UploadResponse>> {
+async fn upload_from_url(ctx: &Context, body: UploadBody) -> ApiResult<Json<UploadResponse>> {
     let token = download::from_url(ctx, body.content_url).await?;
     Ok(Json(UploadResponse { token }))
 }
@@ -68,7 +68,7 @@ async fn upload_from_url(ctx: &Ctx, body: UploadBody) -> ApiResult<Json<UploadRe
         (status = 403, description = "Privileges are too low"),
     ),
 )]
-async fn upload(ctx: Ctx, body: JsonOrMultipart<UploadBody>) -> ApiResult<Json<UploadResponse>> {
+async fn upload(ctx: Context, body: JsonOrMultipart<UploadBody>) -> ApiResult<Json<UploadResponse>> {
     ctx.verify_privilege(Action::UploadCreate)?;
 
     match body {

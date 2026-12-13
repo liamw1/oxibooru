@@ -1,8 +1,8 @@
 use crate::api::doc::SNAPSHOT_TAG;
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::config::Action;
-use crate::extract::{Ctx, Json, PageParams, PagedResponse, Query, ResourceParams};
+use crate::extract::{Json, PageParams, PagedResponse, Query, ResourceParams};
 use crate::resource::snapshot::{Field, SnapshotInfo};
 use crate::search::Builder;
 use crate::search::snapshot::QueryBuilder;
@@ -47,7 +47,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
     ),
 )]
 pub async fn list(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Query(resource): Query<ResourceParams<Field>>,
     Query(page): Query<PageParams>,
 ) -> ApiResult<Json<PagedResponse<SnapshotInfo>>> {
@@ -55,21 +55,20 @@ pub async fn list(
 
     let offset = page.offset.unwrap_or(0);
     let limit = page.limit();
-    connection_pool
-        .transaction(move |conn| {
-            let mut query_builder = QueryBuilder::new(&ctx, resource.criteria())?;
-            query_builder.set_offset_and_limit(offset, limit);
+    ctx.transaction(move |conn, ctx| {
+        let mut query_builder = QueryBuilder::new(ctx, resource.criteria())?;
+        query_builder.set_offset_and_limit(offset, limit);
 
-            let (total, selected_snapshots) = query_builder.list(conn)?;
-            Ok::<_, ApiError>(Json(PagedResponse {
-                query: resource.query,
-                offset,
-                limit,
-                total,
-                results: SnapshotInfo::new_batch_from_ids(conn, &ctx.config, &selected_snapshots, resource.fields)?,
-            }))
-        })
-        .await
+        let (total, selected_snapshots) = query_builder.list(conn)?;
+        Ok::<_, ApiError>(Json(PagedResponse {
+            query: resource.query,
+            offset,
+            limit,
+            total,
+            results: SnapshotInfo::new_batch_from_ids(conn, &ctx.config, &selected_snapshots, resource.fields)?,
+        }))
+    })
+    .await
 }
 
 #[cfg(test)]

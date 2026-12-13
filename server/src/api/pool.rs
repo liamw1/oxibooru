@@ -1,8 +1,8 @@
 use crate::api::doc::POOL_TAG;
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::config::Action;
-use crate::extract::{Ctx, DeleteBody, Json, MergeBody, PageParams, PagedResponse, Path, Query, ResourceParams};
+use crate::extract::{DeleteBody, Json, MergeBody, PageParams, PagedResponse, Path, Query, ResourceParams};
 use crate::model::enums::ResourceType;
 use crate::model::pool::{NewPool, Pool};
 use crate::resource::pool::{Field, PoolInfo};
@@ -16,7 +16,6 @@ use crate::{api, snapshot, update};
 use diesel::dsl::exists;
 use diesel::{ExpressionMethods, Insertable, OptionalExtension, PgConnection, QueryDsl, RunQueryDsl, SaveChangesDsl};
 use serde::Deserialize;
-use std::sync::Arc;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -70,7 +69,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
     ),
 )]
 pub async fn list(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Query(resource): Query<ResourceParams<Field>>,
     Query(page): Query<PageParams>,
 ) -> ApiResult<Json<PagedResponse<PoolInfo>>> {
@@ -79,21 +78,20 @@ pub async fn list(
 
     let offset = page.offset.unwrap_or(0);
     let limit = page.limit();
-    connection_pool
-        .transaction(move |conn| {
-            let mut query_builder = QueryBuilder::new(&ctx, resource.criteria())?;
-            query_builder.set_offset_and_limit(offset, limit);
+    ctx.transaction(move |conn, ctx| {
+        let mut query_builder = QueryBuilder::new(ctx, resource.criteria())?;
+        query_builder.set_offset_and_limit(offset, limit);
 
-            let (total, selected_pools) = query_builder.list(conn)?;
-            Ok::<_, ApiError>(Json(PagedResponse {
-                query: resource.query,
-                offset,
-                limit,
-                total,
-                results: PoolInfo::new_batch_from_ids(conn, &ctx, &selected_pools, resource.fields)?,
-            }))
-        })
-        .await
+        let (total, selected_pools) = query_builder.list(conn)?;
+        Ok::<_, ApiError>(Json(PagedResponse {
+            query: resource.query,
+            offset,
+            limit,
+            total,
+            results: PoolInfo::new_batch_from_ids(conn, ctx, &selected_pools, resource.fields)?,
+        }))
+    })
+    .await
 }
 
 /// Retrieves information about an existing pool.
@@ -112,23 +110,22 @@ pub async fn list(
     ),
 )]
 pub async fn get(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(pool_id): Path<i64>,
     Query(params): Query<ResourceParams<Field>>,
 ) -> ApiResult<Json<PoolInfo>> {
     ctx.verify_privilege(Action::PoolView)?;
 
-    connection_pool
-        .transaction(move |conn| {
-            let pool_exists: bool = diesel::select(exists(pool::table.find(pool_id))).first(conn)?;
-            if !pool_exists {
-                return Err(ApiError::NotFound(ResourceType::Pool));
-            }
-            PoolInfo::new_from_id(conn, &ctx, pool_id, params.fields)
-                .map(Json)
-                .map_err(ApiError::from)
-        })
-        .await
+    ctx.transaction(move |conn, ctx| {
+        let pool_exists: bool = diesel::select(exists(pool::table.find(pool_id))).first(conn)?;
+        if !pool_exists {
+            return Err(ApiError::NotFound(ResourceType::Pool));
+        }
+        PoolInfo::new_from_id(conn, ctx, pool_id, params.fields)
+            .map(Json)
+            .map_err(ApiError::from)
+    })
+    .await
 }
 
 /// Request body for creating a pool.
@@ -168,7 +165,7 @@ pub struct PoolCreateBody {
     ),
 )]
 pub async fn create(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Query(params): Query<ResourceParams<Field>>,
     Json(body): Json<PoolCreateBody>,
 ) -> ApiResult<Json<PoolInfo>> {
@@ -178,42 +175,38 @@ pub async fn create(
         return Err(ApiError::NoNamesGiven(ResourceType::Pool));
     }
 
-    let pool = connection_pool
-        .transaction({
-            let config = Arc::clone(&ctx.config);
-            move |conn| {
-                let (category_id, category) = pool_category::table
-                    .select((pool_category::id, pool_category::name))
-                    .filter(pool_category::name.eq(body.category))
-                    .first(conn)
-                    .optional()?
-                    .ok_or(ApiError::NotFound(ResourceType::PoolCategory))?;
-                let pool: Pool = NewPool {
-                    category_id,
-                    description: body.description.as_deref().unwrap_or(""),
-                }
-                .insert_into(pool::table)
-                .get_result(conn)?;
-
-                let posts = body.posts.unwrap_or_default();
-
-                // Set names and posts
-                update::pool::set_names(conn, &config, pool.id, &body.names)?;
-                update::pool::add_posts(conn, pool.id, 0, &posts)?;
-
-                let pool_data = SnapshotData {
-                    description: body.description.unwrap_or_default(),
-                    category,
-                    names: body.names,
-                    posts,
-                };
-                snapshot::pool::creation_snapshot(conn, ctx.client, pool.id, pool_data)?;
-                Ok::<_, ApiError>(pool)
+    let pool = ctx
+        .transaction(move |conn, ctx| {
+            let (category_id, category) = pool_category::table
+                .select((pool_category::id, pool_category::name))
+                .filter(pool_category::name.eq(body.category))
+                .first(conn)
+                .optional()?
+                .ok_or(ApiError::NotFound(ResourceType::PoolCategory))?;
+            let pool: Pool = NewPool {
+                category_id,
+                description: body.description.as_deref().unwrap_or(""),
             }
+            .insert_into(pool::table)
+            .get_result(conn)?;
+
+            let posts = body.posts.unwrap_or_default();
+
+            // Set names and posts
+            update::pool::set_names(conn, &ctx.config, pool.id, &body.names)?;
+            update::pool::add_posts(conn, pool.id, 0, &posts)?;
+
+            let pool_data = SnapshotData {
+                description: body.description.unwrap_or_default(),
+                category,
+                names: body.names,
+                posts,
+            };
+            snapshot::pool::creation_snapshot(conn, ctx.client, pool.id, pool_data)?;
+            Ok::<_, ApiError>(pool)
         })
         .await?;
-    connection_pool
-        .transaction(move |conn| PoolInfo::new(conn, &ctx, pool, params.fields))
+    ctx.transaction(move |conn, ctx| PoolInfo::new(conn, ctx, pool, params.fields))
         .await
         .map(Json)
 }
@@ -236,7 +229,7 @@ pub async fn create(
     ),
 )]
 pub async fn merge(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Query(params): Query<ResourceParams<Field>>,
     Json(body): Json<MergeBody<i64>>,
 ) -> ApiResult<Json<PoolInfo>> {
@@ -258,19 +251,17 @@ pub async fn merge(
             .ok_or(ApiError::NotFound(ResourceType::Pool))
     };
 
-    connection_pool
-        .transaction(move |conn| {
-            let remove_version = get_pool_info(conn, absorbed_id)?;
-            let merge_to_version = get_pool_info(conn, merge_to_id)?;
-            api::verify_version(remove_version, body.remove_version)?;
-            api::verify_version(merge_to_version, body.merge_to_version)?;
+    ctx.transaction(move |conn, ctx| {
+        let remove_version = get_pool_info(conn, absorbed_id)?;
+        let merge_to_version = get_pool_info(conn, merge_to_id)?;
+        api::verify_version(remove_version, body.remove_version)?;
+        api::verify_version(merge_to_version, body.merge_to_version)?;
 
-            update::pool::merge(conn, absorbed_id, merge_to_id)?;
-            snapshot::pool::merge_snapshot(conn, ctx.client, absorbed_id, merge_to_id).map_err(ApiError::from)
-        })
-        .await?;
-    connection_pool
-        .transaction(move |conn| PoolInfo::new_from_id(conn, &ctx, merge_to_id, params.fields))
+        update::pool::merge(conn, absorbed_id, merge_to_id)?;
+        snapshot::pool::merge_snapshot(conn, ctx.client, absorbed_id, merge_to_id).map_err(ApiError::from)
+    })
+    .await?;
+    ctx.transaction(move |conn, ctx| PoolInfo::new_from_id(conn, ctx, merge_to_id, params.fields))
         .await
         .map(Json)
 }
@@ -322,70 +313,65 @@ pub struct PoolUpdateBody {
     ),
 )]
 pub async fn update(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(pool_id): Path<i64>,
     Query(params): Query<ResourceParams<Field>>,
     Json(body): Json<PoolUpdateBody>,
 ) -> ApiResult<Json<PoolInfo>> {
     ctx.verify_privilege(Action::PoolView)?;
 
-    connection_pool
-        .transaction({
-            let ctx = ctx.clone();
-            move |conn| {
-                let old_pool: Pool = pool::table
-                    .find(pool_id)
-                    .first(conn)
-                    .optional()?
-                    .ok_or(ApiError::NotFound(ResourceType::Pool))?;
-                api::verify_version(old_pool.last_edit_time, body.version)?;
+    ctx.transaction(move |conn, ctx| {
+        let old_pool: Pool = pool::table
+            .find(pool_id)
+            .first(conn)
+            .optional()?
+            .ok_or(ApiError::NotFound(ResourceType::Pool))?;
+        api::verify_version(old_pool.last_edit_time, body.version)?;
 
-                let mut new_pool = old_pool.clone();
-                let old_snapshot_data = SnapshotData::retrieve(conn, old_pool)?;
-                let mut new_snapshot_data = old_snapshot_data.clone();
+        let mut new_pool = old_pool.clone();
+        let old_snapshot_data = SnapshotData::retrieve(conn, old_pool)?;
+        let mut new_snapshot_data = old_snapshot_data.clone();
 
-                if let Some(category) = body.category {
-                    ctx.verify_privilege(Action::PoolEditCategory)?;
+        if let Some(category) = body.category {
+            ctx.verify_privilege(Action::PoolEditCategory)?;
 
-                    let category_id: i64 = pool_category::table
-                        .select(pool_category::id)
-                        .filter(pool_category::name.eq(&category))
-                        .first(conn)
-                        .optional()?
-                        .ok_or(ApiError::NotFound(ResourceType::PoolCategory))?;
-                    new_pool.category_id = category_id;
-                    new_snapshot_data.category = category;
-                }
-                if let Some(description) = body.description {
-                    ctx.verify_privilege(Action::PoolEditDescription)?;
-                    new_pool.description = description.clone();
-                    new_snapshot_data.description = description;
-                }
-                if let Some(names) = body.names {
-                    ctx.verify_privilege(Action::PoolEditName)?;
-                    if names.is_empty() {
-                        return Err(ApiError::NoNamesGiven(ResourceType::Pool));
-                    }
-
-                    update::pool::set_names(conn, &ctx.config, pool_id, &names)?;
-                    new_snapshot_data.names = names;
-                }
-                if let Some(mut posts) = body.posts {
-                    ctx.verify_privilege(Action::PoolEditPost)?;
-
-                    update::pool::set_posts(conn, &ctx, pool_id, &mut posts)?;
-                    new_snapshot_data.posts = posts;
-                }
-
-                new_pool.last_edit_time = DateTime::now();
-                let _: Pool = new_pool.save_changes(conn)?;
-                snapshot::pool::modification_snapshot(conn, ctx.client, pool_id, old_snapshot_data, new_snapshot_data)?;
-                Ok(())
+            let category_id: i64 = pool_category::table
+                .select(pool_category::id)
+                .filter(pool_category::name.eq(&category))
+                .first(conn)
+                .optional()?
+                .ok_or(ApiError::NotFound(ResourceType::PoolCategory))?;
+            new_pool.category_id = category_id;
+            new_snapshot_data.category = category;
+        }
+        if let Some(description) = body.description {
+            ctx.verify_privilege(Action::PoolEditDescription)?;
+            new_pool.description = description.clone();
+            new_snapshot_data.description = description;
+        }
+        if let Some(names) = body.names {
+            ctx.verify_privilege(Action::PoolEditName)?;
+            if names.is_empty() {
+                return Err(ApiError::NoNamesGiven(ResourceType::Pool));
             }
-        })
-        .await?;
-    connection_pool
-        .transaction(move |conn| PoolInfo::new_from_id(conn, &ctx, pool_id, params.fields))
+
+            update::pool::set_names(conn, &ctx.config, pool_id, &names)?;
+            new_snapshot_data.names = names;
+        }
+        if let Some(mut posts) = body.posts {
+            ctx.verify_privilege(Action::PoolEditPost)?;
+
+            update::pool::set_posts(conn, ctx, pool_id, &mut posts)?;
+            new_snapshot_data.posts = posts;
+        }
+
+        new_pool.last_edit_time = DateTime::now();
+        let _: Pool = new_pool.save_changes(conn)?;
+        snapshot::pool::modification_snapshot(conn, ctx.client, pool_id, old_snapshot_data, new_snapshot_data)?;
+        Ok(())
+    })
+    .await?;
+    ctx.transaction(move |conn, ctx| PoolInfo::new_from_id(conn, ctx, pool_id, params.fields))
         .await
         .map(Json)
 }
@@ -409,29 +395,28 @@ pub async fn update(
     ),
 )]
 pub async fn delete(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(pool_id): Path<i64>,
     Json(client_version): Json<DeleteBody>,
 ) -> ApiResult<Json<()>> {
     ctx.verify_privilege(Action::PoolDelete)?;
 
-    connection_pool
-        .transaction(move |conn| {
-            let pool: Pool = pool::table
-                .find(pool_id)
-                .first(conn)
-                .optional()?
-                .ok_or(ApiError::NotFound(ResourceType::Pool))?;
-            api::verify_version(pool.last_edit_time, *client_version)?;
+    ctx.transaction(move |conn, ctx| {
+        let pool: Pool = pool::table
+            .find(pool_id)
+            .first(conn)
+            .optional()?
+            .ok_or(ApiError::NotFound(ResourceType::Pool))?;
+        api::verify_version(pool.last_edit_time, *client_version)?;
 
-            let pool_id = pool.id;
-            let pool_data = SnapshotData::retrieve(conn, pool)?;
-            snapshot::pool::deletion_snapshot(conn, ctx.client, pool_id, pool_data)?;
+        let pool_id = pool.id;
+        let pool_data = SnapshotData::retrieve(conn, pool)?;
+        snapshot::pool::deletion_snapshot(conn, ctx.client, pool_id, pool_data)?;
 
-            diesel::delete(pool::table.find(pool_id)).execute(conn)?;
-            Ok::<_, ApiError>(Json(()))
-        })
-        .await
+        diesel::delete(pool::table.find(pool_id)).execute(conn)?;
+        Ok::<_, ApiError>(Json(()))
+    })
+    .await
 }
 
 #[cfg(test)]

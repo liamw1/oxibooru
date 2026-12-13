@@ -1,11 +1,11 @@
 use crate::api::error::ApiError;
 use crate::api::user::UserCreateBody;
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::auth::header::AuthenticationError;
 use crate::auth::session::SESSION_COOKIE;
 use crate::auth::{password, session};
 use crate::config::{Action, RegexType};
-use crate::extract::{Ctx, Form, HxRequest, JsonOrMultipart, Query};
+use crate::extract::{Form, HxRequest, JsonOrMultipart, Query};
 use crate::model::enums::SessionKind;
 use crate::resource::user::Field;
 use crate::schema::user;
@@ -32,14 +32,14 @@ pub fn routes() -> Router<AppState> {
 #[derive(Template)]
 #[template(path = "pages/registration.html")]
 struct RegistrationTemplate {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     name: SmallString,
     email: String,
     message: Message,
 }
 
-async fn register(ctx: Ctx, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
+async fn register(ctx: Context, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
     if !ctx.client.is_anon() {
         return Ok(web::redirect("/", hx, jar));
     }
@@ -55,7 +55,7 @@ async fn register(ctx: Ctx, hx: HxRequest, jar: CookieJar) -> WebResult<Response
 }
 
 async fn register_submit(
-    ctx: Ctx,
+    ctx: Context,
     hx: HxRequest,
     jar: CookieJar,
     Form(form): Form<RegistrationForm>,
@@ -87,22 +87,21 @@ async fn register_submit(
         }
         .into_response();
     }
-
-    let Ctx(context, connection_pool) = &ctx;
-    let token = connection_pool
+    let token = ctx
+        .connection_pool
         .transaction(move |conn| {
             let user_id = user::table.select(user::id).filter(user::name.eq(&name)).first(conn)?;
             session::create(conn, user_id, SessionKind::Transient)
         })
         .await?;
-    let jar = jar.add(session::cookie(&context.config, token, SessionKind::Transient));
+    let jar = jar.add(session::cookie(&ctx.config, token, SessionKind::Transient));
     Ok(web::redirect("/", hx, jar))
 }
 
 #[derive(Template)]
 #[template(path = "pages/login.html")]
 struct LoginTemplate {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     name: SmallString,
     remember_user: bool,
@@ -110,7 +109,7 @@ struct LoginTemplate {
     message: Message,
 }
 
-async fn login(ctx: Ctx, hx: HxRequest, jar: CookieJar, Query(params): Query<LoginParams>) -> WebResult<Response> {
+async fn login(ctx: Context, hx: HxRequest, jar: CookieJar, Query(params): Query<LoginParams>) -> WebResult<Response> {
     if !ctx.client.is_anon() {
         let target = login::redirect_target(params.next.as_deref());
         return Ok(web::redirect(target, hx, jar));
@@ -127,17 +126,16 @@ async fn login(ctx: Ctx, hx: HxRequest, jar: CookieJar, Query(params): Query<Log
     .into_response()
 }
 
-async fn login_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, Form(form): Form<LoginForm>) -> WebResult<Response> {
+async fn login_submit(ctx: Context, hx: HxRequest, jar: CookieJar, Form(form): Form<LoginForm>) -> WebResult<Response> {
     let LoginForm {
         name,
         password,
         remember_user,
         next,
     } = form;
-    let Ctx(context, connection_pool) = &ctx;
 
     let user: Option<(i64, String)> = {
-        let mut conn = connection_pool.get().await.map_err(ApiError::from)?;
+        let mut conn = ctx.connection_pool.get().await.map_err(ApiError::from)?;
         user::table
             .select((user::id, user::password_hash))
             .filter(user::name.eq(&name))
@@ -147,7 +145,7 @@ async fn login_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, Form(form): Form<
     };
 
     let is_valid = tokio::task::spawn_blocking({
-        let config = Arc::clone(&context.config);
+        let config = Arc::clone(&ctx.config);
         let password_hash = user.as_ref().map(|(_, password_hash)| password_hash.clone());
         move || password::verify_login(&config, password_hash.as_deref(), password.read())
     })
@@ -162,10 +160,11 @@ async fn login_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, Form(form): Form<
         } else {
             SessionKind::Transient
         };
-        let token = connection_pool
+        let token = ctx
+            .connection_pool
             .transaction(move |conn| session::create(conn, user_id, kind))
             .await?;
-        let jar = jar.add(session::cookie(&context.config, token, kind));
+        let jar = jar.add(session::cookie(&ctx.config, token, kind));
         Ok(web::redirect(login::redirect_target(next.as_deref()), hx, jar))
     } else {
         LoginTemplate {
@@ -180,9 +179,9 @@ async fn login_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, Form(form): Form<
     }
 }
 
-async fn logout(Ctx(_, connection_pool): Ctx, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
+async fn logout(ctx: Context, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
     if let Some(cookie) = jar.get(SESSION_COOKIE) {
-        let mut conn = connection_pool.get().await.map_err(ApiError::from)?;
+        let mut conn = ctx.connection_pool.get().await.map_err(ApiError::from)?;
         session::revoke(conn.as_mut(), cookie.value()).map_err(ApiError::from)?;
     }
     let jar = jar.remove(session::removal_cookie());

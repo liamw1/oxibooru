@@ -1,7 +1,7 @@
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::config::{Action, RegexType};
-use crate::extract::{Ctx, HxRequest, Json, MergeBody, Offset, Path, Query, ResourceParams};
+use crate::extract::{HxRequest, Json, MergeBody, Offset, Path, Query, ResourceParams};
 use crate::model::enums::ResourceType;
 use crate::resource::field::Mask;
 use crate::resource::tag::{Field, TagInfo};
@@ -51,7 +51,7 @@ const SUMMARY_FIELDS: [Field; 7] = [
 const MERGE_FIELDS: [Field; 2] = [Field::Version, Field::Names];
 const DELETE_FIELDS: [Field; 3] = [Field::Version, Field::Names, Field::Usages];
 
-fn edit_response_fields(ctx: &Ctx) -> Mask<Field> {
+fn edit_response_fields(ctx: &Context) -> Mask<Field> {
     let mut fields = [Field::Version, Field::Names].into();
     if ctx.has_privilege(Action::TagEditCategory) {
         fields |= Field::Category;
@@ -68,14 +68,14 @@ fn edit_response_fields(ctx: &Ctx) -> Mask<Field> {
     fields
 }
 
-async fn get_tag(ctx: Ctx, path: Path<SmallString>, fields: Mask<Field>) -> ApiResult<TagInfo> {
+async fn get_tag(ctx: Context, path: Path<SmallString>, fields: Mask<Field>) -> ApiResult<TagInfo> {
     api::tag::get(ctx, path, Query(fields.into()))
         .await
         .map(|Json(tag)| tag)
 }
 
 async fn get_tag_and_categories(
-    ctx: Ctx,
+    ctx: Context,
     path: Path<SmallString>,
     fields: Mask<Field>,
 ) -> ApiResult<(TagInfo, Vec<TagCategoryInfo>)> {
@@ -84,9 +84,8 @@ async fn get_tag_and_categories(
     try_join!(tag_future, categories_future)
 }
 
-async fn fetch_target_version(ctx: &Ctx, target_tag: SmallString) -> ApiResult<DateTime> {
-    let Ctx(_, connection_pool) = ctx;
-    connection_pool
+async fn fetch_target_version(ctx: &Context, target_tag: SmallString) -> ApiResult<DateTime> {
+    ctx.connection_pool
         .transaction(|conn| {
             tag::table
                 .inner_join(tag_name::table)
@@ -121,7 +120,7 @@ impl Params {
 #[derive(Template)]
 #[template(path = "pages/tag/list.html")]
 struct ListTemplate<'a> {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     tags: Vec<TagInfo>,
     categories: Vec<TagCategoryInfo>,
@@ -131,7 +130,7 @@ struct ListTemplate<'a> {
 }
 
 async fn list(
-    ctx: Ctx,
+    ctx: Context,
     jar: CookieJar,
     Query(params): Query<Params>,
     Query(offset): Query<Offset>,
@@ -177,7 +176,7 @@ enum TagTab {
 }
 
 struct TagPage<T> {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     active_tag_tab: TagTab,
     tag: T,
@@ -187,7 +186,7 @@ struct TagPage<T> {
 }
 
 impl TagPage<TagInfo> {
-    async fn new(ctx: Ctx, path: Path<SmallString>, active_tag_tab: TagTab) -> ApiResult<Self> {
+    async fn new(ctx: Context, path: Path<SmallString>, active_tag_tab: TagTab) -> ApiResult<Self> {
         get_tag_and_categories(ctx.clone(), path, SUMMARY_FIELDS.into())
             .await
             .map(|(tag, categories)| Self {
@@ -209,12 +208,12 @@ struct SummaryPageTemplate(TagPage<TagInfo>);
 #[derive(Template)]
 #[template(path = "pages/tag/summary.html", block = "tag")]
 struct SummaryFragmentTemplate {
-    ctx: Ctx,
+    ctx: Context,
     active_tag_tab: TagTab,
     tag: TagInfo,
 }
 
-async fn summary_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
+async fn summary_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
     if hx.full_page() {
         let page_info = TagPage::new(ctx, path, TagTab::Summary).await?;
         SummaryPageTemplate(page_info).into_html()
@@ -237,7 +236,7 @@ struct EditPageTemplate(TagPage<EditPathForm>);
 #[template(path = "pages/tag/edit.html", block = "tag")]
 struct EditFragmentTemplate(TagPage<EditPathForm>);
 
-async fn edit_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
+async fn edit_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
     let fields = edit_response_fields(&ctx);
     let (tag, categories) = get_tag_and_categories(ctx.clone(), path, fields).await?;
 
@@ -259,7 +258,7 @@ async fn edit_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest, jar: CookieJ
     }
 }
 
-async fn edit_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: EditPathForm) -> WebResult<Response> {
+async fn edit_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: EditPathForm) -> WebResult<Response> {
     let (updated_form, focus, message) = match form.operation {
         Operation::Auto => form.auto_modify(ctx.clone()).await?,
         Operation::AddImplication => form.with_new_implications(ctx.clone()).await?,
@@ -308,13 +307,13 @@ struct MergePageTemplate(TagPage<MergePathForm>);
 #[derive(Template)]
 #[template(path = "pages/tag/merge.html", block = "tag")]
 struct MergeFragmentTemplate {
-    ctx: Ctx,
+    ctx: Context,
     active_tag_tab: TagTab,
     tag: MergePathForm,
     message: Message,
 }
 
-async fn merge_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
+async fn merge_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
     let (jar, message) = web::redirect_message(jar);
     if hx.full_page() {
         let (tag, categories) = get_tag_and_categories(ctx.clone(), path, MERGE_FIELDS.into()).await?;
@@ -340,7 +339,7 @@ async fn merge_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest, jar: Cookie
     }
 }
 
-async fn merge_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: MergePathForm) -> WebResult<Response> {
+async fn merge_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: MergePathForm) -> WebResult<Response> {
     let merge_result = async {
         let merge_to_version = fetch_target_version(&ctx, form.target_tag.clone()).await?;
         let body = MergeBody {
@@ -394,13 +393,13 @@ struct DeletePageTemplate(TagPage<DeletePathForm>);
 #[derive(Template)]
 #[template(path = "pages/tag/delete.html", block = "tag")]
 struct DeleteFragmentTemplate {
-    ctx: Ctx,
+    ctx: Context,
     active_tag_tab: TagTab,
     tag: DeletePathForm,
     message: Message,
 }
 
-async fn delete_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
+async fn delete_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
     if hx.full_page() {
         let (tag, categories) = get_tag_and_categories(ctx.clone(), path, DELETE_FIELDS.into()).await?;
         let page_info = TagPage {
@@ -425,7 +424,7 @@ async fn delete_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResu
     }
 }
 
-async fn delete_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: DeletePathForm) -> WebResult<Response> {
+async fn delete_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: DeletePathForm) -> WebResult<Response> {
     match api::tag::delete(ctx.clone(), form.path(), Json(form.to_body())).await {
         Ok(Json(())) => Ok(web::redirect_with_message("/tags", hx, jar, DELETED_MESSAGE)),
         Err(err) => {

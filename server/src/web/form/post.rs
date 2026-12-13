@@ -1,7 +1,8 @@
 use crate::api::error::{ApiError, ApiResult};
 use crate::api::post::{FeatureBody, PostMergeBody, PostUpdateBody};
+use crate::app::Context;
 use crate::content::upload::UploadToken;
-use crate::extract::{Ctx, DeleteBody, MergeBody};
+use crate::extract::{DeleteBody, MergeBody};
 use crate::model::enums::{MimeType, PostFlag, PostFlags, PostSafety, PostType};
 use crate::resource::post::{Mode, Note, PostInfo};
 use crate::resource::{JoinExt, NotRequested};
@@ -287,7 +288,7 @@ impl EditPathForm {
         (self, Focus::None, Message::None)
     }
 
-    pub async fn with_new_tags(mut self, ctx: Ctx) -> WebResult<(Self, Focus, Message)> {
+    pub async fn with_new_tags(mut self, ctx: Context) -> WebResult<(Self, Focus, Message)> {
         if let Some(new_names) = self.new_tags.take()
             && !new_names.is_empty()
         {
@@ -300,7 +301,7 @@ impl EditPathForm {
         Ok((self, Focus::None, Message::None))
     }
 
-    pub async fn with_new_pools(mut self, ctx: Ctx) -> WebResult<(Self, Focus, Message)> {
+    pub async fn with_new_pools(mut self, ctx: Context) -> WebResult<(Self, Focus, Message)> {
         if let Some(new_names) = self.new_pools.take()
             && !new_names.is_empty()
         {
@@ -313,7 +314,7 @@ impl EditPathForm {
         Ok((self, Focus::None, Message::None))
     }
 
-    pub async fn auto_modify(self, ctx: Ctx) -> WebResult<(Self, Focus, Message)> {
+    pub async fn auto_modify(self, ctx: Context) -> WebResult<(Self, Focus, Message)> {
         let has_tag_input = !self.new_tags.as_deref().is_none_or(str::is_empty);
         let has_pool_input = !self.new_pools.as_deref().is_none_or(str::is_empty);
         let focus = match (has_tag_input, has_pool_input) {

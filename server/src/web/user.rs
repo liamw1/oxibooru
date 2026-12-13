@@ -1,8 +1,8 @@
 use crate::api::error::ApiResult;
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::auth::session::{self, SESSION_COOKIE};
 use crate::config::{Action, RegexType};
-use crate::extract::{Ctx, HxRequest, Json, JsonOrMultipart, Offset, Path, Query, ResourceParams};
+use crate::extract::{HxRequest, Json, JsonOrMultipart, Offset, Path, Query, ResourceParams};
 use crate::model::enums::{AvatarStyle, SessionKind, UserRank};
 use crate::resource::field::Mask;
 use crate::resource::user::{Field, UserInfo};
@@ -117,7 +117,7 @@ fn post_search_url(filter: impl Borrow<PostFilter>, name: &str) -> String {
 #[derive(Template)]
 #[template(path = "pages/user/list.html")]
 struct ListTemplate<'a> {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     users: Vec<UserInfo>,
     pager: Pager<'a, Params>,
@@ -126,7 +126,7 @@ struct ListTemplate<'a> {
 }
 
 async fn list(
-    ctx: Ctx,
+    ctx: Context,
     Query(params): Query<Params>,
     Query(offset): Query<Offset>,
     jar: CookieJar,
@@ -153,7 +153,7 @@ async fn list(
 }
 
 struct UserPage<T> {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     active_user_tab: UserTab,
     user: T,
@@ -162,7 +162,7 @@ struct UserPage<T> {
 }
 
 impl<T> UserPage<T> {
-    fn with(ctx: Ctx, active_user_tab: UserTab, user: T, rank: UserRank, message: Message) -> Self {
+    fn with(ctx: Context, active_user_tab: UserTab, user: T, rank: UserRank, message: Message) -> Self {
         Self {
             ctx,
             active_tab: Tab::User,
@@ -175,7 +175,12 @@ impl<T> UserPage<T> {
 }
 
 impl UserPage<UserInfo> {
-    async fn new(ctx: Ctx, path: Path<SmallString>, active_user_tab: UserTab, fields: Mask<Field>) -> WebResult<Self> {
+    async fn new(
+        ctx: Context,
+        path: Path<SmallString>,
+        active_user_tab: UserTab,
+        fields: Mask<Field>,
+    ) -> WebResult<Self> {
         let Json(user) = api::user::get(ctx.clone(), path, Query(fields.into())).await?;
 
         let rank = user.rank()?;
@@ -191,7 +196,7 @@ struct SummaryPageTemplate(UserPage<UserInfo>);
 #[template(path = "pages/user/summary.html", block = "user")]
 struct SummaryFragmentTemplate(UserPage<UserInfo>);
 
-async fn summary_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
+async fn summary_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
     let page_info = UserPage::new(ctx, path, UserTab::Summary, SUMMARY_FIELDS.into()).await?;
     if hx.full_page() {
         SummaryPageTemplate(page_info).into_html()
@@ -216,7 +221,7 @@ fn render_edit(page_info: UserPage<EditPathForm>, hx: HxRequest, jar: CookieJar)
     }
 }
 
-async fn edit_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
+async fn edit_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
     let Json(user) = api::user::get(ctx.clone(), path, Query(EDIT_FIELDS.into())).await?;
     let rank = user.rank()?;
 
@@ -225,19 +230,18 @@ async fn edit_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest, jar: CookieJ
     render_edit(page_info, hx, jar)
 }
 
-async fn session_kind(ctx: &Ctx, jar: &CookieJar) -> ApiResult<SessionKind> {
+async fn session_kind(ctx: &Context, jar: &CookieJar) -> ApiResult<SessionKind> {
     let Some(token) = jar.get(SESSION_COOKIE).map(|cookie| cookie.value().to_owned()) else {
         return Ok(SessionKind::Transient);
     };
-    let Ctx(_, connection_pool) = ctx;
-    connection_pool
+    ctx.connection_pool
         .transaction(move |conn| session::kind(conn, &token))
         .await
         .map(|kind| kind.unwrap_or(SessionKind::Transient))
 }
 
 async fn edit_submit(
-    ctx: Ctx,
+    ctx: Context,
     hx: HxRequest,
     mut jar: CookieJar,
     Path(name): Path<SmallString>,
@@ -245,7 +249,7 @@ async fn edit_submit(
 ) -> WebResult<Response> {
     const AVATAR_FIELD: &str = "avatar";
 
-    let editing_self = ctx.0.is_client(Some(&name));
+    let editing_self = ctx.is_client(Some(&name));
     let verify_upload = |_: &str| {
         ctx.verify_privilege(Action::UserEditSelfAvatar)?;
         if !editing_self {
@@ -287,11 +291,11 @@ async fn edit_submit(
     match result {
         Ok(Json(user)) => {
             if needs_new_session && let Some(user_id) = ctx.client.id {
-                let Ctx(context, connection_pool) = &ctx;
-                let token = connection_pool
+                let token = ctx
+                    .connection_pool
                     .transaction(move |conn| session::create(conn, user_id, kind))
                     .await?;
-                jar = jar.add(session::cookie(&context.config, token, kind));
+                jar = jar.add(session::cookie(&ctx.config, token, kind));
             }
 
             let new_name = user.name()?;
@@ -330,7 +334,7 @@ fn render_tokens(page_info: UserPage<TokenList>, hx: HxRequest, jar: CookieJar) 
 }
 
 async fn tokens_page(
-    ctx: Ctx,
+    ctx: Context,
     name: SmallString,
     message: Message,
     created_token: Option<String>,
@@ -348,13 +352,13 @@ async fn tokens_page(
     Ok(UserPage::with(ctx, UserTab::Tokens, token_list, rank, message))
 }
 
-async fn tokens_tab(ctx: Ctx, Path(name): Path<SmallString>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
+async fn tokens_tab(ctx: Context, Path(name): Path<SmallString>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
     let (jar, message) = web::redirect_message(jar);
     let page_info = tokens_page(ctx, name, message, None).await?;
     render_tokens(page_info, hx, jar)
 }
 
-async fn tokens_create(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: TokenCreatePathForm) -> WebResult<Response> {
+async fn tokens_create(ctx: Context, hx: HxRequest, jar: CookieJar, form: TokenCreatePathForm) -> WebResult<Response> {
     let result =
         api::user_token::create(ctx.clone(), form.path(), Query([TokenField::Token].into()), Json(form.to_body()))
             .await;
@@ -374,7 +378,7 @@ async fn tokens_create(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: TokenCreat
     Ok(([(CACHE_CONTROL, "no-store")], response).into_response())
 }
 
-async fn tokens_revoke(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: TokenRevokePathForm) -> WebResult<Response> {
+async fn tokens_revoke(ctx: Context, hx: HxRequest, jar: CookieJar, form: TokenRevokePathForm) -> WebResult<Response> {
     let PathForm { path: name, form } = form;
     let message = match api::user_token::delete(ctx.clone(), Path((name.clone(), form.id))).await {
         Ok(Json(())) => {
@@ -407,7 +411,7 @@ fn render_delete(page_info: UserPage<DeletePathForm>, hx: HxRequest) -> WebResul
     }
 }
 
-async fn delete_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
+async fn delete_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
     let Json(user) = api::user::get(ctx.clone(), path, Query(DELETE_FIELDS.into())).await?;
 
     let rank = user.rank()?;
@@ -415,10 +419,9 @@ async fn delete_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResu
     render_delete(page_info, hx)
 }
 
-async fn delete_submit(ctx: Ctx, hx: HxRequest, mut jar: CookieJar, form: DeletePathForm) -> WebResult<Response> {
+async fn delete_submit(ctx: Context, hx: HxRequest, mut jar: CookieJar, form: DeletePathForm) -> WebResult<Response> {
     match api::user::delete(ctx.clone(), form.path(), Json(form.to_body())).await {
         Ok(Json(())) => {
-            let Ctx(ctx, _) = ctx;
             let Path(name) = form.path();
 
             let is_self = ctx.is_client(Some(&name));

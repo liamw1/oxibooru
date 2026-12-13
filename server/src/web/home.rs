@@ -1,8 +1,8 @@
 use crate::api;
 use crate::api::info::InfoResponse;
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::config::Action;
-use crate::extract::{Ctx, Json, Query, ResourceParams};
+use crate::extract::{Json, Query, ResourceParams};
 use crate::model::enums::{PostFlag, PostType};
 use crate::resource::post::Field;
 use crate::time::BUILD_DATE;
@@ -22,13 +22,13 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 #[derive(Template)]
 #[template(path = "pages/home.html")]
 struct HomeTemplate {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     info: InfoResponse,
     message: Message,
 }
 
-async fn home(ctx: Ctx, jar: CookieJar) -> WebResult<Response> {
+async fn home(ctx: Context, jar: CookieJar) -> WebResult<Response> {
     let fields = [
         Field::Id,
         Field::User,

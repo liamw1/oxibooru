@@ -7,10 +7,8 @@ use crate::content::signature::SignatureCache;
 use crate::content::thumbnail::{ThumbnailCategory, ThumbnailType};
 use crate::content::upload::{PartName, UploadToken};
 use crate::content::{Content, signature, upload};
-use crate::db::AsyncConnectionPool;
 use crate::extract::{
-    Ctx, DeleteBody, Json, JsonOrMultipart, MergeBody, PageParams, PagedResponse, Path, Query, RatingBody,
-    ResourceParams,
+    DeleteBody, Json, JsonOrMultipart, MergeBody, PageParams, PagedResponse, Path, Query, RatingBody, ResourceParams,
 };
 use crate::model::enums::{PostFlag, PostFlags, PostSafety, ResourceProperty, ResourceType, Score};
 use crate::model::post::{
@@ -148,7 +146,7 @@ pub fn routes(upload_limit: DefaultBodyLimit) -> OpenApiRouter<AppState> {
     ),
 )]
 pub async fn list(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Query(resource): Query<ResourceParams<Field>>,
     Query(page): Query<PageParams>,
 ) -> ApiResult<Json<PagedResponse<PostInfo>>> {
@@ -157,21 +155,20 @@ pub async fn list(
 
     let offset = page.offset.unwrap_or(0);
     let limit = page.limit();
-    connection_pool
-        .transaction(move |conn| {
-            let mut query_builder = QueryBuilder::new(&ctx, resource.criteria())?;
-            query_builder.set_offset_and_limit(offset, limit);
+    ctx.transaction(move |conn, ctx| {
+        let mut query_builder = QueryBuilder::new(ctx, resource.criteria())?;
+        query_builder.set_offset_and_limit(offset, limit);
 
-            let (total, selected_posts) = query_builder.list(conn)?;
-            Ok::<_, ApiError>(Json(PagedResponse {
-                query: resource.query,
-                offset,
-                limit,
-                total,
-                results: PostInfo::new_batch_from_ids(conn, &ctx, &selected_posts, resource.fields)?,
-            }))
-        })
-        .await
+        let (total, selected_posts) = query_builder.list(conn)?;
+        Ok::<_, ApiError>(Json(PagedResponse {
+            query: resource.query,
+            offset,
+            limit,
+            total,
+            results: PostInfo::new_batch_from_ids(conn, ctx, &selected_posts, resource.fields)?,
+        }))
+    })
+    .await
 }
 
 /// Retrieves information about an existing post.
@@ -191,20 +188,19 @@ pub async fn list(
     ),
 )]
 pub async fn get(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(post_id): Path<i64>,
     Query(params): Query<ResourceParams<Field>>,
 ) -> ApiResult<Json<PostInfo>> {
     ctx.verify_privilege(Action::PostView)?;
 
-    connection_pool
-        .transaction(move |conn| {
-            verify_visibility(conn, &ctx, post_id)?;
-            PostInfo::new_from_id(conn, &ctx, post_id, params.fields)
-                .map(Json)
-                .map_err(ApiError::from)
-        })
-        .await
+    ctx.transaction(move |conn, ctx| {
+        verify_visibility(conn, ctx, post_id)?;
+        PostInfo::new_from_id(conn, ctx, post_id, params.fields)
+            .map(Json)
+            .map_err(ApiError::from)
+    })
+    .await
 }
 
 /// Response containing neighboring posts.
@@ -233,7 +229,7 @@ pub struct PostNeighbors {
     ),
 )]
 pub async fn get_neighbors(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(post_id): Path<i64>,
     Query(params): Query<ResourceParams<Field>>,
 ) -> ApiResult<Json<PostNeighbors>> {
@@ -250,71 +246,70 @@ pub async fn get_neighbors(
         Json(PostNeighbors { prev, next })
     };
 
-    connection_pool
-        .transaction(move |conn| {
-            const INITIAL_LIMIT: u64 = 1000;
-            const LIMIT_GROWTH: u64 = 10;
+    ctx.transaction(move |conn, ctx| {
+        const INITIAL_LIMIT: u64 = 1000;
+        const LIMIT_GROWTH: u64 = 10;
 
-            verify_visibility(conn, &ctx, post_id)?;
+        verify_visibility(conn, ctx, post_id)?;
 
-            let mut query_builder = QueryBuilder::new(&ctx, params.criteria())?;
+        let mut query_builder = QueryBuilder::new(ctx, params.criteria())?;
 
-            if !query_builder.criteria().has_sort() {
-                // Optimized neighbor retrieval if no sort is specified
-                let previous_post = query_builder
-                    .build_filtered(conn)?
-                    .select(Post::as_select())
-                    .filter(post::id.gt(post_id))
-                    .order(post::id.asc())
-                    .first(conn)
-                    .optional()?;
-                let next_post = query_builder
-                    .build_filtered(conn)?
-                    .select(Post::as_select())
-                    .filter(post::id.lt(post_id))
-                    .order(post::id.desc())
-                    .first(conn)
-                    .optional()?;
+        if !query_builder.criteria().has_sort() {
+            // Optimized neighbor retrieval if no sort is specified
+            let previous_post = query_builder
+                .build_filtered(conn)?
+                .select(Post::as_select())
+                .filter(post::id.gt(post_id))
+                .order(post::id.asc())
+                .first(conn)
+                .optional()?;
+            let next_post = query_builder
+                .build_filtered(conn)?
+                .select(Post::as_select())
+                .filter(post::id.lt(post_id))
+                .order(post::id.desc())
+                .first(conn)
+                .optional()?;
 
-                let has_previous_post = previous_post.is_some();
-                let posts = previous_post.into_iter().chain(next_post).collect();
-                let post_infos = PostInfo::new_batch(conn, &ctx, posts, params.fields)?;
-                return Ok::<_, ApiError>(create_post_neighbors(post_infos, has_previous_post));
+            let has_previous_post = previous_post.is_some();
+            let posts = previous_post.into_iter().chain(next_post).collect();
+            let post_infos = PostInfo::new_batch(conn, ctx, posts, params.fields)?;
+            return Ok::<_, ApiError>(create_post_neighbors(post_infos, has_previous_post));
+        }
+
+        // Search for neighbors using exponentially increasing limit
+        let mut offset = 0;
+        let mut limit = INITIAL_LIMIT;
+        let (prev_post_id, next_post_id) = loop {
+            query_builder.set_offset_and_limit(offset, limit);
+            let post_id_batch = query_builder.load(conn)?;
+
+            let post_position = post_id_batch.iter().position(|&id| id == post_id);
+            if post_id_batch.len() < usize::try_from(limit).unwrap_or(usize::MAX)
+                || limit == u64::MAX
+                || post_id_batch.len() == usize::MAX
+                || (post_position.is_some() && post_position != Some(post_id_batch.len().saturating_sub(1)))
+            {
+                let prev_post_id = post_position
+                    .and_then(|index| index.checked_sub(1))
+                    .and_then(|prev_index| post_id_batch.get(prev_index))
+                    .copied();
+                let next_post_id = post_position
+                    .and_then(|index| index.checked_add(1))
+                    .and_then(|next_index| post_id_batch.get(next_index))
+                    .copied();
+                break (prev_post_id, next_post_id);
             }
 
-            // Search for neighbors using exponentially increasing limit
-            let mut offset = 0;
-            let mut limit = INITIAL_LIMIT;
-            let (prev_post_id, next_post_id) = loop {
-                query_builder.set_offset_and_limit(offset, limit);
-                let post_id_batch = query_builder.load(conn)?;
+            offset += limit - 2;
+            limit = limit.saturating_mul(LIMIT_GROWTH);
+        };
 
-                let post_position = post_id_batch.iter().position(|&id| id == post_id);
-                if post_id_batch.len() < usize::try_from(limit).unwrap_or(usize::MAX)
-                    || limit == u64::MAX
-                    || post_id_batch.len() == usize::MAX
-                    || (post_position.is_some() && post_position != Some(post_id_batch.len().saturating_sub(1)))
-                {
-                    let prev_post_id = post_position
-                        .and_then(|index| index.checked_sub(1))
-                        .and_then(|prev_index| post_id_batch.get(prev_index))
-                        .copied();
-                    let next_post_id = post_position
-                        .and_then(|index| index.checked_add(1))
-                        .and_then(|next_index| post_id_batch.get(next_index))
-                        .copied();
-                    break (prev_post_id, next_post_id);
-                }
-
-                offset += limit - 2;
-                limit = limit.saturating_mul(LIMIT_GROWTH);
-            };
-
-            let post_ids: Vec<_> = prev_post_id.into_iter().chain(next_post_id).collect();
-            let post_infos = PostInfo::new_batch_from_ids(conn, &ctx, &post_ids, params.fields)?;
-            Ok(create_post_neighbors(post_infos, prev_post_id.is_some()))
-        })
-        .await
+        let post_ids: Vec<_> = prev_post_id.into_iter().chain(next_post_id).collect();
+        let post_infos = PostInfo::new_batch_from_ids(conn, ctx, &post_ids, params.fields)?;
+        Ok(create_post_neighbors(post_infos, prev_post_id.is_some()))
+    })
+    .await
 }
 
 /// Retrieves the post that is currently featured on the main page in web client.
@@ -333,31 +328,30 @@ pub async fn get_neighbors(
     ),
 )]
 pub async fn get_featured(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Query(params): Query<ResourceParams<Field>>,
 ) -> ApiResult<Json<Option<PostInfo>>> {
     ctx.verify_privilege(Action::PostViewFeatured)?;
 
-    connection_pool
-        .transaction(move |conn| {
-            let mut featured = post_feature::table
-                .select(post_feature::post_id)
-                .order(post_feature::time.desc())
-                .into_boxed();
+    ctx.transaction(move |conn, ctx| {
+        let mut featured = post_feature::table
+            .select(post_feature::post_id)
+            .order(post_feature::time.desc())
+            .into_boxed();
 
-            // Apply preferences to post features
-            if let Some(hidden_posts) = ctx.preferences().hidden_posts(post_feature::post_id) {
-                featured = featured.filter(not(exists(hidden_posts)));
-            }
+        // Apply preferences to post features
+        if let Some(hidden_posts) = ctx.preferences().hidden_posts(post_feature::post_id) {
+            featured = featured.filter(not(exists(hidden_posts)));
+        }
 
-            let featured_post_id: Option<i64> = featured.first(conn).optional()?;
-            featured_post_id
-                .map(|post_id| PostInfo::new_from_id(conn, &ctx, post_id, params.fields))
-                .transpose()
-                .map(Json)
-                .map_err(ApiError::from)
-        })
-        .await
+        let featured_post_id: Option<i64> = featured.first(conn).optional()?;
+        featured_post_id
+            .map(|post_id| PostInfo::new_from_id(conn, ctx, post_id, params.fields))
+            .transpose()
+            .map(Json)
+            .map_err(ApiError::from)
+    })
+    .await
 }
 
 /// Request body for featuring a post.
@@ -381,7 +375,7 @@ pub struct FeatureBody {
     ),
 )]
 pub async fn feature(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Query(params): Query<ResourceParams<Field>>,
     Json(body): Json<FeatureBody>,
 ) -> ApiResult<Json<PostInfo>> {
@@ -394,30 +388,25 @@ pub async fn feature(
         user_id,
     };
 
-    connection_pool
-        .transaction({
-            let ctx = ctx.clone();
-            move |conn| {
-                verify_visibility(conn, &ctx, body.id)?;
+    ctx.transaction(move |conn, ctx| {
+        verify_visibility(conn, ctx, body.id)?;
 
-                let previous_feature_id = post_feature::table
-                    .select(post_feature::post_id)
-                    .order(post_feature::time.desc())
-                    .first(conn)
-                    .optional()?;
-                if previous_feature_id == Some(new_post_feature.post_id) {
-                    return Err(ApiError::AlreadyExists(ResourceProperty::PostFeature));
-                }
+        let previous_feature_id = post_feature::table
+            .select(post_feature::post_id)
+            .order(post_feature::time.desc())
+            .first(conn)
+            .optional()?;
+        if previous_feature_id == Some(new_post_feature.post_id) {
+            return Err(ApiError::AlreadyExists(ResourceProperty::PostFeature));
+        }
 
-                let insert_result = new_post_feature.insert_into(post_feature::table).execute(conn);
-                error::map_foreign_key_violation(insert_result, ResourceType::Post)?;
-                snapshot::post::feature_snapshot(conn, ctx.client, previous_feature_id, body.id)?;
-                Ok::<_, ApiError>(())
-            }
-        })
-        .await?;
-    connection_pool
-        .transaction(move |conn| PostInfo::new_from_id(conn, &ctx, body.id, params.fields))
+        let insert_result = new_post_feature.insert_into(post_feature::table).execute(conn);
+        error::map_foreign_key_violation(insert_result, ResourceType::Post)?;
+        snapshot::post::feature_snapshot(conn, ctx.client, previous_feature_id, body.id)?;
+        Ok::<_, ApiError>(())
+    })
+    .await?;
+    ctx.transaction(move |conn, ctx| PostInfo::new_from_id(conn, ctx, body.id, params.fields))
         .await
         .map(Json)
 }
@@ -472,7 +461,7 @@ pub struct ReverseSearchResponse {
     ),
 )]
 pub async fn reverse_search(
-    ctx: Ctx,
+    ctx: Context,
     Query(params): Query<ResourceParams<Field>>,
     body: JsonOrMultipart<ReverseSearchBody>,
 ) -> ApiResult<Json<ReverseSearchResponse>> {
@@ -567,7 +556,7 @@ pub struct PostCreateBody {
     ),
 )]
 pub async fn create(
-    ctx: Ctx,
+    ctx: Context,
     Query(params): Query<ResourceParams<Field>>,
     body: JsonOrMultipart<PostCreateBody>,
 ) -> ApiResult<Json<PostInfo>> {
@@ -620,7 +609,7 @@ pub struct PostMergeBody {
     ),
 )]
 pub async fn merge(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Query(params): Query<ResourceParams<Field>>,
     Json(body): Json<PostMergeBody>,
 ) -> ApiResult<Json<PostInfo>> {
@@ -633,32 +622,28 @@ pub async fn merge(
         return Err(ApiError::SelfMerge(ResourceType::Post));
     }
 
-    tagging_update(&connection_pool, true, {
-        let ctx = ctx.clone();
-        move |conn| {
-            let absorbed_post: Post = post::table
-                .find(absorbed_id)
-                .first(conn)
-                .optional()?
-                .ok_or(ApiError::NotFound(ResourceType::Post))?;
-            let merge_to_post: Post = post::table
-                .find(merge_to_id)
-                .first(conn)
-                .optional()?
-                .ok_or(ApiError::NotFound(ResourceType::Post))?;
-            verify_visibility(conn, &ctx, absorbed_id)?;
-            verify_visibility(conn, &ctx, merge_to_id)?;
-            api::verify_version(absorbed_post.last_edit_time, body.post_info.remove_version)?;
-            api::verify_version(merge_to_post.last_edit_time, body.post_info.merge_to_version)?;
+    tagging_update(&ctx, true, move |conn, ctx| {
+        let absorbed_post: Post = post::table
+            .find(absorbed_id)
+            .first(conn)
+            .optional()?
+            .ok_or(ApiError::NotFound(ResourceType::Post))?;
+        let merge_to_post: Post = post::table
+            .find(merge_to_id)
+            .first(conn)
+            .optional()?
+            .ok_or(ApiError::NotFound(ResourceType::Post))?;
+        verify_visibility(conn, ctx, absorbed_id)?;
+        verify_visibility(conn, ctx, merge_to_id)?;
+        api::verify_version(absorbed_post.last_edit_time, body.post_info.remove_version)?;
+        api::verify_version(merge_to_post.last_edit_time, body.post_info.merge_to_version)?;
 
-            update::post::merge(conn, &ctx.config, &absorbed_post, &merge_to_post, body.replace_content)?;
-            snapshot::post::merge_snapshot(conn, ctx.client, absorbed_id, merge_to_id)?;
-            Ok(())
-        }
+        update::post::merge(conn, &ctx.config, &absorbed_post, &merge_to_post, body.replace_content)?;
+        snapshot::post::merge_snapshot(conn, ctx.client, absorbed_id, merge_to_id)?;
+        Ok(())
     })
     .await?;
-    connection_pool
-        .transaction(move |conn| PostInfo::new_from_id(conn, &ctx, body.post_info.merge_to, params.fields))
+    ctx.transaction(move |conn, ctx| PostInfo::new_from_id(conn, ctx, body.post_info.merge_to, params.fields))
         .await
         .map(Json)
 }
@@ -679,7 +664,7 @@ pub async fn merge(
     ),
 )]
 pub async fn favorite(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(post_id): Path<i64>,
     Query(params): Query<ResourceParams<Field>>,
 ) -> ApiResult<Json<PostInfo>> {
@@ -688,20 +673,15 @@ pub async fn favorite(
 
     let user_id = ctx.client.id.ok_or(ApiError::NotLoggedIn)?;
     let new_post_favorite = NewPostFavorite { post_id, user_id };
-    connection_pool
-        .transaction({
-            let ctx = ctx.clone();
-            move |conn| {
-                verify_visibility(conn, &ctx, post_id)?;
+    ctx.transaction(move |conn, ctx| {
+        verify_visibility(conn, ctx, post_id)?;
 
-                diesel::delete(post_favorite::table.find((post_id, user_id))).execute(conn)?;
-                let insert_result = new_post_favorite.insert_into(post_favorite::table).execute(conn);
-                error::map_foreign_key_violation(insert_result, ResourceType::Post)
-            }
-        })
-        .await?;
-    connection_pool
-        .transaction(move |conn| PostInfo::new_from_id(conn, &ctx, post_id, params.fields))
+        diesel::delete(post_favorite::table.find((post_id, user_id))).execute(conn)?;
+        let insert_result = new_post_favorite.insert_into(post_favorite::table).execute(conn);
+        error::map_foreign_key_violation(insert_result, ResourceType::Post)
+    })
+    .await?;
+    ctx.transaction(move |conn, ctx| PostInfo::new_from_id(conn, ctx, post_id, params.fields))
         .await
         .map(Json)
 }
@@ -724,7 +704,7 @@ pub async fn favorite(
     ),
 )]
 pub async fn rate(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(post_id): Path<i64>,
     Query(params): Query<ResourceParams<Field>>,
     Json(body): Json<RatingBody>,
@@ -733,29 +713,24 @@ pub async fn rate(
     ctx.verify_privilege(Action::PostScore)?;
 
     let user_id = ctx.client.id.ok_or(ApiError::NotLoggedIn)?;
-    connection_pool
-        .transaction({
-            let ctx = ctx.clone();
-            move |conn| {
-                verify_visibility(conn, &ctx, post_id)?;
-                diesel::delete(post_score::table.find((post_id, user_id))).execute(conn)?;
+    ctx.transaction(move |conn, ctx| {
+        verify_visibility(conn, ctx, post_id)?;
+        diesel::delete(post_score::table.find((post_id, user_id))).execute(conn)?;
 
-                if let Ok(score) = Score::try_from(*body) {
-                    let insert_result = NewPostScore {
-                        post_id,
-                        user_id,
-                        score,
-                    }
-                    .insert_into(post_score::table)
-                    .execute(conn);
-                    error::map_foreign_key_violation(insert_result, ResourceType::Post)?;
-                }
-                Ok::<_, ApiError>(())
+        if let Ok(score) = Score::try_from(*body) {
+            let insert_result = NewPostScore {
+                post_id,
+                user_id,
+                score,
             }
-        })
-        .await?;
-    connection_pool
-        .transaction(move |conn| PostInfo::new_from_id(conn, &ctx, post_id, params.fields))
+            .insert_into(post_score::table)
+            .execute(conn);
+            error::map_foreign_key_violation(insert_result, ResourceType::Post)?;
+        }
+        Ok::<_, ApiError>(())
+    })
+    .await?;
+    ctx.transaction(move |conn, ctx| PostInfo::new_from_id(conn, ctx, post_id, params.fields))
         .await
         .map(Json)
 }
@@ -835,7 +810,7 @@ pub struct PostUpdateBody {
     ),
 )]
 pub async fn update(
-    ctx: Ctx,
+    ctx: Context,
     Path(post_id): Path<i64>,
     Query(params): Query<ResourceParams<Field>>,
     body: JsonOrMultipart<PostUpdateBody>,
@@ -876,7 +851,7 @@ pub async fn update(
     ),
 )]
 pub async fn delete(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(post_id): Path<i64>,
     Json(client_version): Json<DeleteBody>,
 ) -> ApiResult<Json<()>> {
@@ -889,7 +864,7 @@ pub async fn delete(
     let relation_count: i64 = post_statistics::table
         .find(post_id)
         .select(post_statistics::relation_count)
-        .first(connection_pool.get().await?.as_mut())
+        .first(ctx.connection_pool.get().await?.as_mut())
         .optional()?
         .ok_or(ApiError::NotFound(ResourceType::Post))?;
 
@@ -898,27 +873,24 @@ pub async fn delete(
         _lock = ANTI_DEADLOCK_MUTEX.lock().await;
     }
 
-    let (mime_type, custom_thumbnail_size) = connection_pool
-        .transaction({
-            let ctx = ctx.clone();
-            move |conn| {
-                verify_visibility(conn, &ctx, post_id)?;
+    let (mime_type, custom_thumbnail_size) = ctx
+        .transaction(move |conn, ctx| {
+            verify_visibility(conn, ctx, post_id)?;
 
-                let post: Post = post::table
-                    .find(post_id)
-                    .first(conn)
-                    .optional()?
-                    .ok_or(ApiError::NotFound(ResourceType::Post))?;
-                api::verify_version(post.last_edit_time, *client_version)?;
+            let post: Post = post::table
+                .find(post_id)
+                .first(conn)
+                .optional()?
+                .ok_or(ApiError::NotFound(ResourceType::Post))?;
+            api::verify_version(post.last_edit_time, *client_version)?;
 
-                let mime_type = post.mime_type;
-                let custom_thumbnail_size = post.custom_thumbnail_size;
-                let post_data = SnapshotData::retrieve(conn, post)?;
-                snapshot::post::deletion_snapshot(conn, ctx.client, post_id, post_data)?;
+            let mime_type = post.mime_type;
+            let custom_thumbnail_size = post.custom_thumbnail_size;
+            let post_data = SnapshotData::retrieve(conn, post)?;
+            snapshot::post::deletion_snapshot(conn, ctx.client, post_id, post_data)?;
 
-                diesel::delete(post::table.find(post_id)).execute(conn)?;
-                Ok::<_, ApiError>((mime_type, custom_thumbnail_size))
-            }
+            diesel::delete(post::table.find(post_id)).execute(conn)?;
+            Ok::<_, ApiError>((mime_type, custom_thumbnail_size))
         })
         .await?;
     if ctx.config.delete_source_files {
@@ -944,7 +916,7 @@ pub async fn delete(
     ),
 )]
 pub async fn unfavorite(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(post_id): Path<i64>,
     Query(params): Query<ResourceParams<Field>>,
 ) -> ApiResult<Json<PostInfo>> {
@@ -952,19 +924,14 @@ pub async fn unfavorite(
     ctx.verify_privilege(Action::PostFavorite)?;
 
     let user_id = ctx.client.id.ok_or(ApiError::NotLoggedIn)?;
-    connection_pool
-        .transaction({
-            let ctx = ctx.clone();
-            move |conn| {
-                verify_visibility(conn, &ctx, post_id)?;
-                diesel::delete(post_favorite::table.find((post_id, user_id)))
-                    .execute(conn)
-                    .map_err(ApiError::from)
-            }
-        })
-        .await?;
-    connection_pool
-        .transaction(move |conn| PostInfo::new_from_id(conn, &ctx, post_id, params.fields))
+    ctx.transaction(move |conn, ctx| {
+        verify_visibility(conn, ctx, post_id)?;
+        diesel::delete(post_favorite::table.find((post_id, user_id)))
+            .execute(conn)
+            .map_err(ApiError::from)
+    })
+    .await?;
+    ctx.transaction(move |conn, ctx| PostInfo::new_from_id(conn, ctx, post_id, params.fields))
         .await
         .map(Json)
 }
@@ -1009,10 +976,10 @@ fn verify_visibility(conn: &mut PgConnection, ctx: &Context, post_id: i64) -> Ap
 /// more pessimistic than necessary, as parallel updates are safe if the sets of tags are
 /// disjoint. However, allowing disjoint tagging introduces additional complexity so it
 /// isn't being done as of now.
-async fn tagging_update<T, F>(connection_pool: &AsyncConnectionPool, tags_updated: bool, update: F) -> ApiResult<T>
+async fn tagging_update<T, F>(ctx: &Context, tags_updated: bool, update: F) -> ApiResult<T>
 where
     T: Send + 'static,
-    F: FnOnce(&mut db::Connection) -> ApiResult<T> + Send + 'static,
+    F: FnOnce(&mut db::Connection, &Context) -> ApiResult<T> + Send + 'static,
 {
     let _lock;
     if tags_updated {
@@ -1020,66 +987,61 @@ where
     }
 
     // Get a fresh connection here so that connection isn't being held while waiting on lock
-    connection_pool.transaction(update).await
+    ctx.transaction(update).await
 }
 
 async fn reverse_search_impl(
-    ctx: Ctx,
+    ctx: Context,
     params: ResourceParams<Field>,
     body: ReverseSearchBody,
 ) -> ApiResult<Json<ReverseSearchResponse>> {
     let content =
         Content::new(body.content_token, body.content_url).ok_or(ApiError::MissingContent(ResourceType::Post))?;
     let content_properties = content.compute_properties(ctx.clone()).await?;
+    ctx.transaction(move |conn, ctx| {
+        let _timer = crate::time::Timer::new("reverse search");
 
-    let Ctx(ctx, connection_pool) = ctx;
-    connection_pool
-        .transaction(move |conn| {
-            let _timer = crate::time::Timer::new("reverse search");
+        // Check for exact match
+        let exact_post: Option<Post> = post::table
+            .filter(post::checksum.eq(content_properties.checksum))
+            .first(conn)
+            .optional()?;
 
-            // Check for exact match
-            let exact_post: Option<Post> = post::table
-                .filter(post::checksum.eq(content_properties.checksum))
-                .first(conn)
-                .optional()?;
+        // Search for similar images candidates
+        let similar_signature_candidates =
+            PostSignature::find_similar_candidates(conn, &signature::generate_indexes(&content_properties.signature))?;
+        info!("Found {} similar signatures", similar_signature_candidates.len());
 
-            // Search for similar images candidates
-            let similar_signature_candidates = PostSignature::find_similar_candidates(
-                conn,
-                &signature::generate_indexes(&content_properties.signature),
-            )?;
-            info!("Found {} similar signatures", similar_signature_candidates.len());
-
-            // Filter candidates based on similarity score
-            let content_signature_cache = SignatureCache::new(&content_properties.signature);
-            let mut similar_signatures: Vec<_> = similar_signature_candidates
-                .into_iter()
-                .filter(|post_signature| Some(post_signature.post_id) != exact_post.as_ref().map(|post| post.id))
-                .filter_map(|post_signature| {
-                    let distance = signature::distance(&content_signature_cache, &post_signature.signature);
-                    let distance_threshold = 1.0 - ctx.config.post_similarity_threshold;
-                    (distance < distance_threshold).then_some((post_signature.post_id, distance))
-                })
-                .collect();
-            similar_signatures.sort_unstable_by(|(_, dist_a), (_, dist_b)| dist_a.total_cmp(dist_b));
-
-            let (post_ids, distances): (Vec<_>, Vec<_>) = similar_signatures.into_iter().unzip();
-            Ok::<_, ApiError>(ReverseSearchResponse {
-                exact_post: exact_post
-                    .map(|post| PostInfo::new(conn, &ctx, post, params.fields))
-                    .transpose()?,
-                similar_posts: PostInfo::new_batch_from_ids(conn, &ctx, &post_ids, params.fields)?
-                    .into_iter()
-                    .zip(distances)
-                    .map(|(post, distance)| SimilarPost { distance, post })
-                    .collect(),
+        // Filter candidates based on similarity score
+        let content_signature_cache = SignatureCache::new(&content_properties.signature);
+        let mut similar_signatures: Vec<_> = similar_signature_candidates
+            .into_iter()
+            .filter(|post_signature| Some(post_signature.post_id) != exact_post.as_ref().map(|post| post.id))
+            .filter_map(|post_signature| {
+                let distance = signature::distance(&content_signature_cache, &post_signature.signature);
+                let distance_threshold = 1.0 - ctx.config.post_similarity_threshold;
+                (distance < distance_threshold).then_some((post_signature.post_id, distance))
             })
+            .collect();
+        similar_signatures.sort_unstable_by(|(_, dist_a), (_, dist_b)| dist_a.total_cmp(dist_b));
+
+        let (post_ids, distances): (Vec<_>, Vec<_>) = similar_signatures.into_iter().unzip();
+        Ok::<_, ApiError>(ReverseSearchResponse {
+            exact_post: exact_post
+                .map(|post| PostInfo::new(conn, ctx, post, params.fields))
+                .transpose()?,
+            similar_posts: PostInfo::new_batch_from_ids(conn, ctx, &post_ids, params.fields)?
+                .into_iter()
+                .zip(distances)
+                .map(|(post, distance)| SimilarPost { distance, post })
+                .collect(),
         })
-        .await
-        .map(Json)
+    })
+    .await
+    .map(Json)
 }
 
-async fn create_impl(ctx: Ctx, params: ResourceParams<Field>, body: PostCreateBody) -> ApiResult<Json<PostInfo>> {
+async fn create_impl(ctx: Context, params: ResourceParams<Field>, body: PostCreateBody) -> ApiResult<Json<PostInfo>> {
     let identified_upload = !body.anonymous.unwrap_or(false);
     let action = if identified_upload {
         Action::PostCreateIdentified
@@ -1097,97 +1059,88 @@ async fn create_impl(ctx: Ctx, params: ResourceParams<Field>, body: PostCreateBo
         None => None,
     };
     let flags = content_properties.flags | PostFlags::from_slice(&body.flags.unwrap_or_default());
+    let post_id = tagging_update(&ctx, body.tags.is_some(), move |conn, ctx| {
+        // We do this before post insertion so that the post sequence isn't incremented if it fails
+        let (tag_ids, tags) =
+            update::tag::get_or_create_tags(conn, ctx, &body.tags.unwrap_or_default(), FetchMode::Deep)?;
+        let relations = body.relations.unwrap_or_default();
+        let notes = body.notes.unwrap_or_default();
 
-    let Ctx(ctx, connection_pool) = ctx;
-    let post_id = tagging_update(&connection_pool, body.tags.is_some(), {
-        let ctx = ctx.clone();
-        move |conn| {
-            // We do this before post insertion so that the post sequence isn't incremented if it fails
-            let (tag_ids, tags) =
-                update::tag::get_or_create_tags(conn, &ctx, &body.tags.unwrap_or_default(), FetchMode::Deep)?;
-            let relations = body.relations.unwrap_or_default();
-            let notes = body.notes.unwrap_or_default();
+        let post: Post = NewPost {
+            user_id: (identified_upload).then_some(ctx.client.id).flatten(),
+            file_size: content_properties.file_size,
+            width: content_properties.width,
+            height: content_properties.height,
+            safety: body.safety,
+            type_: content_properties.post_type,
+            mime_type: content_properties.mime_type,
+            checksum: content_properties.checksum,
+            checksum_md5: content_properties.md5_checksum,
+            flags,
+            source: body.source.as_deref().unwrap_or(""),
+            description: body.description.as_deref().unwrap_or(""),
+        }
+        .insert_into(post::table)
+        .on_conflict(post::checksum)
+        .do_nothing()
+        .get_result(conn)
+        .optional()?
+        .ok_or(ApiError::AlreadyExists(ResourceProperty::PostContent))?;
+        let post_hash = PostHash::new(&ctx.config, post.id, Some(post.custom_thumbnail_size));
 
-            let post: Post = NewPost {
-                user_id: (identified_upload).then_some(ctx.client.id).flatten(),
-                file_size: content_properties.file_size,
-                width: content_properties.width,
-                height: content_properties.height,
-                safety: body.safety,
-                type_: content_properties.post_type,
-                mime_type: content_properties.mime_type,
-                checksum: content_properties.checksum,
-                checksum_md5: content_properties.md5_checksum,
-                flags,
-                source: body.source.as_deref().unwrap_or(""),
-                description: body.description.as_deref().unwrap_or(""),
-            }
-            .insert_into(post::table)
-            .on_conflict(post::checksum)
-            .do_nothing()
-            .get_result(conn)
-            .optional()?
-            .ok_or(ApiError::AlreadyExists(ResourceProperty::PostContent))?;
-            let post_hash = PostHash::new(&ctx.config, post.id, Some(post.custom_thumbnail_size));
+        // Add tags, relations, and notes
+        update::post::set_tags(conn, post.id, &tag_ids)?;
+        update::post::add_relations(conn, post.id, &relations)?;
+        update::post::set_notes(conn, post.id, &notes)?;
 
-            // Add tags, relations, and notes
-            update::post::set_tags(conn, post.id, &tag_ids)?;
-            update::post::add_relations(conn, post.id, &relations)?;
-            update::post::set_notes(conn, post.id, &notes)?;
+        NewPostSignature {
+            post_id: post.id,
+            signature: content_properties.signature.into(),
+            words: signature::generate_indexes(&content_properties.signature).into(),
+        }
+        .insert_into(post_signature::table)
+        .execute(conn)?;
 
-            NewPostSignature {
-                post_id: post.id,
-                signature: content_properties.signature.into(),
-                words: signature::generate_indexes(&content_properties.signature).into(),
-            }
-            .insert_into(post_signature::table)
+        // Move content to permanent location
+        let temp_path = content_properties.token.path(&ctx.config);
+        filesystem::move_file(&temp_path, &post_hash.content_path(content_properties.mime_type))?;
+
+        // Create thumbnails
+        if let Some(thumbnail) = custom_thumbnail {
+            ctx.verify_privilege(Action::PostEditThumbnail)?;
+            let thumbnail_size = filesystem::save_post_thumbnail(&post_hash, thumbnail, ThumbnailCategory::Custom)?;
+            diesel::update(post::table.find(post.id))
+                .set(post::custom_thumbnail_size.eq(thumbnail_size))
+                .execute(conn)?;
+        }
+        let thumbnail_size =
+            filesystem::save_post_thumbnail(&post_hash, content_properties.thumbnail, ThumbnailCategory::Generated)?;
+        diesel::update(post::table.find(post.id))
+            .set(post::generated_thumbnail_size.eq(thumbnail_size))
             .execute(conn)?;
 
-            // Move content to permanent location
-            let temp_path = content_properties.token.path(&ctx.config);
-            filesystem::move_file(&temp_path, &post_hash.content_path(content_properties.mime_type))?;
-
-            // Create thumbnails
-            if let Some(thumbnail) = custom_thumbnail {
-                ctx.verify_privilege(Action::PostEditThumbnail)?;
-                let thumbnail_size = filesystem::save_post_thumbnail(&post_hash, thumbnail, ThumbnailCategory::Custom)?;
-                diesel::update(post::table.find(post.id))
-                    .set(post::custom_thumbnail_size.eq(thumbnail_size))
-                    .execute(conn)?;
-            }
-            let thumbnail_size = filesystem::save_post_thumbnail(
-                &post_hash,
-                content_properties.thumbnail,
-                ThumbnailCategory::Generated,
-            )?;
-            diesel::update(post::table.find(post.id))
-                .set(post::generated_thumbnail_size.eq(thumbnail_size))
-                .execute(conn)?;
-
-            let post_data = SnapshotData {
-                safety: post.safety,
-                checksum: post.checksum,
-                flags: post.flags,
-                source: post.source,
-                description: post.description,
-                tags,
-                relations,
-                notes,
-                featured: false,
-            };
-            snapshot::post::creation_snapshot(conn, ctx.client, post.id, post_data)?;
-            Ok::<_, ApiError>(post.id)
-        }
+        let post_data = SnapshotData {
+            safety: post.safety,
+            checksum: post.checksum,
+            flags: post.flags,
+            source: post.source,
+            description: post.description,
+            tags,
+            relations,
+            notes,
+            featured: false,
+        };
+        snapshot::post::creation_snapshot(conn, ctx.client, post.id, post_data)?;
+        Ok::<_, ApiError>(post.id)
     })
     .await?;
-    connection_pool
-        .transaction(move |conn| PostInfo::new_from_id(conn, &ctx, post_id, params.fields))
+    ctx.transaction(move |conn, ctx| PostInfo::new_from_id(conn, ctx, post_id, params.fields))
         .await
         .map(Json)
 }
 
 async fn update_impl(
-    ctx: Ctx,
+    ctx: Context,
     post_id: i64,
     params: ResourceParams<Field>,
     body: PostUpdateBody,
@@ -1202,140 +1155,130 @@ async fn update_impl(
         Some(content) => Some(content.thumbnail(ctx.clone(), ThumbnailType::Post).await?),
         None => None,
     };
+    tagging_update(&ctx, body.tags.is_some(), move |conn, ctx| {
+        verify_visibility(conn, ctx, post_id)?;
 
-    let Ctx(ctx, connection_pool) = ctx;
-    tagging_update(&connection_pool, body.tags.is_some(), {
-        let ctx = ctx.clone();
-        move |conn| {
-            verify_visibility(conn, &ctx, post_id)?;
+        let old_post: Post = post::table
+            .find(post_id)
+            .first(conn)
+            .optional()?
+            .ok_or(ApiError::NotFound(ResourceType::Post))?;
+        let old_mime_type = old_post.mime_type;
+        api::verify_version(old_post.last_edit_time, body.version)?;
 
-            let old_post: Post = post::table
-                .find(post_id)
-                .first(conn)
-                .optional()?
-                .ok_or(ApiError::NotFound(ResourceType::Post))?;
-            let old_mime_type = old_post.mime_type;
-            api::verify_version(old_post.last_edit_time, body.version)?;
+        let post_hash = PostHash::new(&ctx.config, post_id, Some(old_post.custom_thumbnail_size));
 
-            let post_hash = PostHash::new(&ctx.config, post_id, Some(old_post.custom_thumbnail_size));
+        let mut new_post = old_post.clone();
+        let old_snapshot_data = SnapshotData::retrieve(conn, old_post)?;
+        let mut new_snapshot_data = old_snapshot_data.clone();
 
-            let mut new_post = old_post.clone();
-            let old_snapshot_data = SnapshotData::retrieve(conn, old_post)?;
-            let mut new_snapshot_data = old_snapshot_data.clone();
+        if let Some(safety) = body.safety {
+            ctx.verify_privilege(Action::PostEditSafety)?;
 
-            if let Some(safety) = body.safety {
-                ctx.verify_privilege(Action::PostEditSafety)?;
-
-                new_post.safety = safety;
-                new_snapshot_data.safety = safety;
-            }
-            if let Some(flags) = body.flags {
-                ctx.verify_privilege(Action::PostEditFlag)?;
-
-                let updated_flags = PostFlags::from_slice(&flags);
-                new_post.flags = updated_flags;
-                new_snapshot_data.flags = updated_flags;
-            }
-            if let Some(source) = body.source {
-                ctx.verify_privilege(Action::PostEditSource)?;
-
-                new_post.source = source.clone();
-                new_snapshot_data.source = source;
-            }
-            if let Some(description) = body.description {
-                ctx.verify_privilege(Action::PostEditDescription)?;
-
-                new_post.description = description.clone();
-                new_snapshot_data.description = description;
-            }
-            if let Some(mut relations) = body.relations {
-                ctx.verify_privilege(Action::PostEditRelation)?;
-
-                update::post::set_relations(conn, &ctx, post_id, &mut relations)?;
-                new_snapshot_data.relations = relations;
-            }
-            if let Some(tags) = body.tags {
-                ctx.verify_privilege(Action::PostEditTag)?;
-
-                let fetch_mode = if ctx.config.append_tag_implications_on_post_edit {
-                    FetchMode::Deep
-                } else {
-                    FetchMode::Shallow
-                };
-                let (updated_tag_ids, tags) = update::tag::get_or_create_tags(conn, &ctx, &tags, fetch_mode)?;
-                update::post::set_tags(conn, post_id, &updated_tag_ids)?;
-                new_snapshot_data.tags = tags;
-            }
-            if let Some(pools) = body.pools {
-                ctx.verify_privilege(Action::PoolEditPost)?;
-
-                let updated_pool_ids = update::pool::get_or_create_pools(conn, &ctx, &pools)?;
-                update::post::set_pools(conn, post_id, &updated_pool_ids)?;
-                // TODO: Create pool snapshots?
-            }
-            if let Some(notes) = body.notes {
-                ctx.verify_privilege(Action::PostEditNote)?;
-
-                update::post::set_notes(conn, post_id, &notes)?;
-                new_snapshot_data.notes = notes;
-            }
-            if let Some(content_properties) = new_content {
-                ctx.verify_privilege(Action::PostEditContent)?;
-
-                new_snapshot_data.checksum = content_properties.checksum;
-
-                // Update content metadata
-                new_post.file_size = content_properties.file_size;
-                new_post.width = content_properties.width;
-                new_post.height = content_properties.height;
-                new_post.type_ = content_properties.post_type;
-                new_post.mime_type = content_properties.mime_type;
-                new_post.checksum = content_properties.checksum;
-                new_post.checksum_md5 = content_properties.md5_checksum;
-                new_post.flags |= content_properties.flags;
-
-                // Update post signature
-                let new_post_signature = NewPostSignature {
-                    post_id,
-                    signature: content_properties.signature.into(),
-                    words: signature::generate_indexes(&content_properties.signature).into(),
-                };
-                diesel::delete(post_signature::table.find(post_id)).execute(conn)?;
-                new_post_signature.insert_into(post_signature::table).execute(conn)?;
-
-                // Replace content
-                let temp_path = content_properties.token.path(&ctx.config);
-                filesystem::delete_content(&post_hash, old_mime_type)?;
-                filesystem::move_file(&temp_path, &post_hash.content_path(content_properties.mime_type))?;
-
-                // Replace generated thumbnail
-                filesystem::save_post_thumbnail(
-                    &post_hash,
-                    content_properties.thumbnail,
-                    ThumbnailCategory::Generated,
-                )?;
-            }
-            if let Some(thumbnail) = custom_thumbnail {
-                ctx.verify_privilege(Action::PostEditThumbnail)?;
-
-                let thumbnail_size = filesystem::save_post_thumbnail(&post_hash, thumbnail, ThumbnailCategory::Custom)?;
-                new_post.custom_thumbnail_size = thumbnail_size;
-            } else if remove_custom_thumbnail {
-                ctx.verify_privilege(Action::PostEditThumbnail)?;
-
-                filesystem::delete_custom_thumbnail(&post_hash)?;
-                new_post.custom_thumbnail_size = 0;
-            }
-
-            new_post.last_edit_time = DateTime::now();
-            let _: Post = error::map_unique_violation(new_post.save_changes(conn), ResourceProperty::PostContent)?;
-            snapshot::post::modification_snapshot(conn, ctx.client, post_id, old_snapshot_data, new_snapshot_data)?;
-            Ok(())
+            new_post.safety = safety;
+            new_snapshot_data.safety = safety;
         }
+        if let Some(flags) = body.flags {
+            ctx.verify_privilege(Action::PostEditFlag)?;
+
+            let updated_flags = PostFlags::from_slice(&flags);
+            new_post.flags = updated_flags;
+            new_snapshot_data.flags = updated_flags;
+        }
+        if let Some(source) = body.source {
+            ctx.verify_privilege(Action::PostEditSource)?;
+
+            new_post.source = source.clone();
+            new_snapshot_data.source = source;
+        }
+        if let Some(description) = body.description {
+            ctx.verify_privilege(Action::PostEditDescription)?;
+
+            new_post.description = description.clone();
+            new_snapshot_data.description = description;
+        }
+        if let Some(mut relations) = body.relations {
+            ctx.verify_privilege(Action::PostEditRelation)?;
+
+            update::post::set_relations(conn, ctx, post_id, &mut relations)?;
+            new_snapshot_data.relations = relations;
+        }
+        if let Some(tags) = body.tags {
+            ctx.verify_privilege(Action::PostEditTag)?;
+
+            let fetch_mode = if ctx.config.append_tag_implications_on_post_edit {
+                FetchMode::Deep
+            } else {
+                FetchMode::Shallow
+            };
+            let (updated_tag_ids, tags) = update::tag::get_or_create_tags(conn, ctx, &tags, fetch_mode)?;
+            update::post::set_tags(conn, post_id, &updated_tag_ids)?;
+            new_snapshot_data.tags = tags;
+        }
+        if let Some(pools) = body.pools {
+            ctx.verify_privilege(Action::PoolEditPost)?;
+
+            let updated_pool_ids = update::pool::get_or_create_pools(conn, ctx, &pools)?;
+            update::post::set_pools(conn, post_id, &updated_pool_ids)?;
+            // TODO: Create pool snapshots?
+        }
+        if let Some(notes) = body.notes {
+            ctx.verify_privilege(Action::PostEditNote)?;
+
+            update::post::set_notes(conn, post_id, &notes)?;
+            new_snapshot_data.notes = notes;
+        }
+        if let Some(content_properties) = new_content {
+            ctx.verify_privilege(Action::PostEditContent)?;
+
+            new_snapshot_data.checksum = content_properties.checksum;
+
+            // Update content metadata
+            new_post.file_size = content_properties.file_size;
+            new_post.width = content_properties.width;
+            new_post.height = content_properties.height;
+            new_post.type_ = content_properties.post_type;
+            new_post.mime_type = content_properties.mime_type;
+            new_post.checksum = content_properties.checksum;
+            new_post.checksum_md5 = content_properties.md5_checksum;
+            new_post.flags |= content_properties.flags;
+
+            // Update post signature
+            let new_post_signature = NewPostSignature {
+                post_id,
+                signature: content_properties.signature.into(),
+                words: signature::generate_indexes(&content_properties.signature).into(),
+            };
+            diesel::delete(post_signature::table.find(post_id)).execute(conn)?;
+            new_post_signature.insert_into(post_signature::table).execute(conn)?;
+
+            // Replace content
+            let temp_path = content_properties.token.path(&ctx.config);
+            filesystem::delete_content(&post_hash, old_mime_type)?;
+            filesystem::move_file(&temp_path, &post_hash.content_path(content_properties.mime_type))?;
+
+            // Replace generated thumbnail
+            filesystem::save_post_thumbnail(&post_hash, content_properties.thumbnail, ThumbnailCategory::Generated)?;
+        }
+        if let Some(thumbnail) = custom_thumbnail {
+            ctx.verify_privilege(Action::PostEditThumbnail)?;
+
+            let thumbnail_size = filesystem::save_post_thumbnail(&post_hash, thumbnail, ThumbnailCategory::Custom)?;
+            new_post.custom_thumbnail_size = thumbnail_size;
+        } else if remove_custom_thumbnail {
+            ctx.verify_privilege(Action::PostEditThumbnail)?;
+
+            filesystem::delete_custom_thumbnail(&post_hash)?;
+            new_post.custom_thumbnail_size = 0;
+        }
+
+        new_post.last_edit_time = DateTime::now();
+        let _: Post = error::map_unique_violation(new_post.save_changes(conn), ResourceProperty::PostContent)?;
+        snapshot::post::modification_snapshot(conn, ctx.client, post_id, old_snapshot_data, new_snapshot_data)?;
+        Ok(())
     })
     .await?;
-    connection_pool
-        .transaction(move |conn| PostInfo::new_from_id(conn, &ctx, post_id, params.fields))
+    ctx.transaction(move |conn, ctx| PostInfo::new_from_id(conn, ctx, post_id, params.fields))
         .await
         .map(Json)
 }

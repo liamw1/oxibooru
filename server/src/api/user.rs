@@ -1,12 +1,12 @@
 use crate::api::doc::USER_TAG;
 use crate::api::error::{self, ApiError, ApiResult};
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::auth::{password, session};
 use crate::config::{Action, RegexType};
 use crate::content::thumbnail::ThumbnailType;
 use crate::content::upload::{PartName, UploadToken};
 use crate::content::{Content, upload};
-use crate::extract::{Ctx, DeleteBody, Json, JsonOrMultipart, PageParams, PagedResponse, Path, Query, ResourceParams};
+use crate::extract::{DeleteBody, Json, JsonOrMultipart, PageParams, PagedResponse, Path, Query, ResourceParams};
 use crate::model::enums::{AvatarStyle, ResourceProperty, ResourceType, UserRank};
 use crate::model::user::NewUser;
 use crate::resource::user::{Field, UserInfo, Visibility};
@@ -73,7 +73,7 @@ pub fn routes(upload_limit: DefaultBodyLimit) -> OpenApiRouter<AppState> {
     ),
 )]
 pub async fn list(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Query(resource): Query<ResourceParams<Field>>,
     Query(page): Query<PageParams>,
 ) -> ApiResult<Json<PagedResponse<UserInfo>>> {
@@ -82,27 +82,26 @@ pub async fn list(
 
     let offset = page.offset.unwrap_or(0);
     let limit = page.limit();
-    connection_pool
-        .transaction(move |conn| {
-            let mut query_builder = QueryBuilder::new(&ctx, resource.criteria())?;
-            query_builder.set_offset_and_limit(offset, limit);
+    ctx.transaction(move |conn, ctx| {
+        let mut query_builder = QueryBuilder::new(ctx, resource.criteria())?;
+        query_builder.set_offset_and_limit(offset, limit);
 
-            let (total, selected_users) = query_builder.list(conn)?;
-            Ok::<_, ApiError>(Json(PagedResponse {
-                query: resource.query,
-                offset,
-                limit,
-                total,
-                results: UserInfo::new_batch_from_ids(
-                    conn,
-                    &ctx.config,
-                    &selected_users,
-                    resource.fields,
-                    Visibility::new(&ctx),
-                )?,
-            }))
-        })
-        .await
+        let (total, selected_users) = query_builder.list(conn)?;
+        Ok::<_, ApiError>(Json(PagedResponse {
+            query: resource.query,
+            offset,
+            limit,
+            total,
+            results: UserInfo::new_batch_from_ids(
+                conn,
+                &ctx.config,
+                &selected_users,
+                resource.fields,
+                Visibility::new(ctx),
+            )?,
+        }))
+    })
+    .await
 }
 
 /// Retrieves information about an existing user.
@@ -121,29 +120,28 @@ pub async fn list(
     ),
 )]
 pub async fn get(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(username): Path<SmallString>,
     Query(params): Query<ResourceParams<Field>>,
 ) -> ApiResult<Json<UserInfo>> {
-    connection_pool
-        .transaction(move |conn| {
-            let user_id = user::table
-                .select(user::id)
-                .filter(user::name.eq(username))
-                .first(conn)
-                .optional()?
-                .ok_or(ApiError::NotFound(ResourceType::User))?;
+    ctx.transaction(move |conn, ctx| {
+        let user_id = user::table
+            .select(user::id)
+            .filter(user::name.eq(username))
+            .first(conn)
+            .optional()?
+            .ok_or(ApiError::NotFound(ResourceType::User))?;
 
-            let viewing_self = ctx.client.id == Some(user_id);
-            if !viewing_self {
-                ctx.verify_privilege(Action::UserView)?;
-            }
+        let viewing_self = ctx.client.id == Some(user_id);
+        if !viewing_self {
+            ctx.verify_privilege(Action::UserView)?;
+        }
 
-            UserInfo::new_from_id(conn, &ctx.config, user_id, params.fields, Visibility::new(&ctx))
-                .map(Json)
-                .map_err(ApiError::from)
-        })
-        .await
+        UserInfo::new_from_id(conn, &ctx.config, user_id, params.fields, Visibility::new(ctx))
+            .map(Json)
+            .map_err(ApiError::from)
+    })
+    .await
 }
 
 /// Request body for creating a user.
@@ -201,7 +199,7 @@ pub struct UserCreateBody {
     ),
 )]
 pub async fn create(
-    ctx: Ctx,
+    ctx: Context,
     Query(params): Query<ResourceParams<Field>>,
     body: JsonOrMultipart<UserCreateBody>,
 ) -> ApiResult<Json<UserInfo>> {
@@ -283,7 +281,7 @@ pub struct UserUpdateBody {
     ),
 )]
 pub async fn update(
-    ctx: Ctx,
+    ctx: Context,
     Path(username): Path<SmallString>,
     Query(params): Query<ResourceParams<Field>>,
     body: JsonOrMultipart<UserUpdateBody>,
@@ -323,31 +321,30 @@ pub async fn update(
     ),
 )]
 pub async fn delete(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(username): Path<SmallString>,
     Json(client_version): Json<DeleteBody>,
 ) -> ApiResult<Json<()>> {
     ctx.verify_privilege(Action::UserDeleteSelf)?;
 
-    connection_pool
-        .transaction(move |conn| {
-            let (user_id, user_version, target_rank) = user::table
-                .select((user::id, user::last_edit_time, user::rank))
-                .filter(user::name.eq(username))
-                .first(conn)
-                .optional()?
-                .ok_or(ApiError::NotFound(ResourceType::User))?;
+    ctx.transaction(move |conn, ctx| {
+        let (user_id, user_version, target_rank) = user::table
+            .select((user::id, user::last_edit_time, user::rank))
+            .filter(user::name.eq(username))
+            .first(conn)
+            .optional()?
+            .ok_or(ApiError::NotFound(ResourceType::User))?;
 
-            if ctx.client.id != Some(user_id) {
-                ctx.verify_privilege(Action::UserDeleteAny)?;
-                api::verify_rank(ctx.client, target_rank)?;
-            }
-            api::verify_version(user_version, *client_version)?;
+        if ctx.client.id != Some(user_id) {
+            ctx.verify_privilege(Action::UserDeleteAny)?;
+            api::verify_rank(ctx.client, target_rank)?;
+        }
+        api::verify_version(user_version, *client_version)?;
 
-            diesel::delete(user::table.find(user_id)).execute(conn)?;
-            Ok::<_, ApiError>(Json(()))
-        })
-        .await
+        diesel::delete(user::table.find(user_id)).execute(conn)?;
+        Ok::<_, ApiError>(Json(()))
+    })
+    .await
 }
 
 #[allow(dead_code)]
@@ -360,7 +357,7 @@ struct Multipart<T> {
     avatar: Option<String>,
 }
 
-async fn create_impl(ctx: Ctx, params: ResourceParams<Field>, body: UserCreateBody) -> ApiResult<Json<UserInfo>> {
+async fn create_impl(ctx: Context, params: ResourceParams<Field>, body: UserCreateBody) -> ApiResult<Json<UserInfo>> {
     ctx.verify_privilege(Action::UserCreateSelf)?;
 
     let creating_self = ctx.client.is_anon();
@@ -392,67 +389,60 @@ async fn create_impl(ctx: Ctx, params: ResourceParams<Field>, body: UserCreateBo
         }
         None => None,
     };
-
-    let Ctx(ctx, connection_pool) = ctx;
-    let user_id = connection_pool
-        .transaction({
-            let ctx = ctx.clone();
-            move |conn| {
-                let name_exists: bool =
-                    diesel::select(exists(user::table.select(user::id).filter(user::name.eq(&body.name))))
-                        .first(conn)?;
-                if name_exists {
-                    return Err(ApiError::AlreadyExists(ResourceProperty::UserName));
-                }
-
-                let user_count: i64 = database_statistics::table
-                    .select(database_statistics::user_count)
-                    .first(conn)?;
-                let rank = if user_count > 0 {
-                    body.rank.unwrap_or(ctx.config.public_info.default_user_rank)
-                } else {
-                    UserRank::Administrator
-                };
-
-                let (user_id, lowercase_name): (_, SmallString) = NewUser {
-                    name: &body.name,
-                    password_hash: hash.read(),
-                    password_salt: salt.as_str(),
-                    email: body.email.as_ref().map(SecretString::read),
-                    rank,
-                    avatar_style,
-                }
-                .insert_into(user::table)
-                .returning((user::id, lower(user::name)))
-                .on_conflict(user::email)
-                .do_nothing()
-                .get_result(conn)
-                .optional()?
-                .ok_or(ApiError::AlreadyExists(ResourceProperty::UserEmail))?;
-
-                if let Some(avatar) = custom_avatar {
-                    ctx.verify_privilege(Action::UserEditSelfAvatar)?;
-                    if !creating_self {
-                        ctx.verify_privilege(Action::UserEditAnyAvatar)?;
-                    }
-
-                    update::user::avatar(conn, &ctx.config, user_id, &lowercase_name, avatar)?;
-                }
-
-                Ok::<_, ApiError>(user_id)
+    let user_id = ctx
+        .transaction(move |conn, ctx| {
+            let name_exists: bool =
+                diesel::select(exists(user::table.select(user::id).filter(user::name.eq(&body.name)))).first(conn)?;
+            if name_exists {
+                return Err(ApiError::AlreadyExists(ResourceProperty::UserName));
             }
+
+            let user_count: i64 = database_statistics::table
+                .select(database_statistics::user_count)
+                .first(conn)?;
+            let rank = if user_count > 0 {
+                body.rank.unwrap_or(ctx.config.public_info.default_user_rank)
+            } else {
+                UserRank::Administrator
+            };
+
+            let (user_id, lowercase_name): (_, SmallString) = NewUser {
+                name: &body.name,
+                password_hash: hash.read(),
+                password_salt: salt.as_str(),
+                email: body.email.as_ref().map(SecretString::read),
+                rank,
+                avatar_style,
+            }
+            .insert_into(user::table)
+            .returning((user::id, lower(user::name)))
+            .on_conflict(user::email)
+            .do_nothing()
+            .get_result(conn)
+            .optional()?
+            .ok_or(ApiError::AlreadyExists(ResourceProperty::UserEmail))?;
+
+            if let Some(avatar) = custom_avatar {
+                ctx.verify_privilege(Action::UserEditSelfAvatar)?;
+                if !creating_self {
+                    ctx.verify_privilege(Action::UserEditAnyAvatar)?;
+                }
+
+                update::user::avatar(conn, &ctx.config, user_id, &lowercase_name, avatar)?;
+            }
+
+            Ok::<_, ApiError>(user_id)
         })
         .await?;
-    connection_pool
-        .transaction(move |conn| {
-            UserInfo::new_from_id(conn, &ctx.config, user_id, params.fields, Visibility::owner(user_id))
-        })
-        .await
-        .map(Json)
+    ctx.transaction(move |conn, ctx| {
+        UserInfo::new_from_id(conn, &ctx.config, user_id, params.fields, Visibility::owner(user_id))
+    })
+    .await
+    .map(Json)
 }
 
 async fn update_impl(
-    ctx: Ctx,
+    ctx: Context,
     username: SmallString,
     params: ResourceParams<Field>,
     body: UserUpdateBody,
@@ -464,116 +454,110 @@ async fn update_impl(
         }
         None => None,
     };
+    let user_id = ctx
+        .transaction(move |conn, ctx| {
+            let (user_id, lowercase_name, user_version, target_rank): (_, SmallString, _, _) = user::table
+                .select((user::id, lower(user::name), user::last_edit_time, user::rank))
+                .filter(user::name.eq(&username))
+                .first(conn)
+                .optional()?
+                .ok_or(ApiError::NotFound(ResourceType::User))?;
+            api::verify_version(user_version, body.version)?;
 
-    let Ctx(ctx, connection_pool) = ctx;
-    let user_id = connection_pool
-        .transaction({
-            let ctx = ctx.clone();
-            move |conn| {
-                let (user_id, lowercase_name, user_version, target_rank): (_, SmallString, _, _) = user::table
-                    .select((user::id, lower(user::name), user::last_edit_time, user::rank))
-                    .filter(user::name.eq(&username))
-                    .first(conn)
-                    .optional()?
-                    .ok_or(ApiError::NotFound(ResourceType::User))?;
-                api::verify_version(user_version, body.version)?;
-
-                let editing_self = ctx.client.id == Some(user_id);
-                if !editing_self {
-                    api::verify_rank(ctx.client, target_rank)?;
-                }
-
-                if let Some(password) = body.password {
-                    ctx.verify_privilege(Action::UserEditSelfPass)?;
-                    if !editing_self {
-                        ctx.verify_privilege(Action::UserEditAnyPass)?;
-                    }
-                    api::verify_matches_regex(&ctx.config, password.read(), RegexType::Password)?;
-
-                    let (hash, salt) = password::hash_password(&ctx.config, &password)?;
-                    diesel::update(user::table.find(user_id))
-                        .set((user::password_salt.eq(salt.as_str()), user::password_hash.eq(hash)))
-                        .execute(conn)?;
-                    session::revoke_all(conn, user_id)?;
-                }
-                if let Some(email) = body.email {
-                    ctx.verify_privilege(Action::UserEditSelfEmail)?;
-                    if !editing_self {
-                        ctx.verify_privilege(Action::UserEditAnyEmail)?;
-                    }
-                    api::verify_valid_email(email.as_ref().map(SecretString::read))?;
-
-                    let update_result = diesel::update(user::table.find(user_id))
-                        .set(user::email.eq(email))
-                        .execute(conn);
-                    error::map_unique_violation(update_result, ResourceProperty::UserEmail)?;
-                }
-                if let Some(rank) = body.rank {
-                    if rank == UserRank::Anonymous {
-                        return Err(ApiError::InvalidUserRank);
-                    }
-
-                    ctx.verify_privilege(Action::UserEditSelfRank)?;
-                    if !editing_self {
-                        ctx.verify_privilege(Action::UserEditAnyRank)?;
-                    }
-                    api::verify_rank(ctx.client, rank)?;
-
-                    diesel::update(user::table.find(user_id))
-                        .set(user::rank.eq(rank))
-                        .execute(conn)?;
-                }
-                if let Some(avatar_style) = body.avatar_style {
-                    ctx.verify_privilege(Action::UserEditSelfAvatar)?;
-                    if !editing_self {
-                        ctx.verify_privilege(Action::UserEditAnyAvatar)?;
-                    }
-
-                    diesel::update(user::table.find(user_id))
-                        .set(user::avatar_style.eq(avatar_style))
-                        .execute(conn)?;
-                }
-                if let Some(avatar) = custom_avatar {
-                    ctx.verify_privilege(Action::UserEditSelfAvatar)?;
-                    if !editing_self {
-                        ctx.verify_privilege(Action::UserEditAnyAvatar)?;
-                    }
-
-                    update::user::avatar(conn, &ctx.config, user_id, &lowercase_name, avatar)?;
-                }
-                if let Some(new_name) = body.name.as_deref() {
-                    ctx.verify_privilege(Action::UserEditSelfName)?;
-                    if !editing_self {
-                        ctx.verify_privilege(Action::UserEditAnyName)?;
-                    }
-                    api::verify_matches_regex(&ctx.config, new_name, RegexType::Username)?;
-
-                    // Update first to see if new name clashes with any existing names
-                    let update_result = diesel::update(user::table.find(user_id))
-                        .set(user::name.eq(new_name))
-                        .returning(lower(user::name))
-                        .get_result(conn);
-                    let new_name_lowercase: SmallString =
-                        error::map_unique_violation(update_result, ResourceProperty::UserName)?;
-
-                    let old_custom_avatar_path = ctx.config.custom_avatar_path(&lowercase_name);
-                    if old_custom_avatar_path.try_exists()? {
-                        let new_custom_avatar_path = ctx.config.custom_avatar_path(&new_name_lowercase);
-                        filesystem::move_file(&old_custom_avatar_path, &new_custom_avatar_path)?;
-                    }
-                }
-                update::user::last_edit_time(conn, user_id)
-                    .map(|()| user_id)
-                    .map_err(ApiError::from)
+            let editing_self = ctx.client.id == Some(user_id);
+            if !editing_self {
+                api::verify_rank(ctx.client, target_rank)?;
             }
+
+            if let Some(password) = body.password {
+                ctx.verify_privilege(Action::UserEditSelfPass)?;
+                if !editing_self {
+                    ctx.verify_privilege(Action::UserEditAnyPass)?;
+                }
+                api::verify_matches_regex(&ctx.config, password.read(), RegexType::Password)?;
+
+                let (hash, salt) = password::hash_password(&ctx.config, &password)?;
+                diesel::update(user::table.find(user_id))
+                    .set((user::password_salt.eq(salt.as_str()), user::password_hash.eq(hash)))
+                    .execute(conn)?;
+                session::revoke_all(conn, user_id)?;
+            }
+            if let Some(email) = body.email {
+                ctx.verify_privilege(Action::UserEditSelfEmail)?;
+                if !editing_self {
+                    ctx.verify_privilege(Action::UserEditAnyEmail)?;
+                }
+                api::verify_valid_email(email.as_ref().map(SecretString::read))?;
+
+                let update_result = diesel::update(user::table.find(user_id))
+                    .set(user::email.eq(email))
+                    .execute(conn);
+                error::map_unique_violation(update_result, ResourceProperty::UserEmail)?;
+            }
+            if let Some(rank) = body.rank {
+                if rank == UserRank::Anonymous {
+                    return Err(ApiError::InvalidUserRank);
+                }
+
+                ctx.verify_privilege(Action::UserEditSelfRank)?;
+                if !editing_self {
+                    ctx.verify_privilege(Action::UserEditAnyRank)?;
+                }
+                api::verify_rank(ctx.client, rank)?;
+
+                diesel::update(user::table.find(user_id))
+                    .set(user::rank.eq(rank))
+                    .execute(conn)?;
+            }
+            if let Some(avatar_style) = body.avatar_style {
+                ctx.verify_privilege(Action::UserEditSelfAvatar)?;
+                if !editing_self {
+                    ctx.verify_privilege(Action::UserEditAnyAvatar)?;
+                }
+
+                diesel::update(user::table.find(user_id))
+                    .set(user::avatar_style.eq(avatar_style))
+                    .execute(conn)?;
+            }
+            if let Some(avatar) = custom_avatar {
+                ctx.verify_privilege(Action::UserEditSelfAvatar)?;
+                if !editing_self {
+                    ctx.verify_privilege(Action::UserEditAnyAvatar)?;
+                }
+
+                update::user::avatar(conn, &ctx.config, user_id, &lowercase_name, avatar)?;
+            }
+            if let Some(new_name) = body.name.as_deref() {
+                ctx.verify_privilege(Action::UserEditSelfName)?;
+                if !editing_self {
+                    ctx.verify_privilege(Action::UserEditAnyName)?;
+                }
+                api::verify_matches_regex(&ctx.config, new_name, RegexType::Username)?;
+
+                // Update first to see if new name clashes with any existing names
+                let update_result = diesel::update(user::table.find(user_id))
+                    .set(user::name.eq(new_name))
+                    .returning(lower(user::name))
+                    .get_result(conn);
+                let new_name_lowercase: SmallString =
+                    error::map_unique_violation(update_result, ResourceProperty::UserName)?;
+
+                let old_custom_avatar_path = ctx.config.custom_avatar_path(&lowercase_name);
+                if old_custom_avatar_path.try_exists()? {
+                    let new_custom_avatar_path = ctx.config.custom_avatar_path(&new_name_lowercase);
+                    filesystem::move_file(&old_custom_avatar_path, &new_custom_avatar_path)?;
+                }
+            }
+            update::user::last_edit_time(conn, user_id)
+                .map(|()| user_id)
+                .map_err(ApiError::from)
         })
         .await?;
-    connection_pool
-        .transaction(move |conn| {
-            UserInfo::new_from_id(conn, &ctx.config, user_id, params.fields, Visibility::new(&ctx))
-        })
-        .await
-        .map(Json)
+    ctx.transaction(move |conn, ctx| {
+        UserInfo::new_from_id(conn, &ctx.config, user_id, params.fields, Visibility::new(ctx))
+    })
+    .await
+    .map(Json)
 }
 
 #[cfg(test)]

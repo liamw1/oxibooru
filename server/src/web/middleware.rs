@@ -1,8 +1,8 @@
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::auth::session::{self, SESSION_COOKIE, Session};
 use crate::config::Action;
-use crate::extract::{Ctx, HxRequest};
+use crate::extract::HxRequest;
 use crate::model::enums::SessionKind;
 use crate::web::{self, IntoHtmlExt, Tab, WebError};
 use askama::Template;
@@ -64,7 +64,7 @@ pub async fn cross_origin_protection(State(state): State<AppState>, req: Request
     }
 }
 
-pub async fn convert_error(ctx: Ctx, hx: HxRequest, jar: CookieJar, req: Request, next: Next) -> Response {
+pub async fn convert_error(ctx: Context, hx: HxRequest, jar: CookieJar, req: Request, next: Next) -> Response {
     let return_path = (req.method() == Method::GET)
         .then(|| req.uri().path_and_query())
         .flatten()
@@ -140,7 +140,7 @@ impl Display for ErrorResponse<'_> {
 #[derive(Template)]
 #[template(path = "pages/error.html")]
 struct ErrorTemplate<'a> {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     error: ErrorResponse<'a>,
 }

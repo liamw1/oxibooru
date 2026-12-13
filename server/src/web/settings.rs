@@ -1,6 +1,5 @@
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::config::Action;
-use crate::extract::Ctx;
 use crate::web::{Html, IntoHtmlExt, Tab, WebResult};
 use askama::Template;
 use axum::{Router, routing};
@@ -26,12 +25,12 @@ struct Settings {
 #[derive(Template)]
 #[template(path = "pages/settings.html")]
 struct SettingsTemplate {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     settings: Settings,
 }
 
-async fn settings(ctx: Ctx) -> WebResult<Html> {
+async fn settings(ctx: Context) -> WebResult<Html> {
     let settings = Settings {
         posts_per_page: 42,
         keyboard_shortcuts: true,

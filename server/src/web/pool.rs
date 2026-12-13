@@ -1,7 +1,7 @@
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::config::{Action, RegexType};
-use crate::extract::{Ctx, HxRequest, Json, MergeBody, Offset, Path, Query, ResourceParams};
+use crate::extract::{HxRequest, Json, MergeBody, Offset, Path, Query, ResourceParams};
 use crate::model::enums::ResourceType;
 use crate::resource::field::Mask;
 use crate::resource::pool::{Field, PoolInfo};
@@ -48,7 +48,7 @@ const SUMMARY_FIELDS: [Field; 5] = [
 const MERGE_FIELDS: [Field; 2] = [Field::Version, Field::Names];
 const DELETE_FIELDS: [Field; 3] = [Field::Version, Field::Names, Field::PostCount];
 
-fn edit_response_fields(ctx: &Ctx) -> Mask<Field> {
+fn edit_response_fields(ctx: &Context) -> Mask<Field> {
     let mut fields = [Field::Version, Field::Names].into();
     if ctx.has_privilege(Action::PoolEditCategory) {
         fields |= Field::Category;
@@ -62,8 +62,8 @@ fn edit_response_fields(ctx: &Ctx) -> Mask<Field> {
     fields
 }
 
-async fn get_id(Ctx(_, connection_pool): &Ctx, Path(name): Path<SmallString>) -> ApiResult<i64> {
-    connection_pool
+async fn get_id(ctx: &Context, Path(name): Path<SmallString>) -> ApiResult<i64> {
+    ctx.connection_pool
         .transaction(|conn| {
             pool_name::table
                 .select(pool_name::pool_id)
@@ -75,7 +75,7 @@ async fn get_id(Ctx(_, connection_pool): &Ctx, Path(name): Path<SmallString>) ->
         .await
 }
 
-async fn get_pool(ctx: Ctx, path: Path<SmallString>, fields: Mask<Field>) -> ApiResult<PoolInfo> {
+async fn get_pool(ctx: Context, path: Path<SmallString>, fields: Mask<Field>) -> ApiResult<PoolInfo> {
     let pool_id = get_id(&ctx, path).await?;
     api::pool::get(ctx, Path(pool_id), Query(fields.into()))
         .await
@@ -83,7 +83,7 @@ async fn get_pool(ctx: Ctx, path: Path<SmallString>, fields: Mask<Field>) -> Api
 }
 
 async fn get_pool_and_categories(
-    ctx: Ctx,
+    ctx: Context,
     path: Path<SmallString>,
     fields: Mask<Field>,
 ) -> ApiResult<(PoolInfo, Vec<PoolCategoryInfo>)> {
@@ -92,9 +92,8 @@ async fn get_pool_and_categories(
     try_join!(pool_future, categories_future)
 }
 
-async fn fetch_target_version(ctx: &Ctx, target_pool: SmallString) -> ApiResult<DateTime> {
-    let Ctx(_, connection_pool) = ctx;
-    connection_pool
+async fn fetch_target_version(ctx: &Context, target_pool: SmallString) -> ApiResult<DateTime> {
+    ctx.connection_pool
         .transaction(|conn| {
             pool::table
                 .inner_join(pool_name::table)
@@ -129,7 +128,7 @@ impl Params {
 #[derive(Template)]
 #[template(path = "pages/pool/list.html")]
 struct ListTemplate<'a> {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     pools: Vec<PoolInfo>,
     categories: Vec<PoolCategoryInfo>,
@@ -139,7 +138,7 @@ struct ListTemplate<'a> {
 }
 
 async fn list(
-    ctx: Ctx,
+    ctx: Context,
     jar: CookieJar,
     Query(params): Query<Params>,
     Query(offset): Query<Offset>,
@@ -184,7 +183,7 @@ enum PoolTab {
 }
 
 struct PoolPage<T> {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     active_pool_tab: PoolTab,
     pool: T,
@@ -193,7 +192,7 @@ struct PoolPage<T> {
 }
 
 impl PoolPage<PoolInfo> {
-    async fn new(ctx: Ctx, path: Path<SmallString>, active_pool_tab: PoolTab) -> WebResult<Self> {
+    async fn new(ctx: Context, path: Path<SmallString>, active_pool_tab: PoolTab) -> WebResult<Self> {
         get_pool_and_categories(ctx.clone(), path, SUMMARY_FIELDS.into())
             .await
             .map(|(pool, categories)| Self {
@@ -215,12 +214,12 @@ struct SummaryPageTemplate(PoolPage<PoolInfo>);
 #[derive(Template)]
 #[template(path = "pages/pool/summary.html", block = "pool")]
 struct SummaryFragmentTemplate {
-    ctx: Ctx,
+    ctx: Context,
     active_pool_tab: PoolTab,
     pool: PoolInfo,
 }
 
-async fn summary_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
+async fn summary_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
     if hx.full_page() {
         let page_info = PoolPage::new(ctx, path, PoolTab::Summary).await?;
         SummaryPageTemplate(page_info).into_html()
@@ -243,7 +242,7 @@ struct EditPageTemplate(PoolPage<EditPathForm>);
 #[template(path = "pages/pool/edit.html", block = "pool")]
 struct EditFragmentTemplate(PoolPage<EditPathForm>);
 
-async fn edit_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
+async fn edit_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
     let fields = edit_response_fields(&ctx);
     let (pool, categories) = get_pool_and_categories(ctx.clone(), path, fields).await?;
 
@@ -264,7 +263,7 @@ async fn edit_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest, jar: CookieJ
     }
 }
 
-async fn edit_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: EditPathForm) -> WebResult<Response> {
+async fn edit_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: EditPathForm) -> WebResult<Response> {
     let Ok(primary_name) = form.primary_name();
     let fields = edit_response_fields(&ctx);
     let update_pool = {
@@ -313,13 +312,13 @@ struct MergePageTemplate(PoolPage<MergePathForm>);
 #[derive(Template)]
 #[template(path = "pages/pool/merge.html", block = "pool")]
 struct MergeFragmentTemplate {
-    ctx: Ctx,
+    ctx: Context,
     active_pool_tab: PoolTab,
     pool: MergePathForm,
     message: Message,
 }
 
-async fn merge_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
+async fn merge_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
     let (jar, message) = web::redirect_message(jar);
     if hx.full_page() {
         let (pool, categories) = get_pool_and_categories(ctx.clone(), path, MERGE_FIELDS.into()).await?;
@@ -344,7 +343,7 @@ async fn merge_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest, jar: Cookie
     }
 }
 
-async fn merge_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: MergePathForm) -> WebResult<Response> {
+async fn merge_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: MergePathForm) -> WebResult<Response> {
     let merge_result = async {
         let remove = get_id(&ctx, form.path()).await?;
         let merge_to = get_id(&ctx, Path(form.target_pool.clone())).await?;
@@ -399,13 +398,13 @@ struct DeletePageTemplate(PoolPage<DeletePathForm>);
 #[derive(Template)]
 #[template(path = "pages/pool/delete.html", block = "pool")]
 struct DeleteFragmentTemplate {
-    ctx: Ctx,
+    ctx: Context,
     active_pool_tab: PoolTab,
     pool: DeletePathForm,
     message: Message,
 }
 
-async fn delete_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
+async fn delete_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
     if hx.full_page() {
         let (pool, categories) = get_pool_and_categories(ctx.clone(), path, DELETE_FIELDS.into()).await?;
         let page_info = PoolPage {
@@ -429,7 +428,7 @@ async fn delete_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResu
     }
 }
 
-async fn delete_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: DeletePathForm) -> WebResult<Response> {
+async fn delete_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: DeletePathForm) -> WebResult<Response> {
     let pool_id = get_id(&ctx, form.path()).await?;
     match api::pool::delete(ctx.clone(), Path(pool_id), Json(form.to_body())).await {
         Ok(Json(())) => Ok(web::redirect_with_message("/pools", hx, jar, DELETED_MESSAGE)),

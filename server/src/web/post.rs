@@ -1,8 +1,8 @@
 use crate::api::error::ApiResult;
 use crate::api::post::PostNeighbors;
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::config::Action;
-use crate::extract::{Ctx, Form, HxRequest, Json, JsonOrMultipart, Offset, Path, Query, RatingBody, ResourceParams};
+use crate::extract::{Form, HxRequest, Json, JsonOrMultipart, Offset, Path, Query, RatingBody, ResourceParams};
 use crate::model::enums::{PostFlag, PostSafety, PostType, Rating};
 use crate::resource::comment::CommentInfo;
 use crate::resource::field::Mask;
@@ -61,7 +61,7 @@ pub fn routes(upload_limit: DefaultBodyLimit) -> Router<AppState> {
 }
 
 pub async fn render_with_comment_state(
-    ctx: Ctx,
+    ctx: Context,
     post_id: i64,
     mode: Mode,
     params: MainParams,
@@ -137,14 +137,14 @@ const MERGE_FIELDS: [Field; 10] = [
     Field::ThumbnailUrl,
 ];
 
-async fn get_post(ctx: Ctx, path: Path<i64>, params: &MainParams, fields: Mask<Field>) -> ApiResult<PostInfo> {
+async fn get_post(ctx: Context, path: Path<i64>, params: &MainParams, fields: Mask<Field>) -> ApiResult<PostInfo> {
     let query = params.query.clone();
     let resource_params = Query(ResourceParams { query, fields });
     api::post::get(ctx, path, resource_params).await.map(|Json(post)| post)
 }
 
 async fn get_neighbors_and_categories(
-    ctx: Ctx,
+    ctx: Context,
     path: Path<i64>,
     params: &MainParams,
     fields: Mask<Field>,
@@ -160,7 +160,7 @@ async fn get_neighbors_and_categories(
 }
 
 async fn get_posts_and_categories(
-    ctx: Ctx,
+    ctx: Context,
     path: Path<i64>,
     params: &MainParams,
     fields: Mask<Field>,
@@ -219,7 +219,7 @@ impl From<SafetyToggleForm> for ListParams {
 #[derive(Template)]
 #[template(path = "pages/post/gallery.html")]
 struct GalleryTemplate<'a> {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     posts: Vec<PostInfo>,
     pager: Pager<'a, ListParams>,
@@ -229,7 +229,7 @@ struct GalleryTemplate<'a> {
 }
 
 async fn gallery(
-    ctx: Ctx,
+    ctx: Context,
     Query(params): Query<ListParams>,
     Query(offset): Query<Offset>,
     jar: CookieJar,
@@ -288,7 +288,7 @@ enum Fit {
 }
 
 struct PostPage<T> {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     mode: Mode,
     post: T,
@@ -305,7 +305,7 @@ struct PostPage<T> {
 }
 
 impl PostPage<PostInfo> {
-    async fn new(ctx: Ctx, path: Path<i64>, params: MainParams, mode: Mode) -> WebResult<Self> {
+    async fn new(ctx: Context, path: Path<i64>, params: MainParams, mode: Mode) -> WebResult<Self> {
         let (post, neighbors, tag_categories, pool_categories) =
             get_posts_and_categories(ctx.clone(), path, &params, VIEW_FIELDS.into()).await?;
         Ok(Self {
@@ -334,12 +334,12 @@ struct ViewTemplate(PostPage<PostInfo>);
 #[derive(Template)]
 #[template(path = "pages/post/view.html", block = "sidebar_content")]
 struct ViewFragmentTemplate {
-    ctx: Ctx,
+    ctx: Context,
     post: PostInfo,
     params: MainParams,
 }
 
-async fn view(ctx: Ctx, path: Path<i64>, Query(params): Query<MainParams>, hx: HxRequest) -> WebResult<Html> {
+async fn view(ctx: Context, path: Path<i64>, Query(params): Query<MainParams>, hx: HxRequest) -> WebResult<Html> {
     if hx.full_page() {
         let page_info = PostPage::new(ctx, path, params, Mode::View).await?;
         ViewTemplate(page_info).into_html()
@@ -352,13 +352,13 @@ async fn view(ctx: Ctx, path: Path<i64>, Query(params): Query<MainParams>, hx: H
 #[derive(Template)]
 #[template(path = "pages/post/view.html", block = "social")]
 struct SocialFragmentTemplate {
-    ctx: Ctx,
+    ctx: Context,
     post: PostInfo,
     params: MainParams,
 }
 
 async fn social(
-    ctx: Ctx,
+    ctx: Context,
     path: Path<i64>,
     Query(params): Query<MainParams>,
     hx: HxRequest,
@@ -390,7 +390,7 @@ struct EditTemplate(PostPage<EditPathForm>);
 #[derive(Template)]
 #[template(path = "pages/post/edit.html", block = "sidebar_content")]
 struct EditFragmentTemplate {
-    ctx: Ctx,
+    ctx: Context,
     post: EditPathForm,
     params: MainParams,
     focus: Focus,
@@ -398,7 +398,7 @@ struct EditFragmentTemplate {
 }
 
 async fn edit(
-    ctx: Ctx,
+    ctx: Context,
     path: Path<i64>,
     Query(params): Query<MainParams>,
     hx: HxRequest,
@@ -423,7 +423,7 @@ async fn edit(
 }
 
 async fn edit_page(
-    ctx: Ctx,
+    ctx: Context,
     path: Path<i64>,
     params: MainParams,
     message: Message,
@@ -451,7 +451,7 @@ async fn edit_page(
 }
 
 async fn edit_submit(
-    ctx: Ctx,
+    ctx: Context,
     Path(post_id): Path<i64>,
     Query(params): Query<MainParams>,
     hx: HxRequest,
@@ -572,7 +572,7 @@ async fn edit_submit(
 }
 
 struct MergePage {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     post: PostInfo,
     target: Option<PostInfo>,
@@ -595,7 +595,7 @@ struct MergeTemplate(MergePage);
 #[template(path = "pages/post/merge.html", block = "merge")]
 struct MergeFragmentTemplate(MergePage);
 
-async fn merge(ctx: Ctx, path: Path<i64>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
+async fn merge(ctx: Context, path: Path<i64>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
     let Json(post) = api::post::get(ctx.clone(), path, Query(MERGE_FIELDS.into())).await?;
     let (jar, message) = web::redirect_message(jar);
     let page = MergePage {
@@ -615,7 +615,7 @@ async fn merge(ctx: Ctx, path: Path<i64>, hx: HxRequest, jar: CookieJar) -> WebR
     }
 }
 
-async fn merge_search(ctx: Ctx, hx: HxRequest, form: MergeSearchPathForm) -> WebResult<Html> {
+async fn merge_search(ctx: Context, hx: HxRequest, form: MergeSearchPathForm) -> WebResult<Html> {
     let post_future = api::post::get(ctx.clone(), form.path(), Query(MERGE_FIELDS.into()));
     let target_future = api::post::get(ctx.clone(), Path(form.target_id), Query(MERGE_FIELDS.into()));
     let (post, target) = join!(post_future, target_future);
@@ -640,7 +640,7 @@ async fn merge_search(ctx: Ctx, hx: HxRequest, form: MergeSearchPathForm) -> Web
     }
 }
 
-async fn merge_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, form: MergePathForm) -> WebResult<Response> {
+async fn merge_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: MergePathForm) -> WebResult<Response> {
     let body = form.to_body();
     let merge_result = api::post::merge(ctx.clone(), Query(MERGE_FIELDS.into()), Json(body)).await;
     let merge_error = match merge_result {

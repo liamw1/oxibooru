@@ -1,7 +1,6 @@
 use crate::api::error::ApiError;
 use crate::app::{AppState, Context};
 use crate::content;
-use crate::db::AsyncConnectionPool;
 use crate::model::enums::Rating;
 use crate::resource::field::Mask;
 use crate::time::DateTime;
@@ -23,17 +22,7 @@ use std::ops::Deref;
 use std::str::FromStr;
 use utoipa::{IntoParams, ToSchema};
 
-#[derive(Clone)]
-pub struct Ctx(pub Context, pub AsyncConnectionPool);
-
-impl Deref for Ctx {
-    type Target = Context;
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl<S> FromRequestParts<S> for Ctx
+impl<S> FromRequestParts<S> for Context
 where
     S: Send + Sync,
     AppState: FromRef<S>,

@@ -2,7 +2,7 @@ use crate::api::doc::TAG_CATEGORY_TAG;
 use crate::api::error::{self, ApiError, ApiResult};
 use crate::app::{AppState, Context};
 use crate::config::{Action, RegexType};
-use crate::extract::{Ctx, DeleteBody, Json, Path, Query, ResourceParams, UnpagedResponse};
+use crate::extract::{DeleteBody, Json, Path, Query, ResourceParams, UnpagedResponse};
 use crate::model::enums::{ResourceProperty, ResourceType};
 use crate::model::tag_category::{NewTagCategory, TagCategory};
 use crate::resource::tag_category::{Field, TagCategoryInfo};
@@ -37,14 +37,13 @@ pub fn routes() -> OpenApiRouter<AppState> {
     ),
 )]
 pub async fn list(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Query(params): Query<ResourceParams<Field>>,
 ) -> ApiResult<Json<UnpagedResponse<TagCategoryInfo>>> {
     ctx.verify_privilege(Action::TagCategoryView)?;
     ctx.verify_privilege(Action::TagCategoryList)?;
 
-    connection_pool
-        .transaction(move |conn| TagCategoryInfo::all(conn, &ctx, params.fields))
+    ctx.transaction(move |conn, ctx| TagCategoryInfo::all(conn, ctx, params.fields))
         .await
         .map(|results| UnpagedResponse { results })
         .map(Json)
@@ -67,20 +66,19 @@ pub async fn list(
     ),
 )]
 pub async fn get(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(name): Path<SmallString>,
     Query(params): Query<ResourceParams<Field>>,
 ) -> ApiResult<Json<TagCategoryInfo>> {
     ctx.verify_privilege(Action::TagCategoryView)?;
 
-    connection_pool
-        .transaction(move |conn| {
-            let category = verify_visibility(conn, &ctx, &name)?;
-            TagCategoryInfo::new(conn, category, params.fields)
-                .map(Json)
-                .map_err(ApiError::from)
-        })
-        .await
+    ctx.transaction(move |conn, ctx| {
+        let category = verify_visibility(conn, ctx, &name)?;
+        TagCategoryInfo::new(conn, category, params.fields)
+            .map(Json)
+            .map_err(ApiError::from)
+    })
+    .await
 }
 
 /// Request body for creating a tag category.
@@ -112,15 +110,15 @@ pub struct TagCategoryCreateBody {
     ),
 )]
 pub async fn create(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Query(params): Query<ResourceParams<Field>>,
     Json(body): Json<TagCategoryCreateBody>,
 ) -> ApiResult<Json<TagCategoryInfo>> {
     ctx.verify_privilege(Action::TagCategoryCreate)?;
     api::verify_matches_regex(&ctx.config, &body.name, RegexType::TagCategory)?;
 
-    let category = connection_pool
-        .transaction(move |conn| {
+    let category = ctx
+        .transaction(move |conn, ctx| {
             let category = NewTagCategory {
                 order: body.order,
                 name: &body.name,
@@ -136,7 +134,7 @@ pub async fn create(
             Ok::<_, ApiError>(category)
         })
         .await?;
-    connection_pool
+    ctx.connection_pool
         .transaction(move |conn| TagCategoryInfo::new(conn, category, params.fields))
         .await
         .map(Json)
@@ -180,44 +178,41 @@ pub struct TagCategoryUpdateBody {
     ),
 )]
 pub async fn update(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(name): Path<SmallString>,
     Query(params): Query<ResourceParams<Field>>,
     Json(body): Json<TagCategoryUpdateBody>,
 ) -> ApiResult<Json<TagCategoryInfo>> {
     ctx.verify_privilege(Action::TagCategoryView)?;
 
-    let updated_category = connection_pool
-        .transaction({
-            let ctx = ctx.clone();
-            move |conn| {
-                let old_category = verify_visibility(conn, &ctx, &name)?;
-                api::verify_version(old_category.last_edit_time, body.version)?;
+    let updated_category = ctx
+        .transaction(move |conn, ctx| {
+            let old_category = verify_visibility(conn, ctx, &name)?;
+            api::verify_version(old_category.last_edit_time, body.version)?;
 
-                let mut new_category = old_category.clone();
-                if let Some(order) = body.order {
-                    ctx.verify_privilege(Action::TagCategoryEditOrder)?;
-                    new_category.order = order;
-                }
-                if let Some(name) = body.name {
-                    ctx.verify_privilege(Action::TagCategoryEditName)?;
-                    api::verify_matches_regex(&ctx.config, &name, RegexType::TagCategory)?;
-                    new_category.name = name;
-                }
-                if let Some(color) = body.color {
-                    ctx.verify_privilege(Action::TagCategoryEditColor)?;
-                    new_category.color = color;
-                }
-
-                new_category.last_edit_time = DateTime::now();
-                let saved_category: TagCategory =
-                    error::map_unique_violation(new_category.save_changes(conn), ResourceProperty::TagCategoryName)?;
-                snapshot::tag_category::modification_snapshot(conn, ctx.client, &old_category, &new_category)?;
-                Ok::<_, ApiError>(saved_category)
+            let mut new_category = old_category.clone();
+            if let Some(order) = body.order {
+                ctx.verify_privilege(Action::TagCategoryEditOrder)?;
+                new_category.order = order;
             }
+            if let Some(name) = body.name {
+                ctx.verify_privilege(Action::TagCategoryEditName)?;
+                api::verify_matches_regex(&ctx.config, &name, RegexType::TagCategory)?;
+                new_category.name = name;
+            }
+            if let Some(color) = body.color {
+                ctx.verify_privilege(Action::TagCategoryEditColor)?;
+                new_category.color = color;
+            }
+
+            new_category.last_edit_time = DateTime::now();
+            let saved_category: TagCategory =
+                error::map_unique_violation(new_category.save_changes(conn), ResourceProperty::TagCategoryName)?;
+            snapshot::tag_category::modification_snapshot(conn, ctx.client, &old_category, &new_category)?;
+            Ok::<_, ApiError>(saved_category)
         })
         .await?;
-    connection_pool
+    ctx.connection_pool
         .transaction(move |conn| TagCategoryInfo::new(conn, updated_category, params.fields))
         .await
         .map(Json)
@@ -242,16 +237,16 @@ pub async fn update(
     ),
 )]
 pub async fn set_default(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(name): Path<SmallString>,
     Query(params): Query<ResourceParams<Field>>,
 ) -> ApiResult<Json<TagCategoryInfo>> {
     ctx.verify_privilege(Action::TagCategoryView)?;
     ctx.verify_privilege(Action::TagCategorySetDefault)?;
 
-    let new_default_category: TagCategory = connection_pool
-        .transaction(move |conn| {
-            let mut category = verify_visibility(conn, &ctx, &name)?;
+    let new_default_category: TagCategory = ctx
+        .transaction(move |conn, ctx| {
+            let mut category = verify_visibility(conn, ctx, &name)?;
             let mut old_default_category: TagCategory =
                 tag_category::table.filter(TagCategory::is_default()).first(conn)?;
 
@@ -290,7 +285,7 @@ pub async fn set_default(
             Ok::<_, ApiError>(new_default_category)
         })
         .await?;
-    connection_pool
+    ctx.connection_pool
         .transaction(move |conn| TagCategoryInfo::new(conn, new_default_category, params.fields))
         .await
         .map(Json)
@@ -316,26 +311,25 @@ pub async fn set_default(
     ),
 )]
 pub async fn delete(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(name): Path<SmallString>,
     Json(client_version): Json<DeleteBody>,
 ) -> ApiResult<Json<()>> {
     ctx.verify_privilege(Action::TagCategoryDelete)?;
 
-    connection_pool
-        .transaction(move |conn| {
-            let category = verify_visibility(conn, &ctx, &name)?;
+    ctx.transaction(move |conn, ctx| {
+        let category = verify_visibility(conn, ctx, &name)?;
 
-            if category.id == 0 {
-                return Err(ApiError::DeleteDefault(ResourceType::TagCategory));
-            }
-            api::verify_version(category.last_edit_time, *client_version)?;
+        if category.id == 0 {
+            return Err(ApiError::DeleteDefault(ResourceType::TagCategory));
+        }
+        api::verify_version(category.last_edit_time, *client_version)?;
 
-            diesel::delete(tag_category::table.find(category.id)).execute(conn)?;
-            snapshot::tag_category::deletion_snapshot(conn, ctx.client, &category)?;
-            Ok(Json(()))
-        })
-        .await
+        diesel::delete(tag_category::table.find(category.id)).execute(conn)?;
+        snapshot::tag_category::deletion_snapshot(conn, ctx.client, &category)?;
+        Ok(Json(()))
+    })
+    .await
 }
 
 fn verify_visibility(conn: &mut PgConnection, ctx: &Context, category_name: &SmallString) -> ApiResult<TagCategory> {

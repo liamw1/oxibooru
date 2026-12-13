@@ -1,8 +1,8 @@
 use crate::api::comment::{CommentCreateBody, CommentUpdateBody};
 use crate::api::error::ApiError;
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::config::Action;
-use crate::extract::{Ctx, DeleteBody, Form, HxRequest, Json, Offset, Path, Query, RatingBody, ResourceParams};
+use crate::extract::{DeleteBody, Form, HxRequest, Json, Offset, Path, Query, RatingBody, ResourceParams};
 use crate::model::enums::Rating;
 use crate::resource::comment::{CommentInfo, Field as CommentField};
 use crate::resource::post::{Field, Mode, PostInfo};
@@ -134,7 +134,7 @@ impl Location {
         self.url(comment).map(|url| format!("/{url}#comment-{comment_id}"))
     }
 
-    async fn render(self, ctx: Ctx, jar: &CookieJar, post_id: i64, state: CommentState) -> WebResult<Html> {
+    async fn render(self, ctx: Context, jar: &CookieJar, post_id: i64, state: CommentState) -> WebResult<Html> {
         match self {
             Self::Post { mode, params } => {
                 web::post::render_with_comment_state(ctx, post_id, mode, params, state).await
@@ -231,7 +231,7 @@ struct LocationParams {
 #[derive(Template)]
 #[template(path = "pages/comment/list.html")]
 struct ListTemplate<'a> {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     posts: Vec<PostInfo>,
     pager: Pager<'a, ()>,
@@ -240,7 +240,7 @@ struct ListTemplate<'a> {
 }
 
 async fn render_list(
-    ctx: Ctx,
+    ctx: Context,
     offset: Offset,
     jar: &CookieJar,
     comment_state: Option<CommentState>,
@@ -282,14 +282,14 @@ async fn render_list(
     .into_html()
 }
 
-async fn list(ctx: Ctx, Query(offset): Query<Offset>, jar: CookieJar) -> WebResult<Html> {
+async fn list(ctx: Context, Query(offset): Query<Offset>, jar: CookieJar) -> WebResult<Html> {
     render_list(ctx, offset, &jar, None).await
 }
 
 #[derive(Template)]
 #[template(path = "partials/comment.html")]
 struct CommentTemplate {
-    ctx: Ctx,
+    ctx: Context,
     comment: CommentInfo,
     comment_state: Option<CommentState>,
     location: Location,
@@ -297,7 +297,7 @@ struct CommentTemplate {
 
 async fn render(
     hx: &HxRequest,
-    ctx: Ctx,
+    ctx: Context,
     jar: &CookieJar,
     location: Location,
     comment: CommentInfo,
@@ -321,13 +321,13 @@ async fn render(
     .into_response()
 }
 
-async fn get_comment(ctx: Ctx, comment_id: i64) -> WebResult<CommentInfo> {
+async fn get_comment(ctx: Context, comment_id: i64) -> WebResult<CommentInfo> {
     let Json(comment) = api::comment::get(ctx, Path(comment_id), Query(COMMENT_FIELDS.into())).await?;
     Ok(comment)
 }
 
 async fn edit(
-    ctx: Ctx,
+    ctx: Context,
     Path(comment_id): Path<i64>,
     Query(location): Query<Location>,
     hx: HxRequest,
@@ -339,7 +339,7 @@ async fn edit(
 }
 
 async fn edit_submit(
-    ctx: Ctx,
+    ctx: Context,
     Path(comment_id): Path<i64>,
     Query(location): Query<Location>,
     hx: HxRequest,
@@ -393,7 +393,7 @@ async fn edit_submit(
 }
 
 async fn delete_submit(
-    ctx: Ctx,
+    ctx: Context,
     Path(comment_id): Path<i64>,
     Query(location): Query<Location>,
     hx: HxRequest,
@@ -427,7 +427,7 @@ struct ScoreTemplate {
 }
 
 async fn score_submit(
-    ctx: Ctx,
+    ctx: Context,
     Path(comment_id): Path<i64>,
     Query(location): Query<Location>,
     hx: HxRequest,
@@ -449,7 +449,7 @@ async fn score_submit(
 #[derive(Template)]
 #[template(path = "partials/post/comment_form.html")]
 struct CommentFormTemplate {
-    ctx: Ctx,
+    ctx: Context,
     post_id: i64,
     location: Location,
     comment_state: Option<CommentState>,
@@ -458,7 +458,7 @@ struct CommentFormTemplate {
 #[derive(Template)]
 #[template(path = "partials/post/comments.html")]
 struct CommentsTemplate {
-    ctx: Ctx,
+    ctx: Context,
     post_id: i64,
     location: Location,
     comments: Vec<CommentInfo>,
@@ -466,7 +466,7 @@ struct CommentsTemplate {
 }
 
 async fn create_submit(
-    ctx: Ctx,
+    ctx: Context,
     Path(post_id): Path<i64>,
     Query(location): Query<Location>,
     hx: HxRequest,

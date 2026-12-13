@@ -1,9 +1,9 @@
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::auth::password_reset::LIFETIME;
 use crate::auth::{password, password_reset, session};
 use crate::config::{Action, RegexType};
-use crate::extract::{Ctx, Form, HxRequest, Path};
+use crate::extract::{Form, HxRequest, Path};
 use crate::model::enums::SessionKind;
 use crate::schema::user;
 use crate::string::SmallString;
@@ -35,12 +35,12 @@ const PASSWORD_CHANGED_MESSAGE: &str = "Password changed";
 #[derive(Template)]
 #[template(path = "pages/password_reset.html")]
 struct RequestTemplate {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     message: Message,
 }
 
-async fn request(ctx: Ctx) -> WebResult<Response> {
+async fn request(ctx: Context) -> WebResult<Response> {
     RequestTemplate {
         ctx,
         active_tab: Tab::Login,
@@ -49,7 +49,7 @@ async fn request(ctx: Ctx) -> WebResult<Response> {
     .into_response()
 }
 
-async fn request_submit(ctx: Ctx, Form(form): Form<RequestForm>) -> WebResult<Response> {
+async fn request_submit(ctx: Context, Form(form): Form<RequestForm>) -> WebResult<Response> {
     if ctx.config.smtp().is_none() {
         return Err(ApiError::MissingSmtpInfo.into());
     }
@@ -75,17 +75,16 @@ async fn request_submit(ctx: Ctx, Form(form): Form<RequestForm>) -> WebResult<Re
 #[derive(Template)]
 #[template(path = "pages/password_reset_confirm.html")]
 struct ResetTemplate {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     token: String,
     is_valid: bool,
     message: Message,
 }
 
-async fn reset(ctx: Ctx, Path(token): Path<String>) -> WebResult<Response> {
+async fn reset(ctx: Context, Path(token): Path<String>) -> WebResult<Response> {
     let is_valid = {
-        let Ctx(_, connection_pool) = &ctx;
-        let mut conn = connection_pool.get().await.map_err(ApiError::from)?;
+        let mut conn = ctx.connection_pool.get().await.map_err(ApiError::from)?;
         password_reset::is_valid(conn.as_mut(), &token).map_err(ApiError::from)?
     };
 
@@ -100,7 +99,7 @@ async fn reset(ctx: Ctx, Path(token): Path<String>) -> WebResult<Response> {
 }
 
 async fn reset_submit(
-    ctx: Ctx,
+    ctx: Context,
     hx: HxRequest,
     jar: CookieJar,
     Path(token): Path<String>,
@@ -117,12 +116,11 @@ async fn reset_submit(
         }
         .into_response();
     }
-
-    let Ctx(context, connection_pool) = &ctx;
-    let session_token = connection_pool
+    let session_token = ctx
+        .connection_pool
         .transaction({
             let token = token.clone();
-            let config = Arc::clone(&context.config);
+            let config = Arc::clone(&ctx.config);
             move |conn| {
                 let Some(user_id) = password_reset::consume(conn, &token)? else {
                     return Ok(None);
@@ -143,7 +141,7 @@ async fn reset_submit(
 
     match session_token {
         Some(session_token) => {
-            let jar = jar.add(session::cookie(&context.config, session_token, SessionKind::Transient));
+            let jar = jar.add(session::cookie(&ctx.config, session_token, SessionKind::Transient));
             Ok(web::redirect_with_message("/", hx, jar, PASSWORD_CHANGED_MESSAGE))
         }
         None => ResetTemplate {
@@ -157,10 +155,11 @@ async fn reset_submit(
     }
 }
 
-async fn send_reset_email(Ctx(context, connection_pool): Ctx, identifier: SmallString) -> ApiResult<()> {
-    let smtp_info = context.config.smtp().ok_or(ApiError::MissingSmtpInfo)?;
+async fn send_reset_email(ctx: Context, identifier: SmallString) -> ApiResult<()> {
+    let smtp_info = ctx.config.smtp().ok_or(ApiError::MissingSmtpInfo)?;
 
-    let reset_info = connection_pool
+    let reset_info = ctx
+        .connection_pool
         .transaction(move |conn| {
             let by_email: Option<(i64, Option<SmallString>)> = user::table
                 .select((user::id, user::email))
@@ -185,8 +184,8 @@ async fn send_reset_email(Ctx(context, connection_pool): Ctx, identifier: SmallS
         return Ok(());
     };
 
-    let site_name = context.site_name();
-    let url = context.full_url(&format!("password-reset/{token}"));
+    let site_name = ctx.site_name();
+    let url = ctx.full_url(&format!("password-reset/{token}"));
     let lifetime_minutes = LIFETIME.whole_minutes();
     let email = Email::builder()
         .from(smtp_info.from.clone())

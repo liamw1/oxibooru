@@ -1,6 +1,7 @@
 use crate::api::error::ApiError;
 use crate::api::tag::TagUpdateBody;
-use crate::extract::{Ctx, DeleteBody};
+use crate::app::Context;
+use crate::extract::DeleteBody;
 use crate::model::tag_category::TagCategory;
 use crate::resource::tag::{Field, MicroTag, TagInfo};
 use crate::resource::{JoinExt, NotRequested};
@@ -122,18 +123,18 @@ impl ElementMap {
         self.values().map(|element| element.primary_name.clone()).collect()
     }
 
-    pub async fn append_tags(&mut self, Ctx(ctx, connection_pool): Ctx, joined_names: &str) -> WebResult<()> {
+    pub async fn append_tags(&mut self, ctx: Context, joined_names: &str) -> WebResult<()> {
         const FIELDS: [Field; 3] = [Field::Category, Field::Names, Field::Usages];
 
         let input_names: HashSet<_> = string::split_unescaped_whitespace(joined_names).collect();
         let input_names_vec: Vec<_> = input_names.iter().copied().map(SmallString::from).collect();
-        let (added_tags, new_names, default_category) = connection_pool
-            .transaction(move |conn| {
+        let (added_tags, new_names, default_category) = ctx
+            .transaction(move |conn, ctx| {
                 let default_category: SmallString = tag_category::table
                     .select(tag_category::name)
                     .filter(TagCategory::is_default())
                     .first(conn)?;
-                let (tag_ids, new_names) = update::tag::fetch_tags(conn, &ctx, &input_names_vec, FetchMode::Deep)?;
+                let (tag_ids, new_names) = update::tag::fetch_tags(conn, ctx, &input_names_vec, FetchMode::Deep)?;
                 let tags = TagInfo::new_batch_from_ids(conn, &tag_ids, FIELDS.into())?;
                 Ok::<_, ApiError>((tags, new_names, default_category))
             })
@@ -288,7 +289,7 @@ impl EditPathForm {
         (self, Focus::None, Message::None)
     }
 
-    pub async fn with_new_implications(mut self, ctx: Ctx) -> WebResult<(Self, Focus, Message)> {
+    pub async fn with_new_implications(mut self, ctx: Context) -> WebResult<(Self, Focus, Message)> {
         if let Some(new_names) = self.new_implications.take()
             && !new_names.is_empty()
         {
@@ -301,7 +302,7 @@ impl EditPathForm {
         Ok((self, Focus::None, Message::None))
     }
 
-    pub async fn with_new_suggestions(mut self, ctx: Ctx) -> WebResult<(Self, Focus, Message)> {
+    pub async fn with_new_suggestions(mut self, ctx: Context) -> WebResult<(Self, Focus, Message)> {
         if let Some(new_names) = self.new_suggestions.take()
             && !new_names.is_empty()
         {
@@ -314,7 +315,7 @@ impl EditPathForm {
         Ok((self, Focus::None, Message::None))
     }
 
-    pub async fn auto_modify(self, ctx: Ctx) -> WebResult<(Self, Focus, Message)> {
+    pub async fn auto_modify(self, ctx: Context) -> WebResult<(Self, Focus, Message)> {
         let has_implication_input = !self.new_implications.as_deref().is_none_or(str::is_empty);
         let has_suggestion_input = !self.new_suggestions.as_deref().is_none_or(str::is_empty);
         let focus = match (has_implication_input, has_suggestion_input) {

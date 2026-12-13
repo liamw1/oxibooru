@@ -5,7 +5,7 @@ use crate::app::{AppState, Context};
 use crate::auth::session;
 use crate::config::Action;
 use crate::content::hash::Checksum;
-use crate::extract::{Ctx, Json, Path, Query, ResourceParams, UnpagedResponse};
+use crate::extract::{Json, Path, Query, ResourceParams, UnpagedResponse};
 use crate::model::enums::{ResourceProperty, ResourceType, SessionKind};
 use crate::model::user::UserSession;
 use crate::resource::user_token::{Field, UserTokenInfo};
@@ -43,29 +43,28 @@ pub fn routes() -> OpenApiRouter<AppState> {
     ),
 )]
 pub async fn list(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(username): Path<SmallString>,
     Query(params): Query<ResourceParams<Field>>,
 ) -> ApiResult<Json<UnpagedResponse<UserTokenInfo>>> {
     ctx.verify_privilege(Action::UserTokenListSelf)?;
 
-    connection_pool
-        .transaction(move |conn| {
-            let user_id = verify_target(conn, &ctx, &username, Action::UserTokenListAny)?;
+    ctx.transaction(move |conn, ctx| {
+        let user_id = verify_target(conn, ctx, &username, Action::UserTokenListAny)?;
 
-            session::delete_expired(conn)?;
-            let results = user_session::table
-                .select(UserSession::as_select())
-                .filter(user_session::user_id.eq(user_id))
-                .filter(user_session::kind.eq(SessionKind::Api))
-                .order(user_session::creation_time.desc())
-                .load(conn)?
-                .into_iter()
-                .map(|session| UserTokenInfo::new(session, None, params.fields))
-                .collect();
-            Ok::<_, ApiError>(Json(UnpagedResponse { results }))
-        })
-        .await
+        session::delete_expired(conn)?;
+        let results = user_session::table
+            .select(UserSession::as_select())
+            .filter(user_session::user_id.eq(user_id))
+            .filter(user_session::kind.eq(SessionKind::Api))
+            .order(user_session::creation_time.desc())
+            .load(conn)?
+            .into_iter()
+            .map(|session| UserTokenInfo::new(session, None, params.fields))
+            .collect();
+        Ok::<_, ApiError>(Json(UnpagedResponse { results }))
+    })
+    .await
 }
 
 /// Request body for creating an API token.
@@ -100,7 +99,7 @@ pub struct UserTokenCreateBody {
     ),
 )]
 pub async fn create(
-    Ctx(ctx, connection_pool): Ctx,
+    ctx: Context,
     Path(username): Path<SmallString>,
     Query(params): Query<ResourceParams<Field>>,
     Json(body): Json<UserTokenCreateBody>,
@@ -116,19 +115,18 @@ pub async fn create(
     }
     let name = name.to_owned();
 
-    connection_pool
-        .transaction(move |conn| {
-            let user_id = verify_target(conn, &ctx, &username, Action::UserTokenCreateAny)?;
+    ctx.transaction(move |conn, ctx| {
+        let user_id = verify_target(conn, ctx, &username, Action::UserTokenCreateAny)?;
 
-            let token = session::create_api(conn, user_id, &name, body.expiration_time);
-            let token = error::map_unique_violation(token, ResourceProperty::UserTokenName)?;
-            let session = user_session::table
-                .find(session::id(&token))
-                .select(UserSession::as_select())
-                .first(conn)?;
-            Ok::<_, ApiError>(Json(UserTokenInfo::new(session, Some(token), params.fields)))
-        })
-        .await
+        let token = session::create_api(conn, user_id, &name, body.expiration_time);
+        let token = error::map_unique_violation(token, ResourceProperty::UserTokenName)?;
+        let session = user_session::table
+            .find(session::id(&token))
+            .select(UserSession::as_select())
+            .first(conn)?;
+        Ok::<_, ApiError>(Json(UserTokenInfo::new(session, Some(token), params.fields)))
+    })
+    .await
 }
 
 /// Revokes an API token of the given user.
@@ -148,27 +146,23 @@ pub async fn create(
         (status = 404, description = "Token ID is malformed"),
     ),
 )]
-pub async fn delete(
-    Ctx(ctx, connection_pool): Ctx,
-    Path((username, id)): Path<(SmallString, String)>,
-) -> ApiResult<Json<()>> {
+pub async fn delete(ctx: Context, Path((username, id)): Path<(SmallString, String)>) -> ApiResult<Json<()>> {
     ctx.verify_privilege(Action::UserTokenDeleteSelf)?;
 
     let id: Checksum = id.parse().ok().ok_or(ApiError::NotFound(ResourceType::UserToken))?;
-    connection_pool
-        .transaction(move |conn| {
-            let user_id = verify_target(conn, &ctx, &username, Action::UserTokenDeleteAny)?;
+    ctx.transaction(move |conn, ctx| {
+        let user_id = verify_target(conn, ctx, &username, Action::UserTokenDeleteAny)?;
 
-            diesel::delete(
-                user_session::table
-                    .find(id)
-                    .filter(user_session::user_id.eq(user_id))
-                    .filter(user_session::kind.eq(SessionKind::Api)),
-            )
-            .execute(conn)?;
-            Ok::<_, ApiError>(Json(()))
-        })
-        .await
+        diesel::delete(
+            user_session::table
+                .find(id)
+                .filter(user_session::user_id.eq(user_id))
+                .filter(user_session::kind.eq(SessionKind::Api)),
+        )
+        .execute(conn)?;
+        Ok::<_, ApiError>(Json(()))
+    })
+    .await
 }
 
 const MAX_NAME_LENGTH: usize = 64;

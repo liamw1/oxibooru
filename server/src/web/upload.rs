@@ -1,10 +1,10 @@
 use crate::api::error::ApiResult;
 use crate::api::post::{PostCreateBody, ReverseSearchBody};
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::config::Action;
 use crate::content::download;
 use crate::content::upload::UploadToken;
-use crate::extract::{Ctx, HxRequest, Json, JsonOrMultipart, Path, Query, ResourceParams};
+use crate::extract::{HxRequest, Json, JsonOrMultipart, Path, Query, ResourceParams};
 use crate::model::enums::PostSafety;
 use crate::resource::NotRequested;
 use crate::resource::post::Field;
@@ -44,14 +44,14 @@ enum QueueState {
 #[derive(Template)]
 #[template(path = "pages/upload.html")]
 struct UploadTemplate {
-    ctx: Ctx,
+    ctx: Context,
     active_tab: Tab,
     form: UploadForm,
     state: QueueState,
     messages: Vec<Message>,
 }
 
-async fn view(ctx: Ctx) -> WebResult<Html> {
+async fn view(ctx: Context) -> WebResult<Html> {
     UploadTemplate {
         ctx,
         active_tab: Tab::Upload,
@@ -74,7 +74,7 @@ fn held_key(name: &str) -> Option<&str> {
     name.strip_prefix("held[").and_then(|rest| rest.strip_suffix(']'))
 }
 
-async fn parse_form(ctx: &Ctx, multipart: Multipart) -> ApiResult<ParsedForm> {
+async fn parse_form(ctx: &Context, multipart: Multipart) -> ApiResult<ParsedForm> {
     const CONTENT_FIELD: &str = "content";
 
     let is_file_field = |name: &str| name == CONTENT_FIELD || held_key(name).is_some();
@@ -99,7 +99,7 @@ async fn parse_form(ctx: &Ctx, multipart: Multipart) -> ApiResult<ParsedForm> {
     })
 }
 
-fn add_to_queue(ctx: &Ctx, form: &mut UploadForm, new_files: Vec<(String, SavedFile)>) {
+fn add_to_queue(ctx: &Context, form: &mut UploadForm, new_files: Vec<(String, SavedFile)>) {
     let anonymous = ctx.client.is_anon();
     for (name, saved_file) in new_files {
         form.push_upload(Uploadable::new(name, saved_file.into(), anonymous));
@@ -120,7 +120,7 @@ fn add_to_queue(ctx: &Ctx, form: &mut UploadForm, new_files: Vec<(String, SavedF
     }
 }
 
-async fn content_token(ctx: &Ctx, uploadable: &mut Uploadable) -> Result<UploadToken, String> {
+async fn content_token(ctx: &Context, uploadable: &mut Uploadable) -> Result<UploadToken, String> {
     const MISSING_CONTENT_MESSAGE: &str = "This file is no longer available. Remove it and add it again.";
     let url = match &uploadable.content {
         Content::Token(token) => return Ok(token.clone()),
@@ -140,7 +140,7 @@ enum Verdict {
 }
 
 async fn check_for_similar(
-    ctx: &Ctx,
+    ctx: &Context,
     uploadable: &mut Uploadable,
     token: &UploadToken,
     form: &UploadForm,
@@ -192,7 +192,7 @@ async fn check_for_similar(
     )))
 }
 
-async fn create_post(ctx: &Ctx, uploadable: &Uploadable, token: UploadToken) -> WebResult<()> {
+async fn create_post(ctx: &Context, uploadable: &Uploadable, token: UploadToken) -> WebResult<()> {
     let mut tags = Vec::new();
     let mut relations = Vec::new();
     for similar_post in &uploadable.similar_posts {
@@ -230,7 +230,7 @@ async fn create_post(ctx: &Ctx, uploadable: &Uploadable, token: UploadToken) -> 
         .map_err(WebError::from)
 }
 
-async fn upload_one(ctx: &Ctx, form: &mut UploadForm, index: usize) -> WebResult<bool> {
+async fn upload_one(ctx: &Context, form: &mut UploadForm, index: usize) -> WebResult<bool> {
     let Some(mut uploadable) = form.uploads.remove(&index) else {
         return Ok(true);
     };
@@ -253,7 +253,7 @@ async fn upload_one(ctx: &Ctx, form: &mut UploadForm, index: usize) -> WebResult
     Ok(succeeded)
 }
 
-async fn upload_queue(ctx: &Ctx, hx: &HxRequest, form: &mut UploadForm) -> WebResult<bool> {
+async fn upload_queue(ctx: &Context, hx: &HxRequest, form: &mut UploadForm) -> WebResult<bool> {
     while let Some(index) = form.next_pending_upload() {
         let succeeded = upload_one(ctx, form, index).await?;
         if !succeeded && form.pause_on_error {
@@ -279,7 +279,7 @@ fn posts_redirect(hx: HxRequest, jar: CookieJar) -> Response {
     }
 }
 
-async fn submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, multipart: Multipart) -> WebResult<Response> {
+async fn submit(ctx: Context, hx: HxRequest, jar: CookieJar, multipart: Multipart) -> WebResult<Response> {
     let ParsedForm {
         mut form,
         new_files,

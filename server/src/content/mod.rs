@@ -1,8 +1,8 @@
 use crate::api::error::{ApiError, ApiResult};
+use crate::app::Context;
 use crate::content::cache::CachedProperties;
 use crate::content::thumbnail::ThumbnailType;
 use crate::content::upload::UploadToken;
-use crate::extract::Ctx;
 use image::DynamicImage;
 use mime::Mime;
 use reqwest::header::{CONTENT_TYPE, HeaderMap, ToStrError};
@@ -46,7 +46,7 @@ impl Content {
     }
 
     /// Saves content to temporary uploads directory and returns the name of the file written.
-    pub async fn save(self, ctx: &Ctx) -> ApiResult<UploadToken> {
+    pub async fn save(self, ctx: &Context) -> ApiResult<UploadToken> {
         match self {
             Self::Token(token) => Ok(token),
             Self::Url(url) => download::from_url(ctx, url).await,
@@ -54,7 +54,7 @@ impl Content {
     }
 
     /// Computes thumbnail for uploaded content.
-    pub async fn thumbnail(self, ctx: Ctx, thumbnail_type: ThumbnailType) -> ApiResult<DynamicImage> {
+    pub async fn thumbnail(self, ctx: Context, thumbnail_type: ThumbnailType) -> ApiResult<DynamicImage> {
         let token = self.save(&ctx).await?;
         let temp_path = token.path(&ctx.config);
         tokio::task::spawn_blocking(move || {
@@ -65,13 +65,13 @@ impl Content {
     }
 
     /// Computes properties for uploaded content.
-    pub async fn compute_properties(self, ctx: Ctx) -> ApiResult<CachedProperties> {
+    pub async fn compute_properties(self, ctx: Context) -> ApiResult<CachedProperties> {
         let token = self.save(&ctx).await?;
         tokio::task::spawn_blocking(move || cache::compute_properties(&ctx, token)).await?
     }
 
     /// Retrieves content properties from cache or computes them if not present in cache.
-    pub async fn remove_or_compute_properties(self, ctx: Ctx) -> ApiResult<CachedProperties> {
+    pub async fn remove_or_compute_properties(self, ctx: Context) -> ApiResult<CachedProperties> {
         let token = self.save(&ctx).await?;
         tokio::task::spawn_blocking(move || cache::remove_or_compute_properties(&ctx, token)).await?
     }

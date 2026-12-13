@@ -1,12 +1,11 @@
 use crate::admin::input::PostEditor;
 use crate::admin::{AdminResult, PRINT_INTERVAL, ProgressReporter, input};
 use crate::api::error::ApiResult;
-use crate::app::AppState;
+use crate::app::{AppState, Context};
 use crate::content::hash::{Checksum, PostHash};
 use crate::content::signature::SIGNATURE_VERSION;
 use crate::content::thumbnail::{ThumbnailCategory, ThumbnailType};
 use crate::content::{decode, hash, signature, thumbnail};
-use crate::extract::Ctx;
 use crate::model::post::{CompressedSignature, NewPostSignature, Post, PostTag};
 use crate::schema::{database_statistics, post, post_signature, post_tag};
 use crate::search::Builder;
@@ -411,14 +410,10 @@ fn regenerate_thumbnail_in_parallel(state: &AppState, post_id: i64, progress: &P
 }
 
 /// Applies tags to posts implied by their existing tags. Designed to operate in a parallel iterator.
-fn apply_implications_in_parallel(
-    Ctx(ctx, connection_pool): &Ctx,
-    post_id: i64,
-    progress: &ProgressReporter,
-) -> AdminResult<()> {
+fn apply_implications_in_parallel(ctx: &Context, post_id: i64, progress: &ProgressReporter) -> AdminResult<()> {
     admin::is_cancelled()?;
 
-    let mut conn = connection_pool.get_blocking()?;
+    let mut conn = ctx.connection_pool.get_blocking()?;
     let result = conn.transaction(|conn| -> ApiResult<()> {
         let Some(old_post): Option<Post> = post::table.find(post_id).first(conn).optional()? else {
             return Ok(()); // Post must have been deleted after starting task, skip
