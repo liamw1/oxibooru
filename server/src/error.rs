@@ -56,6 +56,7 @@ pub enum ErrorName {
     EmptyVideo,
     EndOfBlockResidualNonZeros,
     ExecutableFileBusy,
+    ExpiredToken,
     ExpressionFailsRegex,
     ExtensionRejection,
     FailedAlready,
@@ -335,6 +336,7 @@ pub enum ErrorName {
     UserEmailAlreadyExists,
     UserNameAlreadyExists,
     UsernamePasswordMismatch,
+    UsernameTokenMismatch,
     UserNotFound,
     Utf8ConversionError,
     ValueTooLong,
@@ -462,12 +464,14 @@ impl ErrorKind for base64::DecodeError {
 impl ErrorKind for crate::auth::header::AuthenticationError {
     fn kind(&self) -> ErrorName {
         match self {
+            Self::ExpiredToken => ErrorName::ExpiredToken,
             Self::FailedConnection(_) => ErrorName::FailedConnection,
             Self::FailedQuery(err) => err.kind(),
             Self::InvalidAuthType => ErrorName::InvalidAuthType,
             Self::InvalidEncoding(err) => err.kind(),
             Self::MalformedCredentials => ErrorName::MalformedCredentials,
             Self::UsernamePasswordMismatch => ErrorName::UsernamePasswordMismatch,
+            Self::UsernameTokenMismatch => ErrorName::UsernameTokenMismatch,
             Self::Utf8Conversion(_) => ErrorName::Utf8ConversionError,
         }
     }

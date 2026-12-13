@@ -41,12 +41,22 @@ pub const USER_TAG: &str = "User";
 pub struct ApiDoc;
 
 const AUTHENTICATION_DESCRIPTION: &str = r#"
-Authentication is achieved by means of [basic HTTP
-auth](https://en.wikipedia.org/wiki/Basic_access_authentication). For this
-reason, it is recommended to connect through HTTPS. There are no sessions, so
-every privileged request must be authenticated. Available privileges depend on
-the user's rank. The way how rank translates to privileges is defined in the
-server's configuration.
+Authentication is achieved by sending an API token with every privileged
+request. API tokens are created from the user's page in the web client, where
+they can also be revoked at any time. Tokens can be given an expiration time
+when they are created.
+
+The `Authorization` header uses the type `Token`, followed by the username and
+token joined by a colon and encoded as Base64. Because the token is sent with
+every request, it is recommended to connect through HTTPS.
+
+Example header for user1:token-is-more-secure
+```
+Authorization: Token dXNlcjE6dG9rZW4taXMtbW9yZS1zZWN1cmU=
+```
+
+Available privileges depend on the user's rank. The way how rank translates to
+privileges is defined in the server's configuration.
 
 It is recommended to add `?bump-login` GET parameter to the first request in a
 client "session" (where the definition of a session is up to the client), so

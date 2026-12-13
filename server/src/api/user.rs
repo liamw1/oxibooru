@@ -775,9 +775,10 @@ mod test {
                 .get_result(conn)
         };
 
+        let initial_session_count = session_count(&mut conn)?;
         session::create(&mut conn, user_id, SessionKind::Transient)?;
         session::create(&mut conn, user_id, SessionKind::Persistent)?;
-        assert_eq!(session_count(&mut conn)?, 2);
+        assert_eq!(session_count(&mut conn)?, initial_session_count + 2);
 
         let body = UserUpdateBody {
             version,
@@ -793,10 +794,11 @@ mod test {
         update_impl(ctx, SmallString::from(NAME), [Field::Name].into(), body).await?;
         assert_eq!(session_count(&mut conn)?, 0);
 
-        // Restore original password
+        // Restore original password and API session
         diesel::update(user::table.find(user_id))
             .set((user::password_hash.eq(password_hash), user::password_salt.eq(password_salt)))
             .execute(&mut conn)?;
+        create_test_sessions(&mut conn)?;
         Ok(())
     }
 

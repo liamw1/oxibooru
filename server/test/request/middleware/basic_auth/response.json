@@ -1,0 +1,5 @@
+{
+    "description": "Invalid authentication type",
+    "name": "InvalidAuthType",
+    "title": "Failed Authentication"
+}

@@ -32,7 +32,7 @@ pub async fn log_error(req: Request, next: Next) -> Response {
     response
 }
 
-/// Attempts to authorizes user by username/password.
+/// Attempts to authorizes user by username/token.
 pub async fn auth(State(state): State<AppState>, mut request: Request, next: Next) -> ApiResult<Response> {
     let auth_header = request.headers().get(AUTHORIZATION);
     let (client, client_user) = if let Some(auth_value) = auth_header {
@@ -144,26 +144,41 @@ async fn post_to_webhook(url: Url, snapshot: Arc<SnapshotInfo>) {
 #[cfg(test)]
 mod test {
     use crate::api::error::ApiResult;
-    use crate::auth::header;
+    use crate::auth::{header, session};
     use crate::test::*;
+    use crate::time::DateTime;
+    use base64::Engine;
+    use base64::prelude::BASE64_STANDARD;
     use serial_test::parallel;
 
     #[tokio::test]
     #[parallel]
     async fn unauthorized() -> ApiResult<()> {
         const QUERY: &str = "GET /comment/1";
+        const EXPIRED_TOKEN: &str = "expired_token";
 
-        let wrong_password = Some(header::basic_credentials_for("regular_user", "password123"));
-        verify_response_with_credentials(wrong_password, QUERY, "middleware/wrong_password").await?;
+        let mut conn = get_connection()?;
+        session::insert_test_session(&mut conn, 2, EXPIRED_TOKEN, Some(DateTime::test_date()))?;
 
-        let wrong_username_with_basic = Some(header::basic_credentials_for("mystery_man29", TEST_PASSWORD));
-        verify_response_with_credentials(wrong_username_with_basic, QUERY, "middleware/wrong_username_with_basic")
-            .await?;
+        let basic_auth = Some(format!("Basic {}", BASE64_STANDARD.encode("regular_user:password")));
+        verify_response_with_credentials(basic_auth, QUERY, "middleware/basic_auth").await?;
+
+        let wrong_username = Some(header::token_credentials_for("mystery_man29", &test_token("regular_user")));
+        verify_response_with_credentials(wrong_username, QUERY, "middleware/wrong_username").await?;
+
+        let username_token_mismatch = Some(header::token_credentials_for("regular_user", &test_token("moderator")));
+        verify_response_with_credentials(username_token_mismatch, QUERY, "middleware/username_token_mismatch").await?;
+
+        let wrong_token = Some(header::token_credentials_for("regular_user", "fake_token"));
+        verify_response_with_credentials(wrong_token, QUERY, "middleware/wrong_token").await?;
+
+        let expired_token = Some(header::token_credentials_for("regular_user", EXPIRED_TOKEN));
+        verify_response_with_credentials(expired_token, QUERY, "middleware/expired_token").await?;
 
         let missing_credentials = Some(String::new());
         verify_response_with_credentials(missing_credentials, QUERY, "middleware/missing_credentials").await?;
 
-        let unencoded_credentials = Some(format!("Basic regular_user:{TEST_PASSWORD}"));
+        let unencoded_credentials = Some(format!("Token regular_user:{}", test_token("regular_user")));
         verify_response_with_credentials(unencoded_credentials, QUERY, "middleware/unencoded_credentials").await
     }
 }

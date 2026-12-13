@@ -1,5 +1,7 @@
 use crate::auth::Client;
+use crate::auth::header::AuthenticationError;
 use crate::config::Config;
+use crate::content::hash::Checksum;
 use crate::model::enums::{AvatarStyle, SessionKind, UserRank};
 use crate::model::user::NewUserSession;
 use crate::resource::user::MicroUser;
@@ -67,24 +69,7 @@ pub fn revoke_all(conn: &mut PgConnection, user_id: i64) -> QueryResult<()> {
 
 pub fn authenticate(conn: &mut PgConnection, config: &Config, token: &str) -> QueryResult<Session> {
     let id = auth::hash_token(token);
-    let Some(row): Option<SessionRow> = user_session::table
-        .inner_join(user::table)
-        .select((
-            user::id,
-            user::name,
-            lower(user::name),
-            user::avatar_style,
-            user::rank,
-            user_session::kind,
-            user_session::creation_time,
-            user_session::expiration_time,
-            user_session::last_usage_time,
-        ))
-        .filter(user_session::id.eq(id))
-        .filter(user_session::kind.ne(SessionKind::Api))
-        .first(conn)
-        .optional()?
-    else {
+    let Some(row) = find(conn, &id, Lookup::Browser)? else {
         return Ok(Session::anon());
     };
 
@@ -93,19 +78,31 @@ pub fn authenticate(conn: &mut PgConnection, config: &Config, token: &str) -> Qu
         return Ok(Session::anon());
     }
 
-    let renew = now - row.last_usage_time >= RENEWAL_INTERVAL;
-    if renew {
-        diesel::update(user_session::table.find(id))
-            .set(user_session::last_usage_time.eq(now))
-            .execute(conn)?;
-        update::user::last_login_time(conn, row.user_id)?;
-    }
-
+    let renewed = row.renew(conn, &id, now)?;
     Ok(Session {
         client: Client::new(Some(row.user_id), row.rank),
         client_user: Some(MicroUser::new(config, row.name, &row.lowercase_name, row.avatar_style)),
-        refresh_cookie: renew && row.kind == SessionKind::Persistent,
+        refresh_cookie: renewed && row.kind == SessionKind::Persistent,
     })
+}
+
+pub fn authenticate_api(
+    conn: &mut PgConnection,
+    config: &Config,
+    username: &str,
+    token: &str,
+) -> Result<(Client, MicroUser), AuthenticationError> {
+    let id = auth::hash_token(token);
+    let row = find(conn, &id, Lookup::Api { username })?.ok_or(AuthenticationError::UsernameTokenMismatch)?;
+
+    let now = DateTime::now();
+    if row.is_expired(now) {
+        return Err(AuthenticationError::ExpiredToken);
+    }
+
+    row.renew(conn, &id, now)?;
+    let client_user = MicroUser::new(config, row.name, &row.lowercase_name, row.avatar_style);
+    Ok((Client::new(Some(row.user_id), row.rank), client_user))
 }
 
 pub fn cookie(config: &Config, token: String, kind: SessionKind) -> Cookie<'static> {
@@ -128,6 +125,25 @@ pub fn removal_cookie() -> Cookie<'static> {
     Cookie::build(SESSION_COOKIE).path("/").build() // TODO: Adjust to base URL
 }
 
+#[cfg(test)]
+pub fn insert_test_session(
+    conn: &mut PgConnection,
+    user_id: i64,
+    token: &str,
+    expiration_time: Option<DateTime>,
+) -> QueryResult<()> {
+    diesel::insert_into(user_session::table)
+        .values((
+            user_session::id.eq(auth::hash_token(token)),
+            user_session::user_id.eq(user_id),
+            user_session::kind.eq(SessionKind::Api),
+            user_session::expiration_time.eq(expiration_time),
+        ))
+        .on_conflict_do_nothing()
+        .execute(conn)?;
+    Ok(())
+}
+
 // TODO: Make these configurable
 const TRANSIENT_IDLE_LIFETIME: Duration = Duration::days(1);
 const PERSISTENT_IDLE_LIFETIME: Duration = Duration::days(30);
@@ -148,6 +164,20 @@ struct SessionRow {
 }
 
 impl SessionRow {
+    fn renew(&self, conn: &mut PgConnection, id: &Checksum, now: DateTime) -> QueryResult<bool> {
+        if now - self.last_usage_time < RENEWAL_INTERVAL {
+            return Ok(false);
+        }
+
+        diesel::update(user_session::table.find(id))
+            .set(user_session::last_usage_time.eq(now))
+            .execute(conn)?;
+        if self.kind != SessionKind::Api {
+            update::user::last_login_time(conn, self.user_id)?;
+        }
+        Ok(true)
+    }
+
     fn is_expired(&self, now: DateTime) -> bool {
         let idle_lifetime = match self.kind {
             SessionKind::Transient => TRANSIENT_IDLE_LIFETIME,
@@ -162,6 +192,37 @@ impl SessionRow {
         let max_expiration = self.creation_time + MAX_LIFETIME;
         now >= std::cmp::min(idle_expiration, max_expiration)
     }
+}
+
+#[derive(Clone, Copy)]
+enum Lookup<'a> {
+    Browser,
+    Api { username: &'a str },
+}
+
+fn find(conn: &mut PgConnection, id: &Checksum, lookup: Lookup) -> QueryResult<Option<SessionRow>> {
+    let mut query = user_session::table
+        .inner_join(user::table)
+        .select((
+            user::id,
+            user::name,
+            lower(user::name),
+            user::avatar_style,
+            user::rank,
+            user_session::kind,
+            user_session::creation_time,
+            user_session::expiration_time,
+            user_session::last_usage_time,
+        ))
+        .filter(user_session::id.eq(id))
+        .into_boxed();
+    query = match lookup {
+        Lookup::Browser => query.filter(user_session::kind.ne(SessionKind::Api)),
+        Lookup::Api { username } => query
+            .filter(user_session::kind.eq(SessionKind::Api))
+            .filter(user::name.eq(username)),
+    };
+    query.first(conn).optional()
 }
 
 fn delete_expired(conn: &mut PgConnection) -> QueryResult<()> {

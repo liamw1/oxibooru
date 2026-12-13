@@ -1,7 +1,7 @@
 use crate::admin::AdminResult;
 use crate::api::error::ApiResult;
 use crate::app::AppState;
-use crate::auth::header;
+use crate::auth::{header, session};
 use crate::config::Config;
 use crate::content::hash::{Checksum, Md5Checksum, PostHash};
 use crate::content::{decode, download, signature};
@@ -46,6 +46,17 @@ use tower_layer::Layer;
 pub const TEST_PASSWORD: &str = "test_password";
 pub const TEST_SALT: &str = "test_salt";
 pub const TEST_HASH: &str = "$argon2id$v=19$m=19456,t=2,p=1$dGVzdF9zYWx0$voqGcDZhS6JWiMJy9q12zBgrC6OTBKa9dL8k0O8gD4M";
+
+pub fn test_token(username: &str) -> String {
+    format!("{username}_token")
+}
+
+pub fn create_test_sessions(conn: &mut PgConnection) -> QueryResult<()> {
+    for (user_id, user) in (1..).zip(USERS) {
+        session::insert_test_session(conn, user_id, &test_token(user.name), None)?;
+    }
+    Ok(())
+}
 
 pub fn get_connection() -> Result<Connection, PoolError> {
     get_state().connection_pool.get_blocking()
@@ -106,7 +117,8 @@ pub async fn verify_response(request: &str, relative_path: &str) -> ApiResult<()
 
 pub async fn verify_response_with_user(user: UserRank, request: &str, relative_path: &str) -> ApiResult<()> {
     let credentials = (user != UserRank::Anonymous)
-        .then(|| header::basic_credentials_for(USERS[user as usize - 1].name, TEST_PASSWORD));
+        .then(|| USERS[user as usize - 1].name)
+        .map(|name| header::token_credentials_for(name, &test_token(name)));
     verify_response_with_credentials(credentials, request, relative_path).await
 }
 
@@ -607,6 +619,7 @@ fn create_posts(conn: &mut PgConnection, config: &Config) -> AdminResult<()> {
 fn populate_database(conn: &mut PgConnection, config: &Config) -> AdminResult<()> {
     // Create users
     USERS.insert_into(user::table).execute(conn)?;
+    create_test_sessions(conn)?;
 
     // Create tags and pools
     create_tag_categories(conn)?;
