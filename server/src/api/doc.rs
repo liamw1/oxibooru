@@ -12,7 +12,6 @@ pub const TAG_TAG: &str = "Tag";
 pub const TAG_CATEGORY_TAG: &str = "Tag-Category";
 pub const UPLOAD_TAG: &str = "Upload";
 pub const USER_TAG: &str = "User";
-pub const USER_TOKEN_TAG: &str = "User-Token";
 
 #[derive(OpenApi)]
 #[openapi(
@@ -29,9 +28,7 @@ pub const USER_TOKEN_TAG: &str = "User-Token";
         (name = TAG_CATEGORY_TAG, description = "Tag category API endpoints"),
         (name = UPLOAD_TAG, description = "Upload API endpoints"),
         (name = USER_TAG, description = "User API endpoints"),
-        (name = USER_TOKEN_TAG, description = "User token API endpoints"),
         (name = "Authentication", description = AUTHENTICATION_DESCRIPTION),
-        (name = "User-Token-Authentication", description = USER_TOKEN_AUTHENTICATION_DESCRIPTION),
         (name = "Basic-Requests", description = BASIC_REQUESTS_DESCRIPTION),
         (name = "File-Uploads", description = FILE_UPLOADS_DESCRIPTION),
         (name = "Field-Selection", description = FIELD_SELECTION_DESCRIPTION),
@@ -45,8 +42,7 @@ pub struct ApiDoc;
 
 const AUTHENTICATION_DESCRIPTION: &str = r#"
 Authentication is achieved by means of [basic HTTP
-auth](https://en.wikipedia.org/wiki/Basic_access_authentication) or through the
-use of [user token authentication](#User-Token-Authentication). For this
+auth](https://en.wikipedia.org/wiki/Basic_access_authentication). For this
 reason, it is recommended to connect through HTTPS. There are no sessions, so
 every privileged request must be authenticated. Available privileges depend on
 the user's rank. The way how rank translates to privileges is defined in the
@@ -56,24 +52,6 @@ It is recommended to add `?bump-login` GET parameter to the first request in a
 client "session" (where the definition of a session is up to the client), so
 that the user's last login time is kept up to date.
 "#;
-
-const USER_TOKEN_AUTHENTICATION_DESCRIPTION: &str = r"
-User token authentication works similarly to [basic HTTP
-auth](https://en.wikipedia.org/wiki/Basic_access_authentication). Because it
-operates similarly to ***basic HTTP auth*** it is still recommended to connect
-through HTTPS. The authorization header uses the type of `Token` and the
-username and token are encoded as Base64 and sent as the second parameter.
-
-Example header for user1:token-is-more-secure
-```
-Authorization: Token dXNlcjE6dG9rZW4taXMtbW9yZS1zZWN1cmU=
-```
-
-The benefit of token authentication is that beyond the initial login to acquire
-the first token, there is no need to transmit the user password in plaintext
-via basic auth. Additionally tokens can be revoked at anytime allowing a
-cleaner interface for isolating clients from user credentials.
-";
 
 const BASIC_REQUESTS_DESCRIPTION: &str = r"
 Every request must use `Content-Type: application/json` and `Accept:

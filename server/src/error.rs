@@ -36,7 +36,6 @@ pub enum ErrorName {
     DimensionMismatch,
     DimShiftTooLarge,
     DirectoryNotEmpty,
-    DisabledToken,
     DuplicatePost,
     EmailAddressInvalidDomain,
     EmailAddressInvalidInput,
@@ -57,7 +56,6 @@ pub enum ErrorName {
     EmptyVideo,
     EndOfBlockResidualNonZeros,
     ExecutableFileBusy,
-    ExpiredToken,
     ExpressionFailsRegex,
     ExtensionRejection,
     FailedAlready,
@@ -177,7 +175,6 @@ pub enum ErrorName {
     LfQuantFactorTooSmall,
     Lz77Disallowed,
     MalformedCredentials,
-    MalformedToken,
     MalformedValue,
     MatrixInversionFailed,
     MetaSqueezeRequiresInPlace,
@@ -338,9 +335,7 @@ pub enum ErrorName {
     UserEmailAlreadyExists,
     UserNameAlreadyExists,
     UsernamePasswordMismatch,
-    UsernameTokenMismatch,
     UserNotFound,
-    UserTokenNotFound,
     Utf8ConversionError,
     ValueTooLong,
     ValueTooShort,
@@ -467,16 +462,12 @@ impl ErrorKind for base64::DecodeError {
 impl ErrorKind for crate::auth::header::AuthenticationError {
     fn kind(&self) -> ErrorName {
         match self {
-            Self::DisabledToken => ErrorName::DisabledToken,
-            Self::ExpiredToken => ErrorName::ExpiredToken,
             Self::FailedConnection(_) => ErrorName::FailedConnection,
             Self::FailedQuery(err) => err.kind(),
             Self::InvalidAuthType => ErrorName::InvalidAuthType,
             Self::InvalidEncoding(err) => err.kind(),
             Self::MalformedCredentials => ErrorName::MalformedCredentials,
-            Self::MalformedToken(_) => ErrorName::MalformedToken,
             Self::UsernamePasswordMismatch => ErrorName::UsernamePasswordMismatch,
-            Self::UsernameTokenMismatch => ErrorName::UsernameTokenMismatch,
             Self::Utf8Conversion(_) => ErrorName::Utf8ConversionError,
         }
     }
@@ -509,7 +500,6 @@ impl ErrorKind for crate::model::enums::ResourceType {
             Self::Tag | Self::TagImplication | Self::TagSuggestion => ErrorName::TagNotFound,
             Self::TagCategory => ErrorName::TagCategoryNotFound,
             Self::User => ErrorName::UserNotFound,
-            Self::UserToken => ErrorName::UserTokenNotFound,
         }
     }
 }

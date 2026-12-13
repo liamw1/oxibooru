@@ -115,15 +115,6 @@ pub enum Action {
     UserDeleteAny,
     UserDeleteSelf,
 
-    UserTokenListAny,
-    UserTokenListSelf,
-    UserTokenCreateAny,
-    UserTokenCreateSelf,
-    UserTokenEditAny,
-    UserTokenEditSelf,
-    UserTokenDeleteAny,
-    UserTokenDeleteSelf,
-
     PostCreateAnonymous,
     PostCreateIdentified,
     PostList,

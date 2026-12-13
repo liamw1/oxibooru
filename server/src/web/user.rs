@@ -32,7 +32,6 @@ pub fn routes(upload_limit: DefaultBodyLimit) -> Router<AppState> {
         .route("/users", routing::get(list))
         .route("/user/{name}", routing::get(summary_tab))
         .route("/user/{name}/edit", routing::get(edit_tab))
-        .route("/user/{name}/list-tokens", routing::get(tokens_tab))
         .route("/user/{name}/delete", routing::get(delete_tab).post(delete_submit))
         .merge(upload_capable_routes)
 }
@@ -51,7 +50,6 @@ const SUMMARY_FIELDS: [Field; 10] = [
     Field::DislikedPostCount,
     Field::FavoritePostCount,
 ];
-const RANK_FIELDS: [Field; 2] = [Field::Name, Field::Rank];
 const EDIT_FIELDS: [Field; 6] = [
     Field::Version,
     Field::Name,
@@ -69,7 +67,6 @@ const DELETED_MESSAGE: &str = "Account deleted.";
 enum UserTab {
     Summary,
     Edit,
-    Tokens,
     Delete,
 }
 
@@ -302,23 +299,6 @@ async fn edit_submit(
             let page_info = UserPage::with(ctx, UserTab::Edit, form, rank, Message::Error(err));
             render_edit(page_info, hx, jar)
         }
-    }
-}
-
-#[derive(Deref, Template)]
-#[template(path = "pages/user/tokens.html")]
-struct TokensPageTemplate(UserPage<UserInfo>);
-
-#[derive(Deref, Template)]
-#[template(path = "pages/user/tokens.html", block = "user")]
-struct TokensFragmentTemplate(UserPage<UserInfo>);
-
-async fn tokens_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
-    let page_info = UserPage::new(ctx, path, UserTab::Tokens, RANK_FIELDS.into()).await?;
-    if hx.full_page() {
-        TokensPageTemplate(page_info).into_html()
-    } else {
-        TokensFragmentTemplate(page_info).into_html()
     }
 }
 

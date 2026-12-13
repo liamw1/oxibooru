@@ -18,12 +18,12 @@ use crate::model::post::{
 };
 use crate::model::tag::{NewTag, NewTagName, TagImplication, TagSuggestion};
 use crate::model::tag_category::NewTagCategory;
-use crate::model::user::{NewUser, NewUserToken};
+use crate::model::user::NewUser;
 use crate::schema::{
     comment, comment_score, pool, pool_category, pool_category_statistics, pool_name, pool_post, pool_statistics, post,
     post_favorite, post_feature, post_note, post_relation, post_score, post_signature, post_statistics, post_tag,
     snapshot, tag, tag_category, tag_category_statistics, tag_implication, tag_name, tag_statistics, tag_suggestion,
-    user, user_token,
+    user,
 };
 use crate::string::SmallString;
 use crate::time::DateTime;
@@ -42,14 +42,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use tower_http::normalize_path::NormalizePathLayer;
 use tower_layer::Layer;
-use uuid::Uuid;
 
 pub const TEST_PASSWORD: &str = "test_password";
 pub const TEST_SALT: &str = "test_salt";
 pub const TEST_HASH: &str = "$argon2id$v=19$m=19456,t=2,p=1$dGVzdF9zYWx0$voqGcDZhS6JWiMJy9q12zBgrC6OTBKa9dL8k0O8gD4M";
-pub const TEST_TOKEN: Uuid = uuid::uuid!("67e55044-10b1-426f-9247-bb680e5fe0c8");
-pub const EXPIRED_TOKEN: Uuid = uuid::uuid!("b7188ca3-1391-4abf-bfc1-7d7dfad7d161");
-pub const DISABLED_TOKEN: Uuid = uuid::uuid!("86c5b652-7c9c-4846-8ae3-5ec236f57c4e");
 
 pub fn get_connection() -> Result<Connection, PoolError> {
     get_state().connection_pool.get_blocking()
@@ -200,30 +196,6 @@ const USERS: &[NewUser] = &[
     new_user("power_user", Some("example@hotmail.com"), UserRank::Power),
     new_user("moderator", None, UserRank::Moderator),
     new_user("administrator", None, UserRank::Administrator),
-];
-
-const USER_TOKENS: &[NewUserToken] = &[
-    NewUserToken {
-        id: TEST_TOKEN,
-        user_id: 5,
-        note: Some("This is a test token"),
-        enabled: true,
-        expiration_time: None,
-    },
-    NewUserToken {
-        id: EXPIRED_TOKEN,
-        user_id: 2,
-        note: Some("This is an expired token"),
-        enabled: true,
-        expiration_time: Some(DateTime::test_date()),
-    },
-    NewUserToken {
-        id: DISABLED_TOKEN,
-        user_id: 2,
-        note: Some("This is a disabled token"),
-        enabled: false,
-        expiration_time: None,
-    },
 ];
 
 const POOL_CATEGORY_NAMES: &[&str] = &["Setting", "Style"];
@@ -635,9 +607,6 @@ fn create_posts(conn: &mut PgConnection, config: &Config) -> AdminResult<()> {
 fn populate_database(conn: &mut PgConnection, config: &Config) -> AdminResult<()> {
     // Create users
     USERS.insert_into(user::table).execute(conn)?;
-
-    // Create user tokens
-    USER_TOKENS.insert_into(user_token::table).execute(conn)?;
 
     // Create tags and pools
     create_tag_categories(conn)?;

@@ -32,7 +32,7 @@ pub async fn log_error(req: Request, next: Next) -> Response {
     response
 }
 
-/// Attempts to authorizes user by either username/password or user token.
+/// Attempts to authorizes user by username/password.
 pub async fn auth(State(state): State<AppState>, mut request: Request, next: Next) -> ApiResult<Response> {
     let auth_header = request.headers().get(AUTHORIZATION);
     let (client, client_user) = if let Some(auth_value) = auth_header {
@@ -147,13 +147,11 @@ mod test {
     use crate::auth::header;
     use crate::test::*;
     use serial_test::parallel;
-    use uuid::{Uuid, uuid};
 
     #[tokio::test]
     #[parallel]
     async fn unauthorized() -> ApiResult<()> {
         const QUERY: &str = "GET /comment/1";
-        const FAKE_TOKEN: Uuid = uuid!("ef94b18f-3244-4394-a529-5ea86b6fde93");
 
         let wrong_password = Some(header::basic_credentials_for("regular_user", "password123"));
         verify_response_with_credentials(wrong_password, QUERY, "middleware/wrong_password").await?;
@@ -161,22 +159,6 @@ mod test {
         let wrong_username_with_basic = Some(header::basic_credentials_for("mystery_man29", TEST_PASSWORD));
         verify_response_with_credentials(wrong_username_with_basic, QUERY, "middleware/wrong_username_with_basic")
             .await?;
-
-        let wrong_username_with_token = Some(header::token_credentials_for("fake_user", TEST_TOKEN));
-        verify_response_with_credentials(wrong_username_with_token, QUERY, "middleware/wrong_username_with_token")
-            .await?;
-
-        let username_token_mismatch = Some(header::token_credentials_for("regular_user", TEST_TOKEN));
-        verify_response_with_credentials(username_token_mismatch, QUERY, "middleware/username_token_mismatch").await?;
-
-        let wrong_token = Some(header::token_credentials_for("regular_user", FAKE_TOKEN));
-        verify_response_with_credentials(wrong_token, QUERY, "middleware/wrong_token").await?;
-
-        let expired_token = Some(header::token_credentials_for("regular_user", EXPIRED_TOKEN));
-        verify_response_with_credentials(expired_token, QUERY, "middleware/expired_token").await?;
-
-        let disabled_token = Some(header::token_credentials_for("regular_user", DISABLED_TOKEN));
-        verify_response_with_credentials(disabled_token, QUERY, "middleware/disabled_token").await?;
 
         let missing_credentials = Some(String::new());
         verify_response_with_credentials(missing_credentials, QUERY, "middleware/missing_credentials").await?;

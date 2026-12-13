@@ -1,3 +1,5 @@
+DROP TABLE "user_token";
+
 CREATE TABLE "user_session" (
     "id" BYTEA PRIMARY KEY,
     "user_id" BIGINT NOT NULL REFERENCES "user" ON DELETE CASCADE,

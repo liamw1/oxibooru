@@ -1,12 +1,11 @@
 use crate::content::hash::Checksum;
 use crate::model::enums::{AvatarStyle, SessionKind, UserRank};
-use crate::schema::{password_reset, user, user_session, user_token};
-use crate::string::{LargeString, SecretString, SmallString};
+use crate::schema::{password_reset, user, user_session};
+use crate::string::{SecretString, SmallString};
 use crate::time::DateTime;
 use diesel::pg::Pg;
-use diesel::{AsChangeset, Associations, Identifiable, Insertable, Queryable, Selectable};
+use diesel::{Identifiable, Insertable, Queryable, Selectable};
 use std::option::Option;
-use uuid::Uuid;
 
 #[derive(Insertable)]
 #[diesel(table_name = user)]
@@ -41,17 +40,6 @@ pub struct User {
 }
 
 #[derive(Insertable)]
-#[diesel(table_name = user_token)]
-#[diesel(check_for_backend(Pg))]
-pub struct NewUserToken<'a> {
-    pub id: Uuid,
-    pub user_id: i64,
-    pub note: Option<&'a str>,
-    pub enabled: bool,
-    pub expiration_time: Option<DateTime>,
-}
-
-#[derive(Insertable)]
 #[diesel(table_name = user_session)]
 #[diesel(check_for_backend(Pg))]
 pub struct NewUserSession {
@@ -66,20 +54,4 @@ pub struct NewUserSession {
 pub struct NewPasswordReset {
     pub id: Checksum,
     pub user_id: i64,
-}
-
-#[derive(AsChangeset, Associations, Identifiable, Queryable, Selectable)]
-#[diesel(treat_none_as_null = true)]
-#[diesel(belongs_to(User))]
-#[diesel(table_name = user_token)]
-#[diesel(check_for_backend(Pg))]
-pub struct UserToken {
-    pub id: Uuid,
-    pub user_id: i64,
-    pub note: LargeString,
-    pub enabled: bool,
-    pub expiration_time: Option<DateTime>,
-    pub creation_time: DateTime,
-    pub last_edit_time: DateTime,
-    pub last_usage_time: DateTime,
 }

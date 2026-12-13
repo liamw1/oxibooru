@@ -1,24 +1,18 @@
 use crate::app::AppState;
 use crate::auth::{self, Client};
 use crate::resource::user::MicroUser;
-use crate::schema::{user, user_token};
+use crate::schema::user;
 use crate::string::{SmallString, lower};
-use crate::time::DateTime;
 use base64::prelude::BASE64_STANDARD;
 use base64::{DecodeError, Engine};
 use diesel::{ExpressionMethods, OptionalExtension, QueryDsl, RunQueryDsl};
 use std::str::Utf8Error;
 use std::sync::Arc;
 use thiserror::Error;
-use uuid::Uuid;
 
 #[derive(Debug, Error)]
 #[error(transparent)]
 pub enum AuthenticationError {
-    #[error("Token has been disabled")]
-    DisabledToken,
-    #[error("Token has expired")]
-    ExpiredToken,
     FailedConnection(#[from] diesel::r2d2::PoolError),
     FailedQuery(#[from] diesel::result::Error),
     #[error("Invalid authentication type")]
@@ -26,11 +20,8 @@ pub enum AuthenticationError {
     InvalidEncoding(#[from] DecodeError),
     #[error("Authentication credentials are malformed")]
     MalformedCredentials,
-    MalformedToken(#[from] uuid::Error),
     #[error("Invalid username and password combination")]
     UsernamePasswordMismatch,
-    #[error("Invalid username and token combination")]
-    UsernameTokenMismatch,
     Utf8Conversion(#[from] Utf8Error),
 }
 
@@ -43,7 +34,6 @@ pub async fn authenticate_user(
     let (auth_type, credentials) = auth.split_once(' ').ok_or(AuthenticationError::MalformedCredentials)?;
     match auth_type {
         "Basic" => basic_access_authentication(state, credentials).await,
-        "Token" => token_authentication(state, credentials).await,
         _ => Err(AuthenticationError::InvalidAuthType),
     }
 }
@@ -52,12 +42,6 @@ pub async fn authenticate_user(
 pub fn basic_credentials_for(username: &str, password: &str) -> String {
     let credentials = format!("{username}:{password}");
     format!("Basic {}", BASE64_STANDARD.encode(credentials))
-}
-
-#[cfg(test)]
-pub fn token_credentials_for(username: &str, token: Uuid) -> String {
-    let credentials = format!("{username}:{token}");
-    format!("Token {}", BASE64_STANDARD.encode(credentials))
 }
 
 /// `credentials` are sent base64 encoded, so this function decodes them to utf-8.
@@ -104,48 +88,4 @@ async fn basic_access_authentication(
     })
     .await
     .unwrap()
-}
-
-/// Checks that the given `credentials` are of the form "username:token"
-/// and that the username/token combination is valid and non-expired.
-async fn token_authentication(
-    state: &AppState,
-    credentials: &str,
-) -> Result<(Client, Option<MicroUser>), AuthenticationError> {
-    let (username, unparsed_token) = decode_credentials(credentials)?;
-    let token = Uuid::parse_str(&unparsed_token)?;
-    let mut conn = state.connection_pool.get().await?;
-
-    let (user_id, name, lowercase_name, avatar_style, rank, enabled, expiration): (
-        _,
-        _,
-        SmallString,
-        _,
-        _,
-        bool,
-        Option<DateTime>,
-    ) = user_token::table
-        .inner_join(user::table)
-        .select((
-            user::id,
-            user::name,
-            lower(user::name),
-            user::avatar_style,
-            user::rank,
-            user_token::enabled,
-            user_token::expiration_time,
-        ))
-        .filter(user::name.eq(username))
-        .filter(user_token::id.eq(token))
-        .first(conn.as_mut())
-        .optional()?
-        .ok_or(AuthenticationError::UsernameTokenMismatch)?;
-    if !enabled {
-        Err(AuthenticationError::DisabledToken)
-    } else if expiration.is_some_and(|expiration_time| DateTime::now() > expiration_time) {
-        Err(AuthenticationError::ExpiredToken)
-    } else {
-        let client_user = MicroUser::new(&state.config, name, &lowercase_name, avatar_style);
-        Ok((Client::new(Some(user_id), rank), Some(client_user)))
-    }
 }

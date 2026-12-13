@@ -66,51 +66,6 @@
     clear: both;
 }
 
-#user #user-tokens .token-flex-container {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    padding-bottom: .5em;
-}
-
-#user #user-tokens .token-flex-container .full-width {
-    width: 100%;
-}
-
-#user #user-tokens .token-flex-container .token-flex-row {
-    display: flex;
-    flex-direction: row;
-    justify-content: space-between;
-    padding: .2em;
-}
-
-#user #user-tokens .token-flex-container .token-flex-row .no-wrap {
-    white-space: nowrap;
-}
-
-#user #user-tokens .token-flex-container .token-flex-row .token-input {
-    min-height: 2em;
-    line-height: 2em;
-    text-align: center;
-}
-
-#user #user-tokens .token-flex-container .token-flex-column {
-    display: flex;
-    flex-direction: column;
-}
-
-#user #user-tokens .token-flex-container .token-flex-labels {
-    padding-right: .5em;
-}
-
-#user #user-tokens .token-flex-container hr {
-    border-top: 3px solid var(--active-tab-background-color);
-}
-
-#user #user-tokens form {
-    width: 100%;
-}
-
 #user #user-delete form {
     width: 100%;
 }

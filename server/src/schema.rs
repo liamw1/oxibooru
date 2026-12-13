@@ -306,20 +306,6 @@ diesel::table! {
     }
 }
 
-diesel::table! {
-    user_token (id) {
-        id -> Uuid,
-        user_id -> Int8,
-        #[max_length = 128]
-        note -> Varchar,
-        enabled -> Bool,
-        expiration_time -> Nullable<Timestamptz>,
-        creation_time -> Timestamptz,
-        last_edit_time -> Timestamptz,
-        last_usage_time -> Timestamptz,
-    }
-}
-
 diesel::joinable!(comment -> post (post_id));
 diesel::joinable!(comment -> user (user_id));
 diesel::joinable!(comment_score -> comment (comment_id));
@@ -351,7 +337,6 @@ diesel::joinable!(tag_name -> tag (tag_id));
 diesel::joinable!(tag_statistics -> tag (tag_id));
 diesel::joinable!(user_session -> user (user_id));
 diesel::joinable!(user_statistics -> user (user_id));
-diesel::joinable!(user_token -> user (user_id));
 
 diesel::allow_tables_to_appear_in_same_query!(
     comment,
@@ -385,5 +370,4 @@ diesel::allow_tables_to_appear_in_same_query!(
     user,
     user_session,
     user_statistics,
-    user_token,
 );

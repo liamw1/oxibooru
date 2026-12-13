@@ -113,15 +113,6 @@ user_edit_self_rank        = "moderator" # One can't promote themselves or anyon
 user_delete_any            = "administrator"
 user_delete_self           = "regular"
 
-user_token_list_any        = "administrator"
-user_token_list_self       = "regular"
-user_token_create_any      = "administrator"
-user_token_create_self     = "regular"
-user_token_edit_any        = "administrator"
-user_token_edit_self       = "regular"
-user_token_delete_any      = "administrator"
-user_token_delete_self     = "regular"
-
 post_create_anonymous      = "regular"
 post_create_identified     = "regular"
 post_list                  = "anonymous"
