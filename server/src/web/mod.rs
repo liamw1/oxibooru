@@ -96,6 +96,10 @@ pub fn post_edit_url<T: Serialize>(post_id: i64, params: &T) -> Result<String, U
     url(&base, params)
 }
 
+pub fn post_social_url<T: Serialize>(post_id: impl Borrow<i64>, params: &T) -> Result<String, UrlSerializeError> {
+    url(&format!("post/{}/social", post_id.borrow()), params)
+}
+
 pub fn pool_url(name: &str) -> String {
     let encoded_name = percent_encoding::utf8_percent_encode(name, NON_ALPHANUMERIC);
     format!("pool/{encoded_name}")

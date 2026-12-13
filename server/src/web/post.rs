@@ -2,7 +2,7 @@ use crate::api::error::ApiResult;
 use crate::api::post::PostNeighbors;
 use crate::app::AppState;
 use crate::config::Action;
-use crate::extract::{Ctx, Form, HxRequest, Json, JsonOrMultipart, Offset, Path, Query, ResourceParams};
+use crate::extract::{Ctx, Form, HxRequest, Json, JsonOrMultipart, Offset, Path, Query, RatingBody, ResourceParams};
 use crate::model::enums::{PostFlag, PostSafety, PostType, Rating};
 use crate::resource::comment::CommentInfo;
 use crate::resource::field::Mask;
@@ -13,7 +13,8 @@ use crate::string::LargeString;
 use crate::web::comment::{CommentState, EditTab, Location, NewDraft};
 use crate::web::cookie::safety::SafetyFilter;
 use crate::web::form::post::{
-    EditMode, EditPathForm, Focus, MergePathForm, MergeSearchPathForm, Operation, SafetyToggleForm, Side,
+    EditMode, EditPathForm, Focus, MergePathForm, MergeSearchPathForm, Operation, SafetyToggleForm, Side, SocialForm,
+    SocialOperation,
 };
 use crate::web::form::{self, FormField, MultipartForm};
 use crate::web::pager::{Page, Pager};
@@ -53,6 +54,7 @@ pub fn routes(upload_limit: DefaultBodyLimit) -> Router<AppState> {
         .route("/posts/safety", routing::post(toggle_safety))
         .route("/post/{post_id}", routing::get(view))
         .route("/post/{post_id}/edit", routing::get(edit))
+        .route("/post/{post_id}/social", routing::post(social))
         .route("/post/{post_id}/merge", routing::get(merge).post(merge_submit))
         .route("/post/{post_id}/merge/search", routing::post(merge_search))
         .merge(upload_capable_routes)
@@ -108,6 +110,14 @@ const VIEW_FIELDS: [Field; 25] = [
     Field::Relations,
     Field::Pools,
     Field::Notes,
+    Field::Score,
+    Field::OwnScore,
+    Field::OwnFavorite,
+    Field::FavoriteCount,
+];
+
+const SOCIAL_FIELDS: [Field; 5] = [
+    Field::Id,
     Field::Score,
     Field::OwnScore,
     Field::OwnFavorite,
@@ -336,6 +346,40 @@ async fn view(ctx: Ctx, path: Path<i64>, Query(params): Query<MainParams>, hx: H
     } else {
         let post = get_post(ctx.clone(), path, &params, VIEW_FIELDS.into()).await?;
         ViewFragmentTemplate { ctx, post, params }.into_html()
+    }
+}
+
+#[derive(Template)]
+#[template(path = "pages/post/view.html", block = "social")]
+struct SocialFragmentTemplate {
+    ctx: Ctx,
+    post: PostInfo,
+    params: MainParams,
+}
+
+async fn social(
+    ctx: Ctx,
+    path: Path<i64>,
+    Query(params): Query<MainParams>,
+    hx: HxRequest,
+    jar: CookieJar,
+    Form(form): Form<SocialForm>,
+) -> WebResult<Response> {
+    let fields = Query(SOCIAL_FIELDS.into());
+    let rating = |score| Json(RatingBody { score });
+    let Json(post) = match form.operation {
+        SocialOperation::Like => api::post::rate(ctx.clone(), path, fields, rating(Rating::Like)).await?,
+        SocialOperation::Dislike => api::post::rate(ctx.clone(), path, fields, rating(Rating::Dislike)).await?,
+        SocialOperation::Unrate => api::post::rate(ctx.clone(), path, fields, rating(Rating::None)).await?,
+        SocialOperation::Favorite => api::post::favorite(ctx.clone(), path, fields).await?,
+        SocialOperation::Unfavorite => api::post::unfavorite(ctx.clone(), path, fields).await?,
+    };
+
+    if hx.htmx() {
+        SocialFragmentTemplate { ctx, post, params }.into_response()
+    } else {
+        let url = format!("/{}", post.url(Mode::View, &params)?);
+        Ok(web::redirect(&url, hx, jar))
     }
 }
 

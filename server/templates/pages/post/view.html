@@ -59,29 +59,36 @@
         </section>
         {% endif %}
 
-        <section class="social">
+        {% block social %}
+        {%- let social_url = web::post_social_url(post.id()?, params)? -%}
+        {%- let own_score = post.own_score()? -%}
+        {%- let own_favorite = post.own_favorite()? -%}
+        <form class="social" method="post" action="{{ social_url }}" hx-post="{{ social_url }}" hx-target="this"
+            hx-swap="outerHTML">
             <div class="score-container">
-                <a class="upvote">
-                    <i class="fa fa-thumbs{% if post.own_score()? != Rating::Like %}-o{% endif %}-up"></i>
-                    <span class="vim-nav-hint">upvote</span>
-                    <span class="vim-nav-hint">like</span>
-                </a>
+                <button class="link upvote" name="operation"
+                    value="{% if own_score == Rating::Like %}unrate{% else %}like{% endif %}" {% if
+                    !ctx.has_privilege(Action::PostScore) %} disabled {% endif %}>
+                    <i class="fa fa-thumbs{% if own_score != Rating::Like %}-o{% endif %}-up"></i>
+                </button>
                 <span class="value">{{ post.score()? }}</span>
-                <a class="downvote">
-                    <i class="fa fa-thumbs{% if post.own_score()? != Rating::Dislike %}-o{% endif %}-down"></i>
-                    <span class="vim-nav-hint">downvote</span>
-                    <span class="vim-nav-hint">dislike</span>
-                </a>
+                <button class="link downvote" name="operation"
+                    value="{% if own_score == Rating::Dislike %}unrate{% else %}dislike{% endif %}" {% if
+                    !ctx.has_privilege(Action::PostScore) %} disabled {% endif %}>
+                    <i class="fa fa-thumbs{% if own_score != Rating::Dislike %}-o{% endif %}-down"></i>
+                </button>
             </div>
 
             <div class="fav-container">
-                <a class="add-favorite">
-                    <i class="fa fa-heart{% if !post.own_favorite()? %}-o{% endif %}"></i>
-                    <span class="vim-nav-hint">add to favorites</span>
-                </a>
+                <button class="link add-favorite" name="operation"
+                    value="{% if own_favorite %}unfavorite{% else %}favorite{% endif %}" {% if
+                    !ctx.has_privilege(Action::PostFavorite) %} disabled {% endif %}>
+                    <i class="fa fa-heart{% if !own_favorite %}-o{% endif %}"></i>
+                </button>
                 <span class="value">{{ post.favorite_count()? }}</span>
             </div>
-        </section>
+        </form>
+        {% endblock %}
     </article>
 
     {% if !post.relations()?.is_empty() %}

@@ -446,6 +446,9 @@ button.link:disabled {
 
 button.link:focus {
     border: 0;
+}
+
+button.link:focus-visible {
     outline: 2px solid var(--main-color);
 }
 

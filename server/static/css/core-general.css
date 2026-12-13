@@ -88,11 +88,6 @@ a:focus {
     outline: 2px solid var(--main-color);
 }
 
-a .vim-nav-hint {
-    position: absolute;
-    visibility: hidden;
-}
-
 .darktheme a.inactive {
     color: var(--inactive-link-color-darktheme);
 }

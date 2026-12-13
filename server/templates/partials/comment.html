@@ -57,14 +57,10 @@
                 <div class="score-container">
                     <a class="upvote">
                         <i class="fa fa-thumbs{% if comment.own_score()? != Rating::Like %}-o{% endif %}-up"></i>
-                        <span class="vim-nav-hint">upvote</span>
-                        <span class="vim-nav-hint">like</span>
                     </a>
                     <span class="value">{{ comment.score()? }}</span>
                     <a class="downvote">
                         <i class="fa fa-thumbs{% if comment.own_score()? != Rating::Dislike %}-o{% endif %}-down"></i>
-                        <span class="vim-nav-hint">downvote</span>
-                        <span class="vim-nav-hint">dislike</span>
                     </a>
                 </div>
                 {%- endif -%}

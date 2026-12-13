@@ -75,6 +75,21 @@ impl<'de> Deserialize<'de> for Operation {
     }
 }
 
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SocialOperation {
+    Like,
+    Dislike,
+    Unrate,
+    Favorite,
+    Unfavorite,
+}
+
+#[derive(Deserialize)]
+pub struct SocialForm {
+    pub operation: SocialOperation,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct SafetyToggleForm {
