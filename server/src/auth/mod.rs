@@ -32,8 +32,8 @@ impl Client {
     }
 }
 
-fn generate_token() -> String {
-    let mut bytes = [0; 32];
+pub fn random_token<const N: usize>() -> String {
+    let mut bytes = [0; N];
     OsRng.fill_bytes(&mut bytes);
     URL_SAFE_NO_PAD.encode(bytes)
 }

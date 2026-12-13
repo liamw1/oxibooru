@@ -18,7 +18,7 @@ pub fn create_token(conn: &mut PgConnection, user_id: i64) -> QueryResult<Option
     }
     diesel::delete(password_reset::table.filter(password_reset::user_id.eq(user_id))).execute(conn)?;
 
-    let token = auth::generate_token();
+    let token = auth::random_token::<32>();
     NewPasswordReset {
         id: auth::hash_token(&token),
         user_id,

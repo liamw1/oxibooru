@@ -10,6 +10,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use std::borrow::{Borrow, Cow};
 use std::fmt::{Display, Formatter};
 use std::ops::Deref;
+use std::path::Path;
 use std::str::FromStr;
 use std::sync::Arc;
 use utoipa::ToSchema;
@@ -114,16 +115,28 @@ impl FromSql<Citext, Pg> for SecretString {
 #[schema(value_type = String, description = "")]
 pub struct SmallString(CompactString);
 
+impl SmallString {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 impl Deref for SmallString {
     type Target = str;
     fn deref(&self) -> &Self::Target {
-        &self.0
+        self.as_str()
+    }
+}
+
+impl AsRef<Path> for SmallString {
+    fn as_ref(&self) -> &Path {
+        Path::new(self.as_str())
     }
 }
 
 impl Borrow<str> for SmallString {
     fn borrow(&self) -> &str {
-        &self.0
+        self.as_str()
     }
 }
 
@@ -143,6 +156,12 @@ impl From<&str> for SmallString {
 impl From<i64> for SmallString {
     fn from(value: i64) -> Self {
         Self(value.to_compact_string())
+    }
+}
+
+impl From<CompactString> for SmallString {
+    fn from(value: CompactString) -> Self {
+        Self(value)
     }
 }
 
@@ -190,10 +209,16 @@ impl JoinExt for Vec<SmallString> {
 #[schema(value_type = String, description = "")]
 pub struct LargeString(Arc<str>);
 
+impl LargeString {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 impl Deref for LargeString {
     type Target = str;
     fn deref(&self) -> &Self::Target {
-        &self.0
+        self.as_str()
     }
 }
 

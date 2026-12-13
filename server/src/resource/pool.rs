@@ -97,7 +97,7 @@ pub struct PoolInfo {
 
 impl PoolInfo {
     pub fn primary_name(&self) -> Result<&str, NotRequested> {
-        self.names().map(|names| names[0].as_ref())
+        self.names().map(|names| names[0].as_str())
     }
 
     pub fn url(&self) -> Result<String, NotRequested> {

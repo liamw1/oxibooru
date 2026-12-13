@@ -1,10 +1,13 @@
 use crate::api::error::{ApiError, ApiResult};
+use crate::auth;
 use crate::config::Config;
 use crate::filesystem::{self, Directory};
 use crate::model::enums::MimeType;
+use crate::string::SmallString;
 use axum::body::Bytes;
 use axum::extract::multipart::Multipart;
 use axum::extract::rejection::{JsonRejection, MissingJsonContentType};
+use compact_str::format_compact;
 use mime::{APPLICATION, JSON, Mime};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::fmt::{Display, Formatter};
@@ -12,20 +15,19 @@ use std::path::PathBuf;
 use std::str::FromStr;
 use strum::IntoStaticStr;
 use tracing::warn;
-use uuid::Uuid;
 
 /// A token that represents a file that's been streamed to disk during upload.
 #[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(transparent)]
 pub struct UploadToken {
-    token: String,
+    token: SmallString,
     #[serde(skip)]
     mime_type: MimeType,
 }
 
 impl UploadToken {
     pub fn new(mime_type: MimeType) -> Self {
-        let token = format!("{}.{}", Uuid::new_v4(), mime_type.extension());
+        let token = format_compact!("{}.{}", auth::random_token::<12>(), mime_type.extension()).into();
         Self { token, mime_type }
     }
 
@@ -46,12 +48,12 @@ impl Display for UploadToken {
 
 impl<'de> Deserialize<'de> for UploadToken {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let token = String::deserialize(deserializer)?;
+        let token = SmallString::deserialize(deserializer)?;
         if token.contains('/') || token.contains('\\') || token.contains(':') {
             return Err(serde::de::Error::custom("invalid upload token"));
         }
 
-        let (_uuid, extension) = token.rsplit_once('.').unwrap_or((&token, ""));
+        let (_, extension) = token.rsplit_once('.').unwrap_or((&token, ""));
         let mime_type = MimeType::from_extension(extension).map_err(serde::de::Error::custom)?;
         Ok(Self { token, mime_type })
     }

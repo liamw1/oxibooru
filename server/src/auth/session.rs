@@ -36,7 +36,7 @@ pub fn create(conn: &mut PgConnection, user_id: i64, kind: SessionKind) -> Query
     delete_expired(conn)?;
     update::user::last_login_time(conn, user_id)?;
 
-    let token = auth::generate_token();
+    let token = auth::random_token::<32>();
     NewUserSession {
         id: auth::hash_token(&token),
         user_id,
