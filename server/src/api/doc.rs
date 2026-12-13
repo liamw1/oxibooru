@@ -40,7 +40,7 @@ pub const USER_TAG: &str = "User";
 )]
 pub struct ApiDoc;
 
-const AUTHENTICATION_DESCRIPTION: &str = r#"
+const AUTHENTICATION_DESCRIPTION: &str = r"
 Authentication is achieved by sending an API token with every privileged
 request. API tokens are created from the user's page in the web client, where
 they can also be revoked at any time. Tokens can be given an expiration time
@@ -57,11 +57,7 @@ Authorization: Token dXNlcjE6dG9rZW4taXMtbW9yZS1zZWN1cmU=
 
 Available privileges depend on the user's rank. The way how rank translates to
 privileges is defined in the server's configuration.
-
-It is recommended to add `?bump-login` GET parameter to the first request in a
-client "session" (where the definition of a session is up to the client), so
-that the user's last login time is kept up to date.
-"#;
+";
 
 const BASIC_REQUESTS_DESCRIPTION: &str = r"
 Every request must use `Content-Type: application/json` and `Accept:

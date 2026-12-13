@@ -4,7 +4,6 @@ use crate::auth::{Client as AuthClient, header};
 use crate::resource::field::Mask;
 use crate::resource::snapshot::{Field, SnapshotInfo};
 use crate::schema::snapshot;
-use crate::update;
 use axum::extract::{Request, State};
 use axum::http::Method;
 use axum::http::header::AUTHORIZATION;
@@ -41,15 +40,6 @@ pub async fn auth(State(state): State<AppState>, mut request: Request, next: Nex
     } else {
         Ok((AuthClient::anon(), None))
     }?;
-
-    // If client is not anonymous and query contains "bump-login", update login time
-    if let Some(user_id) = client.id
-        && let Some(query) = request.uri().query()
-        && query.contains("bump-login")
-    {
-        let mut conn = state.connection_pool.get().await?;
-        update::user::last_login_time(conn.as_mut(), user_id)?;
-    }
 
     request.extensions_mut().insert(client);
     request.extensions_mut().insert(client_user);

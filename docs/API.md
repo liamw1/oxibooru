@@ -127,10 +127,6 @@ Authorization: Token dXNlcjE6dG9rZW4taXMtbW9yZS1zZWN1cmU=
 Available privileges depend on the user's rank. How rank translates to
 privileges is defined in the server's configuration.
 
-It is recommended to add `?bump-login` GET parameter to the first request in a
-client "session" (where the definition of a session is up to the client), so
-that the user's last login time is kept up to date.
-
 ### Basic requests
 
 Every request must use `Content-Type: application/json` and `Accept:
