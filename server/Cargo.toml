@@ -11,7 +11,7 @@ askama = "0.15.6"
 axum = { version = "0.8.4", features = ["multipart"] }
 axum-extra = { version = "0.12.6", features = ["cookie"] }
 base64 = "0.22.1"
-blake3 = { version = "1.5.5", features = ["traits-preview"] }
+blake3 = "1.5.5"
 compact_str = { version = "0.9.0", features = ["serde"] }
 config = { version = "0.15.18", default-features = false, features = ["toml"] }
 diesel = { version = "2.3.10", features = ["postgres", "r2d2", "time", "serde_json",
@@ -23,7 +23,6 @@ flate2 = "1.0.35"
 futures-core = "0.3.33"
 hayro = { version = "0.7.1", features = ["embed-fonts", "embed-cmaps"] }
 hex = "0.4.3"
-hmac = "0.13.0"
 image = { version = "0.25.5", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp", "rayon"] }
 infer = "0.22.0"
 jxl = "0.7.4"

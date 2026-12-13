@@ -19,7 +19,6 @@ pub mod comment;
 mod doc;
 pub mod error;
 pub mod info;
-mod legacy;
 pub mod middleware;
 pub mod password_reset;
 pub mod pool;
@@ -39,7 +38,6 @@ pub fn routes(state: AppState) -> OpenApiRouter {
     OpenApiRouter::with_openapi(ApiDoc::openapi())
         .merge(comment::routes())
         .merge(info::routes())
-        .merge(legacy::routes())
         .merge(password_reset::routes())
         .merge(pool::routes())
         .merge(pool_category::routes())
