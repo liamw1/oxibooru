@@ -6,6 +6,7 @@ use crate::auth::session::SESSION_COOKIE;
 use crate::auth::{password, session};
 use crate::config::{Action, RegexType};
 use crate::extract::{Ctx, Form, HxRequest, JsonOrMultipart, Query};
+use crate::model::enums::SessionKind;
 use crate::resource::user::Field;
 use crate::schema::user;
 use crate::string::{SecretString, SmallString};
@@ -91,10 +92,10 @@ async fn register_submit(
     let token = connection_pool
         .transaction(move |conn| {
             let user_id = user::table.select(user::id).filter(user::name.eq(&name)).first(conn)?;
-            session::create(conn, user_id, false)
+            session::create(conn, user_id, SessionKind::Transient)
         })
         .await?;
-    let jar = jar.add(session::cookie(&context.config, token, false));
+    let jar = jar.add(session::cookie(&context.config, token, SessionKind::Transient));
     Ok(web::redirect("/", hx, jar))
 }
 
@@ -156,10 +157,15 @@ async fn login_submit(ctx: Ctx, hx: HxRequest, jar: CookieJar, Form(form): Form<
     if let Some((user_id, _)) = user
         && is_valid
     {
+        let kind = if remember_user {
+            SessionKind::Persistent
+        } else {
+            SessionKind::Transient
+        };
         let token = connection_pool
-            .transaction(move |conn| session::create(conn, user_id, remember_user))
+            .transaction(move |conn| session::create(conn, user_id, kind))
             .await?;
-        let jar = jar.add(session::cookie(&context.config, token, remember_user));
+        let jar = jar.add(session::cookie(&context.config, token, kind));
         Ok(web::redirect(login::redirect_target(next.as_deref()), hx, jar))
     } else {
         LoginTemplate {

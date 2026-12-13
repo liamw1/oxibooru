@@ -1,6 +1,6 @@
 use crate::auth::Client;
 use crate::config::Config;
-use crate::model::enums::{AvatarStyle, UserRank};
+use crate::model::enums::{AvatarStyle, SessionKind, UserRank};
 use crate::model::user::NewUserSession;
 use crate::resource::user::MicroUser;
 use crate::schema::{user, user_session};
@@ -32,7 +32,7 @@ impl Session {
     }
 }
 
-pub fn create(conn: &mut PgConnection, user_id: i64, persistent: bool) -> QueryResult<String> {
+pub fn create(conn: &mut PgConnection, user_id: i64, kind: SessionKind) -> QueryResult<String> {
     delete_expired(conn)?;
     update::user::last_login_time(conn, user_id)?;
 
@@ -40,7 +40,7 @@ pub fn create(conn: &mut PgConnection, user_id: i64, persistent: bool) -> QueryR
     NewUserSession {
         id: auth::hash_token(&token),
         user_id,
-        persistent,
+        kind,
     }
     .insert_into(user_session::table)
     .execute(conn)?;
@@ -52,10 +52,10 @@ pub fn revoke(conn: &mut PgConnection, token: &str) -> QueryResult<()> {
     Ok(())
 }
 
-pub fn is_persistent(conn: &mut PgConnection, token: &str) -> QueryResult<Option<bool>> {
+pub fn kind(conn: &mut PgConnection, token: &str) -> QueryResult<Option<SessionKind>> {
     user_session::table
         .find(auth::hash_token(token))
-        .select(user_session::persistent)
+        .select(user_session::kind)
         .first(conn)
         .optional()
 }
@@ -75,11 +75,13 @@ pub fn authenticate(conn: &mut PgConnection, config: &Config, token: &str) -> Qu
             lower(user::name),
             user::avatar_style,
             user::rank,
-            user_session::persistent,
+            user_session::kind,
             user_session::creation_time,
+            user_session::expiration_time,
             user_session::last_usage_time,
         ))
         .filter(user_session::id.eq(id))
+        .filter(user_session::kind.ne(SessionKind::Api))
         .first(conn)
         .optional()?
     else {
@@ -87,7 +89,7 @@ pub fn authenticate(conn: &mut PgConnection, config: &Config, token: &str) -> Qu
     };
 
     let now = DateTime::now();
-    if now >= expiration_time(row.persistent, row.creation_time, row.last_usage_time) {
+    if row.is_expired(now) {
         return Ok(Session::anon());
     }
 
@@ -102,11 +104,11 @@ pub fn authenticate(conn: &mut PgConnection, config: &Config, token: &str) -> Qu
     Ok(Session {
         client: Client::new(Some(row.user_id), row.rank),
         client_user: Some(MicroUser::new(config, row.name, &row.lowercase_name, row.avatar_style)),
-        refresh_cookie: renew && row.persistent,
+        refresh_cookie: renew && row.kind == SessionKind::Persistent,
     })
 }
 
-pub fn cookie(config: &Config, token: String, persistent: bool) -> Cookie<'static> {
+pub fn cookie(config: &Config, token: String, kind: SessionKind) -> Cookie<'static> {
     let secure = config
         .domain
         .as_deref()
@@ -116,7 +118,7 @@ pub fn cookie(config: &Config, token: String, persistent: bool) -> Cookie<'stati
         .http_only(true)
         .secure(secure)
         .same_site(SameSite::Lax);
-    if persistent {
+    if kind == SessionKind::Persistent {
         cookie = cookie.max_age(PERSISTENT_IDLE_LIFETIME);
     }
     cookie.build()
@@ -139,32 +141,44 @@ struct SessionRow {
     lowercase_name: SmallString,
     avatar_style: AvatarStyle,
     rank: UserRank,
-    persistent: bool,
+    kind: SessionKind,
     creation_time: DateTime,
+    expiration_time: Option<DateTime>,
     last_usage_time: DateTime,
 }
 
-fn expiration_time(persistent: bool, creation_time: DateTime, last_usage_time: DateTime) -> DateTime {
-    let idle_lifetime = if persistent {
-        PERSISTENT_IDLE_LIFETIME
-    } else {
-        TRANSIENT_IDLE_LIFETIME
-    };
-    let idle_expiration = last_usage_time + idle_lifetime;
-    let max_expiration = creation_time + MAX_LIFETIME;
-    std::cmp::min(idle_expiration, max_expiration)
+impl SessionRow {
+    fn is_expired(&self, now: DateTime) -> bool {
+        let idle_lifetime = match self.kind {
+            SessionKind::Transient => TRANSIENT_IDLE_LIFETIME,
+            SessionKind::Persistent => PERSISTENT_IDLE_LIFETIME,
+            SessionKind::Api => {
+                return self
+                    .expiration_time
+                    .is_some_and(|expiration_time| now >= expiration_time);
+            }
+        };
+        let idle_expiration = self.last_usage_time + idle_lifetime;
+        let max_expiration = self.creation_time + MAX_LIFETIME;
+        now >= std::cmp::min(idle_expiration, max_expiration)
+    }
 }
 
 fn delete_expired(conn: &mut PgConnection) -> QueryResult<()> {
     let now = DateTime::now();
-    let past_max_lifetime = user_session::creation_time.le(now - MAX_LIFETIME);
-    let persistent_idle = user_session::persistent
-        .eq(true)
-        .and(user_session::last_usage_time.le(now - PERSISTENT_IDLE_LIFETIME));
-    let transient_idle = user_session::persistent
-        .eq(false)
+    let past_max_lifetime = user_session::kind
+        .ne(SessionKind::Api)
+        .and(user_session::creation_time.le(now - MAX_LIFETIME));
+    let transient_idle = user_session::kind
+        .eq(SessionKind::Transient)
         .and(user_session::last_usage_time.le(now - TRANSIENT_IDLE_LIFETIME));
-    diesel::delete(user_session::table.filter(past_max_lifetime.or(persistent_idle).or(transient_idle)))
-        .execute(conn)?;
+    let persistent_idle = user_session::kind
+        .eq(SessionKind::Persistent)
+        .and(user_session::last_usage_time.le(now - PERSISTENT_IDLE_LIFETIME));
+    let api_expired = user_session::kind
+        .eq(SessionKind::Api)
+        .and(user_session::expiration_time.le(now));
+    let expired = past_max_lifetime.or(transient_idle).or(persistent_idle).or(api_expired);
+    diesel::delete(user_session::table.filter(expired)).execute(conn)?;
     Ok(())
 }

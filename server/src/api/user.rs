@@ -581,7 +581,7 @@ mod test {
     use super::{Field, UserUpdateBody, update_impl};
     use crate::api::error::ApiResult;
     use crate::auth::{Client, session};
-    use crate::model::enums::{ResourceType, UserRank};
+    use crate::model::enums::{ResourceType, SessionKind, UserRank};
     use crate::model::user::User;
     use crate::schema::{database_statistics, user, user_session, user_statistics};
     use crate::search::user::Token;
@@ -775,8 +775,8 @@ mod test {
                 .get_result(conn)
         };
 
-        session::create(&mut conn, user_id, false)?;
-        session::create(&mut conn, user_id, true)?;
+        session::create(&mut conn, user_id, SessionKind::Transient)?;
+        session::create(&mut conn, user_id, SessionKind::Persistent)?;
         assert_eq!(session_count(&mut conn)?, 2);
 
         let body = UserUpdateBody {

@@ -1,5 +1,5 @@
 use crate::content::hash::Checksum;
-use crate::model::enums::{AvatarStyle, UserRank};
+use crate::model::enums::{AvatarStyle, SessionKind, UserRank};
 use crate::schema::{password_reset, user, user_session, user_token};
 use crate::string::{LargeString, SecretString, SmallString};
 use crate::time::DateTime;
@@ -57,7 +57,7 @@ pub struct NewUserToken<'a> {
 pub struct NewUserSession {
     pub id: Checksum,
     pub user_id: i64,
-    pub persistent: bool,
+    pub kind: SessionKind,
 }
 
 #[derive(Insertable)]

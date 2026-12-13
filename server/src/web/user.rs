@@ -3,7 +3,7 @@ use crate::app::AppState;
 use crate::auth::session::{self, SESSION_COOKIE};
 use crate::config::{Action, RegexType};
 use crate::extract::{Ctx, HxRequest, Json, JsonOrMultipart, Offset, Path, Query, ResourceParams};
-use crate::model::enums::{AvatarStyle, UserRank};
+use crate::model::enums::{AvatarStyle, SessionKind, UserRank};
 use crate::resource::field::Mask;
 use crate::resource::user::{Field, UserInfo};
 use crate::string::SmallString;
@@ -217,15 +217,15 @@ async fn edit_tab(ctx: Ctx, path: Path<SmallString>, hx: HxRequest, jar: CookieJ
     render_edit(page_info, hx, jar)
 }
 
-async fn session_persistence(ctx: &Ctx, jar: &CookieJar) -> ApiResult<bool> {
+async fn session_kind(ctx: &Ctx, jar: &CookieJar) -> ApiResult<SessionKind> {
     let Some(token) = jar.get(SESSION_COOKIE).map(|cookie| cookie.value().to_owned()) else {
-        return Ok(false);
+        return Ok(SessionKind::Transient);
     };
     let Ctx(_, connection_pool) = ctx;
     connection_pool
-        .transaction(move |conn| session::is_persistent(conn, &token))
+        .transaction(move |conn| session::kind(conn, &token))
         .await
-        .map(|persistent| persistent.unwrap_or(false))
+        .map(|kind| kind.unwrap_or(SessionKind::Transient))
 }
 
 async fn edit_submit(
@@ -265,10 +265,10 @@ async fn edit_submit(
 
     // Changing the password revoked every session, so we have to create a new one
     let needs_new_session = editing_self && body.password.is_some();
-    let persistent = if needs_new_session {
-        session_persistence(&ctx, &jar).await?
+    let kind = if needs_new_session {
+        session_kind(&ctx, &jar).await?
     } else {
-        false
+        SessionKind::Transient
     };
 
     let result = if let Some(err) = upload_error {
@@ -281,9 +281,9 @@ async fn edit_submit(
             if needs_new_session && let Some(user_id) = ctx.client.id {
                 let Ctx(context, connection_pool) = &ctx;
                 let token = connection_pool
-                    .transaction(move |conn| session::create(conn, user_id, persistent))
+                    .transaction(move |conn| session::create(conn, user_id, kind))
                     .await?;
-                jar = jar.add(session::cookie(&context.config, token, persistent));
+                jar = jar.add(session::cookie(&context.config, token, kind));
             }
 
             let new_name = user.name()?;

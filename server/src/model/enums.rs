@@ -592,6 +592,29 @@ pub enum ResourceProperty {
     UserEmail,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr, AsExpression, FromSqlRow)]
+#[diesel(sql_type = SmallInt)]
+#[repr(i16)]
+pub enum SessionKind {
+    Transient,
+    Persistent,
+    Api,
+}
+
+impl ToSql<SmallInt, Pg> for SessionKind {
+    fn to_sql(&self, out: &mut Output<Pg>) -> serialize::Result {
+        out.write_all(&(*self as i16).to_be_bytes())?;
+        Ok(IsNull::No)
+    }
+}
+
+impl FromSql<SmallInt, Pg> for SessionKind {
+    fn from_sql(value: PgValue<'_>) -> deserialize::Result<Self> {
+        let database_value = i16::from_sql(value)?;
+        Self::from_repr(database_value).ok_or("Failed to deserialize session kind".into())
+    }
+}
+
 #[cfg(test)]
 mod test {
     use super::*;

@@ -3,6 +3,7 @@ use crate::app::AppState;
 use crate::auth::session::{self, SESSION_COOKIE, Session};
 use crate::config::Action;
 use crate::extract::{Ctx, HxRequest};
+use crate::model::enums::SessionKind;
 use crate::web::{self, IntoHtmlExt, Tab, WebError};
 use askama::Template;
 use axum::extract::{Request, State};
@@ -48,7 +49,7 @@ pub async fn session(
     let jar = if client.is_anon() {
         jar.remove(session::removal_cookie())
     } else if refresh_cookie {
-        jar.add(session::cookie(&state.config, token, true))
+        jar.add(session::cookie(&state.config, token, SessionKind::Persistent))
     } else {
         return Ok(response);
     };

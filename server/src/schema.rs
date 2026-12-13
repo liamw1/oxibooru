@@ -289,8 +289,10 @@ diesel::table! {
     user_session (id) {
         id -> Bytea,
         user_id -> Int8,
-        persistent -> Bool,
+        kind -> Int2,
+        note -> Text,
         creation_time -> Timestamptz,
+        expiration_time -> Nullable<Timestamptz>,
         last_usage_time -> Timestamptz,
     }
 }

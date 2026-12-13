@@ -4,6 +4,7 @@ use crate::auth::password_reset::LIFETIME;
 use crate::auth::{password, password_reset, session};
 use crate::config::{Action, RegexType};
 use crate::extract::{Ctx, Form, HxRequest, Path};
+use crate::model::enums::SessionKind;
 use crate::schema::user;
 use crate::string::SmallString;
 use crate::web::form::password_reset::{RequestForm, ResetForm};
@@ -133,14 +134,16 @@ async fn reset_submit(
                     .execute(conn)?;
 
                 session::revoke_all(conn, user_id)?;
-                session::create(conn, user_id, false).map(Some).map_err(ApiError::from)
+                session::create(conn, user_id, SessionKind::Transient)
+                    .map(Some)
+                    .map_err(ApiError::from)
             }
         })
         .await?;
 
     match session_token {
         Some(session_token) => {
-            let jar = jar.add(session::cookie(&context.config, session_token, false));
+            let jar = jar.add(session::cookie(&context.config, session_token, SessionKind::Transient));
             Ok(web::redirect_with_message("/", hx, jar, PASSWORD_CHANGED_MESSAGE))
         }
         None => ResetTemplate {
