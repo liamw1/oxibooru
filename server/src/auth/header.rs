@@ -1,6 +1,5 @@
 use crate::app::AppState;
 use crate::auth::{Client, session};
-use crate::resource::user::MicroUser;
 use base64::prelude::BASE64_STANDARD;
 use base64::{DecodeError, Engine};
 use std::str::Utf8Error;
@@ -25,10 +24,7 @@ pub enum AuthenticationError {
     Utf8Conversion(#[from] Utf8Error),
 }
 
-pub async fn authenticate_user(
-    state: &AppState,
-    auth: &str,
-) -> Result<(Client, Option<MicroUser>), AuthenticationError> {
+pub async fn authenticate_user(state: &AppState, auth: &str) -> Result<Client, AuthenticationError> {
     let (auth_type, credentials) = auth.split_once(' ').ok_or(AuthenticationError::MalformedCredentials)?;
     if !auth_type.eq_ignore_ascii_case("Token") {
         return Err(AuthenticationError::InvalidAuthType);
@@ -36,8 +32,7 @@ pub async fn authenticate_user(
 
     let (username, token) = decode_credentials(credentials)?;
     let mut conn = state.connection_pool.get().await?;
-    let (client, client_user) = session::authenticate_api(conn.as_mut(), &state.config, &username, &token)?;
-    Ok((client, Some(client_user)))
+    session::authenticate_api(conn.as_mut(), &username, &token)
 }
 
 #[cfg(test)]

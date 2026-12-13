@@ -1,9 +1,10 @@
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::auth::session::{self, SESSION_COOKIE, Session};
 use crate::config::Action;
 use crate::extract::HxRequest;
 use crate::model::enums::SessionKind;
+use crate::web::context::Context;
 use crate::web::{self, IntoHtmlExt, Tab, WebError};
 use askama::Template;
 use axum::extract::{Request, State};

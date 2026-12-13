@@ -1,5 +1,5 @@
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::config::{Action, RegexType};
 use crate::extract::{HxRequest, Json, MergeBody, Offset, Path, Query, ResourceParams};
 use crate::model::enums::ResourceType;
@@ -9,6 +9,7 @@ use crate::resource::tag_category::TagCategoryInfo;
 use crate::schema::{tag, tag_name};
 use crate::string::SmallString;
 use crate::time::DateTime;
+use crate::web::context::Context;
 use crate::web::form::FormField;
 use crate::web::form::tag::{DeletePathForm, EditPathForm, Focus, MergePathForm, Operation};
 use crate::web::pager::{Page, Pager};
@@ -69,7 +70,7 @@ fn edit_response_fields(ctx: &Context) -> Mask<Field> {
 }
 
 async fn get_tag(ctx: Context, path: Path<SmallString>, fields: Mask<Field>) -> ApiResult<TagInfo> {
-    api::tag::get(ctx, path, Query(fields.into()))
+    api::tag::get(ctx.to_api(), path, Query(fields.into()))
         .await
         .map(|Json(tag)| tag)
 }
@@ -148,7 +149,7 @@ async fn list(
     let query = params.search_text.clone();
     let resource_params = Query(ResourceParams { query, fields });
     let page_params = Query(offset.to_page_params(LIMIT));
-    let Json(response) = api::tag::list(ctx.clone(), resource_params, page_params).await?;
+    let Json(response) = api::tag::list(ctx.to_api(), resource_params, page_params).await?;
     let categories = web::tag_category::get_categories(ctx.clone()).await?;
 
     let params = params.simplify();
@@ -269,7 +270,7 @@ async fn edit_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: EditPath
             let Ok(primary_name) = form.primary_name();
             let focus = Focus::None;
             let fields = edit_response_fields(&ctx);
-            match api::tag::update(ctx.clone(), form.path(), Query(fields.into()), Json(form.to_body())).await {
+            match api::tag::update(ctx.to_api(), form.path(), Query(fields.into()), Json(form.to_body())).await {
                 Ok(Json(tag)) => {
                     let new_primary_name = tag.primary_name()?;
                     if !hx.htmx() || new_primary_name != primary_name {
@@ -348,7 +349,7 @@ async fn merge_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: MergePa
             remove_version: form.version,
             merge_to_version,
         };
-        api::tag::merge(ctx.clone(), Query(MERGE_FIELDS.into()), Json(body)).await
+        api::tag::merge(ctx.to_api(), Query(MERGE_FIELDS.into()), Json(body)).await
     }
     .await;
 
@@ -425,7 +426,7 @@ async fn delete_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest) -> Web
 }
 
 async fn delete_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: DeletePathForm) -> WebResult<Response> {
-    match api::tag::delete(ctx.clone(), form.path(), Json(form.to_body())).await {
+    match api::tag::delete(ctx.to_api(), form.path(), Json(form.to_body())).await {
         Ok(Json(())) => Ok(web::redirect_with_message("/tags", hx, jar, DELETED_MESSAGE)),
         Err(err) => {
             let message = Message::Error(err);

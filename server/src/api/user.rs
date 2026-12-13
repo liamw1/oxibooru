@@ -1,6 +1,7 @@
+use crate::api::context::Context;
 use crate::api::doc::USER_TAG;
 use crate::api::error::{self, ApiError, ApiResult};
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::auth::{password, session};
 use crate::config::{Action, RegexType};
 use crate::content::thumbnail::ThumbnailType;
@@ -563,6 +564,7 @@ async fn update_impl(
 #[cfg(test)]
 mod test {
     use super::{Field, UserUpdateBody, update_impl};
+    use crate::api::context::Context;
     use crate::api::error::ApiResult;
     use crate::auth::{Client, session};
     use crate::model::enums::{ResourceType, SessionKind, UserRank};
@@ -774,7 +776,7 @@ mod test {
             avatar_token: None,
             avatar_url: None,
         };
-        let ctx = state.make_context(Client::new(Some(user_id), rank), None);
+        let ctx = Context::new(state, Client::new(Some(user_id), rank));
         update_impl(ctx, SmallString::from(NAME), [Field::Name].into(), body).await?;
         assert_eq!(session_count(&mut conn)?, 0);
 

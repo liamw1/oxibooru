@@ -1,6 +1,7 @@
+use crate::api::context::Context;
 use crate::api::doc::SNAPSHOT_TAG;
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::config::Action;
 use crate::extract::{Json, PageParams, PagedResponse, Query, ResourceParams};
 use crate::resource::snapshot::{Field, SnapshotInfo};

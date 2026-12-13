@@ -89,12 +89,7 @@ pub fn authenticate(conn: &mut PgConnection, config: &Config, token: &str) -> Qu
     })
 }
 
-pub fn authenticate_api(
-    conn: &mut PgConnection,
-    config: &Config,
-    username: &str,
-    token: &str,
-) -> Result<(Client, MicroUser), AuthenticationError> {
+pub fn authenticate_api(conn: &mut PgConnection, username: &str, token: &str) -> Result<Client, AuthenticationError> {
     let id = auth::hash_token(token);
     let row = find(conn, &id, Lookup::Api { username })?.ok_or(AuthenticationError::UsernameTokenMismatch)?;
 
@@ -104,8 +99,7 @@ pub fn authenticate_api(
     }
 
     row.renew(conn, &id, now)?;
-    let client_user = MicroUser::new(config, row.name, &row.lowercase_name, row.avatar_style);
-    Ok((Client::new(Some(row.user_id), row.rank), client_user))
+    Ok(Client::new(Some(row.user_id), row.rank))
 }
 
 pub fn cookie(config: &Config, token: String, kind: SessionKind) -> Cookie<'static> {

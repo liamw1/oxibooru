@@ -1,5 +1,5 @@
+use crate::api::context::Context;
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::Context;
 use crate::content::cache::CachedProperties;
 use crate::content::thumbnail::ThumbnailType;
 use crate::content::upload::UploadToken;

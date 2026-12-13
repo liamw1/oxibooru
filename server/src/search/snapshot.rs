@@ -1,5 +1,5 @@
+use crate::api::context::Context;
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::Context;
 use crate::model::enums::{ResourceOperation, ResourceType};
 use crate::schema::{snapshot, user};
 use crate::search::{Builder, Order, ParsedSort, SearchCriteria};

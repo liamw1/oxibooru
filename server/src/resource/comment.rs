@@ -1,4 +1,4 @@
-use crate::app::Context;
+use crate::api::context::Context;
 use crate::auth::Client;
 use crate::config::Config;
 use crate::model::comment::{Comment, CommentScore};

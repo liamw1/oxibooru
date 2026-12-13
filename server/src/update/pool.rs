@@ -1,5 +1,5 @@
+use crate::api::context::Context;
 use crate::api::error::{self, ApiError, ApiResult};
-use crate::app::Context;
 use crate::config::{Action, Config, RegexType};
 use crate::model::enums::{ResourceProperty, ResourceType};
 use crate::model::pool::{NewPool, NewPoolName, PoolPost};

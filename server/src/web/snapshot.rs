@@ -1,7 +1,8 @@
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::config::Action;
 use crate::extract::{Json, Offset, Query, ResourceParams};
 use crate::resource::snapshot::{Field, SnapshotInfo};
+use crate::web::context::Context;
 use crate::web::pager::{Page, Pager};
 use crate::web::{Html, IntoHtmlExt, Tab, WebResult};
 use crate::{api, time};
@@ -29,7 +30,7 @@ async fn history(ctx: Context, Query(offset): Query<Offset>) -> WebResult<Html> 
 
     let resource_params = Query(ResourceParams { query: None, fields });
     let page_params = Query(offset.to_page_params(LIMIT));
-    let Json(response) = api::snapshot::list(ctx.clone(), resource_params, page_params).await?;
+    let Json(response) = api::snapshot::list(ctx.to_api(), resource_params, page_params).await?;
 
     let pager = Pager::build("history", &(), page_params, response.total);
     ListTemplate {

@@ -1,6 +1,6 @@
 use crate::api::error::ApiResult;
 use crate::api::post::{PostCreateBody, ReverseSearchBody};
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::config::Action;
 use crate::content::download;
 use crate::content::upload::UploadToken;
@@ -8,6 +8,7 @@ use crate::extract::{HxRequest, Json, JsonOrMultipart, Path, Query, ResourcePara
 use crate::model::enums::PostSafety;
 use crate::resource::NotRequested;
 use crate::resource::post::Field;
+use crate::web::context::Context;
 use crate::web::form::upload::{Content, Operation, Preview, SimilarPost, UploadForm, Uploadable};
 use crate::web::form::{self, MultipartForm};
 use crate::web::{Html, IntoHtmlExt, Message, Tab, WebError, WebResult};
@@ -128,7 +129,9 @@ async fn content_token(ctx: &Context, uploadable: &mut Uploadable) -> Result<Upl
         Content::Held(_) => return Err(MISSING_CONTENT_MESSAGE.to_owned()),
         Content::Url(url) => Url::parse(url).map_err(|err| err.to_string())?,
     };
-    let token = download::from_url(ctx, url).await.map_err(|err| err.to_string())?;
+    let token = download::from_url(&ctx.to_api(), url)
+        .await
+        .map_err(|err| err.to_string())?;
     uploadable.content = Content::Token(token.clone());
     Ok(token)
 }
@@ -155,7 +158,8 @@ async fn check_for_similar(
         content_token: Some(token.clone()),
         content_url: None,
     };
-    let search_result = api::post::reverse_search(ctx.clone(), Query(FIELDS.into()), JsonOrMultipart::Json(body)).await;
+    let search_result =
+        api::post::reverse_search(ctx.to_api(), Query(FIELDS.into()), JsonOrMultipart::Json(body)).await;
     let search_result = match search_result {
         Ok(Json(search_result)) => search_result,
         Err(err) => return Ok(Verdict::Reject(err.to_string())),
@@ -198,7 +202,7 @@ async fn create_post(ctx: &Context, uploadable: &Uploadable, token: UploadToken)
     for similar_post in &uploadable.similar_posts {
         if similar_post.copy_tags {
             let params = ResourceParams::from([Field::Tags]);
-            let Json(post) = api::post::get(ctx.clone(), Path(similar_post.post_id), Query(params)).await?;
+            let Json(post) = api::post::get(ctx.to_api(), Path(similar_post.post_id), Query(params)).await?;
             for name in post.tags()?.iter().filter_map(|tag| tag.names.first()) {
                 if !tags.contains(name) {
                     tags.push(name.clone());
@@ -224,7 +228,7 @@ async fn create_post(ctx: &Context, uploadable: &Uploadable, token: UploadToken)
         notes: None,
         flags: None,
     };
-    api::post::create(ctx.clone(), Query([Field::Id].into()), JsonOrMultipart::Json(body))
+    api::post::create(ctx.to_api(), Query([Field::Id].into()), JsonOrMultipart::Json(body))
         .await
         .map(|_| ())
         .map_err(WebError::from)

@@ -1,6 +1,7 @@
+use crate::api::context::Context;
 use crate::api::doc::POOL_TAG;
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::config::Action;
 use crate::extract::{DeleteBody, Json, MergeBody, PageParams, PagedResponse, Path, Query, ResourceParams};
 use crate::model::enums::ResourceType;

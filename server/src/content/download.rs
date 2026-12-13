@@ -1,5 +1,5 @@
+use crate::api::context::Context;
 use crate::api::error::ApiResult;
-use crate::app::Context;
 use crate::config::{Action, Config};
 use crate::content::upload::UploadToken;
 use crate::filesystem;

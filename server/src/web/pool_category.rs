@@ -1,9 +1,10 @@
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::config::Action;
 use crate::extract::{Form, HxRequest, Json, Path, Query};
 use crate::resource::pool_category::{Field, PoolCategoryInfo};
 use crate::string::SmallString;
+use crate::web::context::Context;
 use crate::web::form::pool_category::{ListForm, Operation, Row};
 use crate::web::{IntoHtmlExt, Message, Tab, WebError, WebResult};
 use crate::{api, web};
@@ -20,7 +21,7 @@ pub fn routes() -> Router<AppState> {
 
 pub async fn get_categories(ctx: Context) -> ApiResult<Vec<PoolCategoryInfo>> {
     const FIELDS: [Field; 2] = [Field::Name, Field::Color];
-    api::pool_category::list(ctx, Query(FIELDS.into()))
+    api::pool_category::list(ctx.to_api(), Query(FIELDS.into()))
         .await
         .map(|Json(response)| response.results)
 }
@@ -47,7 +48,7 @@ struct ListPageTemplate(ListPage);
 struct ListFragmentTemplate(ListPage);
 
 async fn get_rows(ctx: Context) -> WebResult<BTreeMap<i64, Row>> {
-    let Json(response) = api::pool_category::list(ctx, Query(LIST_FIELDS.into())).await?;
+    let Json(response) = api::pool_category::list(ctx.to_api(), Query(LIST_FIELDS.into())).await?;
     ListForm::initialize(&response.results).map_err(WebError::from)
 }
 
@@ -73,10 +74,10 @@ async fn save_rows(ctx: &Context, rows: &mut BTreeMap<i64, Row>) -> WebResult<Ve
     for row in rows.values_mut().filter(|row| !row.deleted) {
         let fields = Query(LIST_FIELDS.into());
         let result = if row.is_new() {
-            api::pool_category::create(ctx.clone(), fields, Json(row.to_create_body())).await
+            api::pool_category::create(ctx.to_api(), fields, Json(row.to_create_body())).await
         } else if let Some(body) = row.to_update_body() {
             let path = Path(row.name.original().clone());
-            api::pool_category::update(ctx.clone(), path, fields, Json(body)).await
+            api::pool_category::update(ctx.to_api(), path, fields, Json(body)).await
         } else {
             continue;
         };
@@ -97,7 +98,7 @@ async fn save_rows(ctx: &Context, rows: &mut BTreeMap<i64, Row>) -> WebResult<Ve
             && !row.is_new()
         {
             let path = Path(row.name.original().clone());
-            match api::pool_category::set_default(ctx.clone(), path, Query(LIST_FIELDS.into())).await {
+            match api::pool_category::set_default(ctx.to_api(), path, Query(LIST_FIELDS.into())).await {
                 Ok(_) => committed = true,
                 Err(err) => errors.push((row.name.current().clone(), err)),
             }
@@ -113,7 +114,7 @@ async fn save_rows(ctx: &Context, rows: &mut BTreeMap<i64, Row>) -> WebResult<Ve
             continue;
         };
         let path = Path(row.name.original().clone());
-        match api::pool_category::delete(ctx.clone(), path, Json(body)).await {
+        match api::pool_category::delete(ctx.to_api(), path, Json(body)).await {
             Ok(_) => deleted_indices.push(index),
             Err(err) => {
                 row.deleted = false;

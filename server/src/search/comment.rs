@@ -1,5 +1,5 @@
+use crate::api::context::Context;
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::Context;
 use crate::schema::{comment, comment_statistics, database_statistics, user};
 use crate::search::{Builder, Order, ParsedSort, SearchCriteria};
 use crate::{apply_filter, apply_random_sort, apply_sort, apply_str_filter, apply_time_filter};

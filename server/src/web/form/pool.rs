@@ -1,6 +1,5 @@
 use crate::api::error::{ApiError, ApiResult};
 use crate::api::pool::PoolUpdateBody;
-use crate::app::Context;
 use crate::extract::DeleteBody;
 use crate::model::pool_category::PoolCategory;
 use crate::resource::pool::{Field, MicroPool, PoolInfo};
@@ -8,6 +7,7 @@ use crate::resource::{JoinExt, NotRequested};
 use crate::schema::pool_category;
 use crate::string::{LargeString, SmallString};
 use crate::time::DateTime;
+use crate::web::context::Context;
 use crate::web::form::{self, ElementClass, FormField, SelectField};
 use crate::web::{PathForm, WebResult};
 use crate::{string, update, web};
@@ -81,6 +81,7 @@ impl ElementMap {
         let input_names: HashSet<_> = string::split_unescaped_whitespace(joined_names).collect();
         let input_names_vec: Vec<_> = input_names.iter().copied().map(SmallString::from).collect();
         let (added_pools, new_names, default_category) = ctx
+            .to_api()
             .transaction(move |conn, ctx| {
                 let default_category: SmallString = pool_category::table
                     .select(pool_category::name)

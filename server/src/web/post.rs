@@ -1,6 +1,6 @@
 use crate::api::error::ApiResult;
 use crate::api::post::PostNeighbors;
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::config::Action;
 use crate::extract::{Form, HxRequest, Json, JsonOrMultipart, Offset, Path, Query, RatingBody, ResourceParams};
 use crate::model::enums::{PostFlag, PostSafety, PostType, Rating};
@@ -11,6 +11,7 @@ use crate::resource::post::{Field, Mode, PostInfo};
 use crate::resource::tag_category::TagCategoryInfo;
 use crate::string::LargeString;
 use crate::web::comment::{CommentState, EditTab, Location, NewDraft};
+use crate::web::context::Context;
 use crate::web::cookie::safety::SafetyFilter;
 use crate::web::form::post::{
     EditMode, EditPathForm, Focus, MergePathForm, MergeSearchPathForm, Operation, SafetyToggleForm, Side, SocialForm,
@@ -140,7 +141,9 @@ const MERGE_FIELDS: [Field; 10] = [
 async fn get_post(ctx: Context, path: Path<i64>, params: &MainParams, fields: Mask<Field>) -> ApiResult<PostInfo> {
     let query = params.query.clone();
     let resource_params = Query(ResourceParams { query, fields });
-    api::post::get(ctx, path, resource_params).await.map(|Json(post)| post)
+    api::post::get(ctx.to_api(), path, resource_params)
+        .await
+        .map(|Json(post)| post)
 }
 
 async fn get_neighbors_and_categories(
@@ -152,7 +155,7 @@ async fn get_neighbors_and_categories(
     let query = params.query.clone();
     let resource_params = Query(ResourceParams { query, fields });
 
-    let neighbors_future = api::post::get_neighbors(ctx.clone(), path, resource_params);
+    let neighbors_future = api::post::get_neighbors(ctx.to_api(), path, resource_params);
     let tag_categories_future = web::tag_category::get_categories(ctx.clone());
     let pool_categories_future = web::pool_category::get_categories(ctx.clone());
     try_join!(neighbors_future, tag_categories_future, pool_categories_future)
@@ -250,7 +253,7 @@ async fn gallery(
     let query = params.query(safety);
     let resource_params = Query(ResourceParams { query, fields });
     let page_params = Query(offset.to_page_params(LIMIT));
-    let Json(response) = api::post::list(ctx.clone(), resource_params, page_params).await?;
+    let Json(response) = api::post::list(ctx.to_api(), resource_params, page_params).await?;
 
     let params = params.simplify();
     let pager = Pager::build("posts", &params, page_params, response.total);
@@ -368,11 +371,11 @@ async fn social(
     let fields = Query(SOCIAL_FIELDS.into());
     let rating = |score| Json(RatingBody { score });
     let Json(post) = match form.operation {
-        SocialOperation::Like => api::post::rate(ctx.clone(), path, fields, rating(Rating::Like)).await?,
-        SocialOperation::Dislike => api::post::rate(ctx.clone(), path, fields, rating(Rating::Dislike)).await?,
-        SocialOperation::Unrate => api::post::rate(ctx.clone(), path, fields, rating(Rating::None)).await?,
-        SocialOperation::Favorite => api::post::favorite(ctx.clone(), path, fields).await?,
-        SocialOperation::Unfavorite => api::post::unfavorite(ctx.clone(), path, fields).await?,
+        SocialOperation::Like => api::post::rate(ctx.to_api(), path, fields, rating(Rating::Like)).await?,
+        SocialOperation::Dislike => api::post::rate(ctx.to_api(), path, fields, rating(Rating::Dislike)).await?,
+        SocialOperation::Unrate => api::post::rate(ctx.to_api(), path, fields, rating(Rating::None)).await?,
+        SocialOperation::Favorite => api::post::favorite(ctx.to_api(), path, fields).await?,
+        SocialOperation::Unfavorite => api::post::unfavorite(ctx.to_api(), path, fields).await?,
     };
 
     if hx.htmx() {
@@ -500,7 +503,8 @@ async fn edit_submit(
             let focus = Focus::None;
             let result = match form.to_body() {
                 Ok(body) => {
-                    api::post::update(ctx.clone(), form.path(), Query(fields.into()), JsonOrMultipart::Json(body)).await
+                    api::post::update(ctx.to_api(), form.path(), Query(fields.into()), JsonOrMultipart::Json(body))
+                        .await
                 }
                 Err(err) => Err(err),
             };
@@ -518,7 +522,7 @@ async fn edit_submit(
         }
         Operation::Feature => {
             let feature_params = Query([Field::Id].into());
-            match api::post::feature(ctx.clone(), feature_params, Json(form.to_feature_body())).await {
+            match api::post::feature(ctx.to_api(), feature_params, Json(form.to_feature_body())).await {
                 Ok(Json(_)) => {
                     if !hx.htmx() {
                         let url = form.url(Mode::Edit, &params)?;
@@ -529,7 +533,7 @@ async fn edit_submit(
                 Err(err) => (form, Focus::None, Message::Error(err)),
             }
         }
-        Operation::Delete => match api::post::delete(ctx.clone(), form.path(), Json(form.to_delete_body())).await {
+        Operation::Delete => match api::post::delete(ctx.to_api(), form.path(), Json(form.to_delete_body())).await {
             Ok(Json(())) => return Ok(web::redirect_with_message("/posts", hx, jar, DELETED_MESSAGE)),
             Err(err) => (form, Focus::None, Message::Error(err)),
         },
@@ -596,7 +600,7 @@ struct MergeTemplate(MergePage);
 struct MergeFragmentTemplate(MergePage);
 
 async fn merge(ctx: Context, path: Path<i64>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
-    let Json(post) = api::post::get(ctx.clone(), path, Query(MERGE_FIELDS.into())).await?;
+    let Json(post) = api::post::get(ctx.to_api(), path, Query(MERGE_FIELDS.into())).await?;
     let (jar, message) = web::redirect_message(jar);
     let page = MergePage {
         ctx,
@@ -616,8 +620,8 @@ async fn merge(ctx: Context, path: Path<i64>, hx: HxRequest, jar: CookieJar) -> 
 }
 
 async fn merge_search(ctx: Context, hx: HxRequest, form: MergeSearchPathForm) -> WebResult<Html> {
-    let post_future = api::post::get(ctx.clone(), form.path(), Query(MERGE_FIELDS.into()));
-    let target_future = api::post::get(ctx.clone(), Path(form.target_id), Query(MERGE_FIELDS.into()));
+    let post_future = api::post::get(ctx.to_api(), form.path(), Query(MERGE_FIELDS.into()));
+    let target_future = api::post::get(ctx.to_api(), Path(form.target_id), Query(MERGE_FIELDS.into()));
     let (post, target) = join!(post_future, target_future);
     let (target, message) = match target {
         Ok(target) => (Some(target), Message::None),
@@ -642,7 +646,7 @@ async fn merge_search(ctx: Context, hx: HxRequest, form: MergeSearchPathForm) ->
 
 async fn merge_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: MergePathForm) -> WebResult<Response> {
     let body = form.to_body();
-    let merge_result = api::post::merge(ctx.clone(), Query(MERGE_FIELDS.into()), Json(body)).await;
+    let merge_result = api::post::merge(ctx.to_api(), Query(MERGE_FIELDS.into()), Json(body)).await;
     let merge_error = match merge_result {
         Ok(Json(merged_post)) => {
             let post_id = merged_post.id()?;
@@ -652,8 +656,8 @@ async fn merge_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: MergePa
         Err(err) => err,
     };
 
-    let post_future = api::post::get(ctx.clone(), form.path(), Query(MERGE_FIELDS.into()));
-    let target_future = api::post::get(ctx.clone(), Path(form.target_id), Query(MERGE_FIELDS.into()));
+    let post_future = api::post::get(ctx.to_api(), form.path(), Query(MERGE_FIELDS.into()));
+    let target_future = api::post::get(ctx.to_api(), Path(form.target_id), Query(MERGE_FIELDS.into()));
     let (post, target) = join!(post_future, target_future);
     let (target, message) = match target {
         Ok(target) => (Some(target), Message::Error(merge_error)),

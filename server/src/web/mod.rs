@@ -21,6 +21,7 @@ use thiserror::Error;
 use tower_http::services::ServeDir;
 
 mod comment;
+mod context;
 mod cookie;
 mod form;
 mod help;

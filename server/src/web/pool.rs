@@ -1,5 +1,5 @@
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::config::{Action, RegexType};
 use crate::extract::{HxRequest, Json, MergeBody, Offset, Path, Query, ResourceParams};
 use crate::model::enums::ResourceType;
@@ -9,6 +9,7 @@ use crate::resource::pool_category::PoolCategoryInfo;
 use crate::schema::{pool, pool_name};
 use crate::string::SmallString;
 use crate::time::DateTime;
+use crate::web::context::Context;
 use crate::web::form::pool::{DeletePathForm, EditPathForm, MergePathForm};
 use crate::web::pager::{Page, Pager};
 use crate::web::{Html, IntoHtmlExt, Message, Tab, WebError, WebResult, markdown};
@@ -77,7 +78,7 @@ async fn get_id(ctx: &Context, Path(name): Path<SmallString>) -> ApiResult<i64> 
 
 async fn get_pool(ctx: Context, path: Path<SmallString>, fields: Mask<Field>) -> ApiResult<PoolInfo> {
     let pool_id = get_id(&ctx, path).await?;
-    api::pool::get(ctx, Path(pool_id), Query(fields.into()))
+    api::pool::get(ctx.to_api(), Path(pool_id), Query(fields.into()))
         .await
         .map(|Json(pool)| pool)
 }
@@ -155,7 +156,7 @@ async fn list(
     let query = params.search_text.clone();
     let resource_params = Query(ResourceParams { query, fields });
     let page_params = Query(offset.to_page_params(LIMIT));
-    let Json(response) = api::pool::list(ctx.clone(), resource_params, page_params).await?;
+    let Json(response) = api::pool::list(ctx.to_api(), resource_params, page_params).await?;
     let categories = web::pool_category::get_categories(ctx.clone()).await?;
 
     let params = params.simplify();
@@ -273,7 +274,7 @@ async fn edit_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: EditPath
         async move || {
             let body = body?;
             let path = get_id(&ctx, path).await.map(Path)?;
-            api::pool::update(ctx.clone(), path, Query(fields.into()), body).await
+            api::pool::update(ctx.to_api(), path, Query(fields.into()), body).await
         }
     };
 
@@ -354,7 +355,7 @@ async fn merge_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: MergePa
             remove_version: form.version,
             merge_to_version,
         };
-        api::pool::merge(ctx.clone(), Query(MERGE_FIELDS.into()), Json(body)).await
+        api::pool::merge(ctx.to_api(), Query(MERGE_FIELDS.into()), Json(body)).await
     }
     .await;
 
@@ -430,7 +431,7 @@ async fn delete_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest) -> Web
 
 async fn delete_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: DeletePathForm) -> WebResult<Response> {
     let pool_id = get_id(&ctx, form.path()).await?;
-    match api::pool::delete(ctx.clone(), Path(pool_id), Json(form.to_body())).await {
+    match api::pool::delete(ctx.to_api(), Path(pool_id), Json(form.to_body())).await {
         Ok(Json(())) => Ok(web::redirect_with_message("/pools", hx, jar, DELETED_MESSAGE)),
         Err(err) => {
             let message = Message::Error(err);

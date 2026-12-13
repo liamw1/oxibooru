@@ -1,7 +1,8 @@
 use crate::api;
+use crate::api::context::Context;
 use crate::api::doc::USER_TOKEN_TAG;
 use crate::api::error::{self, ApiError, ApiResult};
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::auth::session;
 use crate::config::Action;
 use crate::content::hash::Checksum;

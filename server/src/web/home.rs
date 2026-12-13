@@ -1,11 +1,12 @@
 use crate::api;
 use crate::api::info::InfoResponse;
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::config::Action;
 use crate::extract::{Json, Query, ResourceParams};
 use crate::model::enums::{PostFlag, PostType};
 use crate::resource::post::Field;
 use crate::time::BUILD_DATE;
+use crate::web::context::Context;
 use crate::web::{IntoHtmlExt, Message, Tab, WebResult, markdown};
 use crate::{time, unit, web};
 use askama::Template;
@@ -44,7 +45,7 @@ async fn home(ctx: Context, jar: CookieJar) -> WebResult<Response> {
     ]
     .into();
     let resource_params = Query(ResourceParams { query: None, fields });
-    let Json(info) = api::info::get(ctx.clone(), resource_params).await?;
+    let Json(info) = api::info::get(ctx.to_api(), resource_params).await?;
 
     let (jar, message) = web::redirect_message(jar);
     HomeTemplate {

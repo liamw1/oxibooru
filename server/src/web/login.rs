@@ -1,6 +1,6 @@
 use crate::api::error::ApiError;
 use crate::api::user::UserCreateBody;
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::auth::header::AuthenticationError;
 use crate::auth::session::SESSION_COOKIE;
 use crate::auth::{password, session};
@@ -10,6 +10,7 @@ use crate::model::enums::SessionKind;
 use crate::resource::user::Field;
 use crate::schema::user;
 use crate::string::{SecretString, SmallString};
+use crate::web::context::Context;
 use crate::web::form::login::{self, LoginForm, LoginParams, RegistrationForm};
 use crate::web::{IntoHtmlExt, Message, Tab, WebResult};
 use crate::{api, web};
@@ -77,7 +78,7 @@ async fn register_submit(
         avatar_token: None,
         avatar_url: None,
     };
-    if let Err(err) = api::user::create(ctx.clone(), Query(FIELDS.into()), JsonOrMultipart::Json(body)).await {
+    if let Err(err) = api::user::create(ctx.to_api(), Query(FIELDS.into()), JsonOrMultipart::Json(body)).await {
         return RegistrationTemplate {
             ctx,
             active_tab: Tab::Account,

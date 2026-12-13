@@ -1,12 +1,13 @@
 use crate::api::comment::{CommentCreateBody, CommentUpdateBody};
 use crate::api::error::ApiError;
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::config::Action;
 use crate::extract::{DeleteBody, Form, HxRequest, Json, Offset, Path, Query, RatingBody, ResourceParams};
 use crate::model::enums::Rating;
 use crate::resource::comment::{CommentInfo, Field as CommentField};
 use crate::resource::post::{Field, Mode, PostInfo};
 use crate::time::DateTime;
+use crate::web::context::Context;
 use crate::web::cookie::safety::SafetyFilter;
 use crate::web::form::comment::{CreateForm, EditForm, Operation, ScoreForm};
 use crate::web::pager::{Page, Pager};
@@ -257,14 +258,14 @@ async fn render_list(
         fields: FIELDS.into(),
     });
     let page_params = Query(offset.to_page_params(LIMIT));
-    let Json(response) = api::post::list(ctx.clone(), resource_params, page_params).await?;
+    let Json(response) = api::post::list(ctx.to_api(), resource_params, page_params).await?;
     let mut posts = response.results;
 
     // The post may have moved off this page, or not be on the list at all
     if let Some(state) = &comment_state
         && !posts.iter().any(|post| post.id().is_ok_and(|id| id == state.post_id()))
     {
-        let Json(post) = api::post::get(ctx.clone(), Path(state.post_id()), Query(FIELDS.into())).await?;
+        let Json(post) = api::post::get(ctx.to_api(), Path(state.post_id()), Query(FIELDS.into())).await?;
         posts.push(post);
     }
 
@@ -322,7 +323,7 @@ async fn render(
 }
 
 async fn get_comment(ctx: Context, comment_id: i64) -> WebResult<CommentInfo> {
-    let Json(comment) = api::comment::get(ctx, Path(comment_id), Query(COMMENT_FIELDS.into())).await?;
+    let Json(comment) = api::comment::get(ctx.to_api(), Path(comment_id), Query(COMMENT_FIELDS.into())).await?;
     Ok(comment)
 }
 
@@ -364,7 +365,7 @@ async fn edit_submit(
                 version: form.version,
                 text: form.text.clone(),
             });
-            match api::comment::update(ctx.clone(), Path(comment_id), params, body).await {
+            match api::comment::update(ctx.to_api(), Path(comment_id), params, body).await {
                 Ok(Json(comment)) => {
                     return if hx.full_page() {
                         let redirect_url = location.redirect_url(&comment)?;
@@ -401,7 +402,7 @@ async fn delete_submit(
     Form(body): Form<DeleteBody>,
 ) -> WebResult<Response> {
     let comment = get_comment(ctx.clone(), comment_id).await?;
-    match api::comment::delete(ctx.clone(), Path(comment_id), Json(body)).await {
+    match api::comment::delete(ctx.to_api(), Path(comment_id), Json(body)).await {
         Ok(Json(())) => Ok(if hx.full_page() {
             let redirect_url = format!("/{}", location.url(&comment)?);
             web::redirect(&redirect_url, hx, jar)
@@ -436,7 +437,7 @@ async fn score_submit(
 ) -> WebResult<Response> {
     let score = Rating::from(form.operation);
     let body = Json(RatingBody { score });
-    let Json(comment) = api::comment::rate(ctx.clone(), Path(comment_id), Query(SCORE_FIELDS.into()), body).await?;
+    let Json(comment) = api::comment::rate(ctx.to_api(), Path(comment_id), Query(SCORE_FIELDS.into()), body).await?;
 
     if hx.full_page() {
         let redirect_url = location.redirect_url(&comment)?;
@@ -481,14 +482,14 @@ async fn create_submit(
                 post_id,
                 text: form.text.clone(),
             });
-            match api::comment::create(ctx.clone(), Query(COMMENT_FIELDS.into()), body).await {
+            match api::comment::create(ctx.to_api(), Query(COMMENT_FIELDS.into()), body).await {
                 Ok(Json(comment)) => {
                     if hx.full_page() {
                         let redirect_url = location.redirect_url(&comment)?;
                         return Ok(web::redirect(&redirect_url, hx, jar));
                     }
                     let Json(post) =
-                        api::post::get(ctx.clone(), Path(post_id), Query([Field::Comments].into())).await?;
+                        api::post::get(ctx.to_api(), Path(post_id), Query([Field::Comments].into())).await?;
                     return CommentsTemplate {
                         ctx,
                         post_id,

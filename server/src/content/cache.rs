@@ -1,5 +1,5 @@
+use crate::api::context::Context;
 use crate::api::error::ApiResult;
-use crate::app::Context;
 use crate::content::hash::{Checksum, Md5Checksum};
 use crate::content::signature::COMPRESSED_SIGNATURE_LEN;
 use crate::content::thumbnail::ThumbnailType;

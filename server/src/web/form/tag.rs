@@ -1,6 +1,5 @@
 use crate::api::error::ApiError;
 use crate::api::tag::TagUpdateBody;
-use crate::app::Context;
 use crate::extract::DeleteBody;
 use crate::model::tag_category::TagCategory;
 use crate::resource::tag::{Field, MicroTag, TagInfo};
@@ -9,6 +8,7 @@ use crate::schema::tag_category;
 use crate::string::{LargeString, SmallString};
 use crate::time::DateTime;
 use crate::update::tag::FetchMode;
+use crate::web::context::Context;
 use crate::web::form::{self, ElementClass, FormField, SelectField};
 use crate::web::{Message, PathForm, WebResult};
 use crate::{string, update, web};
@@ -129,6 +129,7 @@ impl ElementMap {
         let input_names: HashSet<_> = string::split_unescaped_whitespace(joined_names).collect();
         let input_names_vec: Vec<_> = input_names.iter().copied().map(SmallString::from).collect();
         let (added_tags, new_names, default_category) = ctx
+            .to_api()
             .transaction(move |conn, ctx| {
                 let default_category: SmallString = tag_category::table
                     .select(tag_category::name)

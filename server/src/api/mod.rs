@@ -16,6 +16,7 @@ use utoipa::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
 
 pub mod comment;
+pub mod context;
 mod doc;
 pub mod error;
 pub mod info;

@@ -1,6 +1,7 @@
+use crate::api::context::Context;
 use crate::api::doc::UPLOAD_TAG;
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::config::Action;
 use crate::content::upload::{PartName, UploadToken};
 use crate::content::{download, upload};

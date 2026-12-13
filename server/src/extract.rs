@@ -1,16 +1,11 @@
 use crate::api::error::ApiError;
-use crate::app::{AppState, Context};
 use crate::content;
 use crate::model::enums::Rating;
 use crate::resource::field::Mask;
 use crate::time::DateTime;
-use axum::RequestPartsExt;
 use axum::extract::multipart::{Multipart as AxumMultipart, MultipartRejection};
 use axum::extract::rejection::{JsonRejection, PathRejection, QueryRejection};
-use axum::extract::{
-    Extension, FromRef, FromRequest, FromRequestParts, Json as AxumJson, Path as AxumPath, Query as AxumQuery, Request,
-    State,
-};
+use axum::extract::{FromRequest, FromRequestParts, Json as AxumJson, Path as AxumPath, Query as AxumQuery, Request};
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use mime::{APPLICATION, FORM_DATA, JSON, MULTIPART};
@@ -21,21 +16,6 @@ use std::num::NonZeroU64;
 use std::ops::Deref;
 use std::str::FromStr;
 use utoipa::{IntoParams, ToSchema};
-
-impl<S> FromRequestParts<S> for Context
-where
-    S: Send + Sync,
-    AppState: FromRef<S>,
-{
-    type Rejection = ApiError;
-
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        let Ok(State(state)) = State::<AppState>::from_request_parts(parts, state).await;
-        let Extension(client) = parts.extract().await.map_err(ApiError::from)?;
-        let client_user = parts.extensions.get().cloned().unwrap_or_default();
-        Ok(state.make_context(client, client_user))
-    }
-}
 
 // Wrappers over fallible extensions to provide error handling.
 

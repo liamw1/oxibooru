@@ -1,5 +1,5 @@
+use crate::api::context::Context;
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::Context;
 use crate::model::tag::TagName;
 use crate::schema::{
     database_statistics, tag, tag_category, tag_implication, tag_name, tag_statistics, tag_suggestion,

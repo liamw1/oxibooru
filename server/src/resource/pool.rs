@@ -1,4 +1,4 @@
-use crate::app::Context;
+use crate::api::context::Context;
 use crate::content::hash::PostHash;
 use crate::model::pool::{Pool, PoolName, PoolPost};
 use crate::resource::NotRequested;

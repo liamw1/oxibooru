@@ -1,4 +1,4 @@
-use crate::app::Context;
+use crate::api::context::Context;
 use crate::config::{Action, Config};
 use crate::content::hash;
 use crate::model::enums::{AvatarStyle, Score, UserRank};

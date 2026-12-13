@@ -1,6 +1,7 @@
+use crate::api::context::Context;
 use crate::api::doc::INFO_TAG;
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::config::{Action, PublicConfig};
 use crate::extract::{Json, Query, ResourceParams};
 use crate::model::post::PostFeature;

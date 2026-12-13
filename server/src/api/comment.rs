@@ -1,7 +1,8 @@
+use crate::api::context::Context;
 use crate::api::doc::COMMENT_TAG;
 use crate::api::error::{ApiError, ApiResult};
 use crate::api::{self, error};
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::config::Action;
 use crate::extract::{DeleteBody, Json, PageParams, PagedResponse, Path, Query, RatingBody, ResourceParams};
 use crate::model::comment::{NewComment, NewCommentScore};

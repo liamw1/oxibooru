@@ -1,7 +1,8 @@
 use crate::admin::input::PostEditor;
 use crate::admin::{AdminResult, PRINT_INTERVAL, ProgressReporter, input};
+use crate::api::context::Context;
 use crate::api::error::ApiResult;
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::content::hash::{Checksum, PostHash};
 use crate::content::signature::SIGNATURE_VERSION;
 use crate::content::thumbnail::{ThumbnailCategory, ThumbnailType};
@@ -118,7 +119,7 @@ pub fn regenerate_thumbnails(state: &AppState, editor: &mut PostEditor) {
 }
 
 pub fn apply_implications(state: &AppState, editor: &mut PostEditor) {
-    let ctx = state.clone().make_context(admin::client(), None);
+    let ctx = Context::new(state.clone(), admin::client());
 
     input::user_input_loop(state, editor, |state: &AppState, editor: &mut PostEditor| {
         let post_ids = user_query(state, editor)?;
@@ -472,7 +473,7 @@ fn apply_implications_in_parallel(ctx: &Context, post_id: i64, progress: &Progre
 
 fn user_query(state: &AppState, editor: &mut PostEditor) -> AdminResult<Vec<i64>> {
     loop {
-        let ctx = state.clone().make_context(admin::client(), None);
+        let ctx = Context::new(state.clone(), admin::client());
         let user_input =
             input::read("Select posts (leave blank to select all, enter \"done\" when finished): ", editor)?;
         match QueryBuilder::new_with_anonymous_token(&ctx, &user_input, Token::Id) {

@@ -1,6 +1,7 @@
+use crate::api::context::Context;
 use crate::api::doc::TAG_CATEGORY_TAG;
 use crate::api::error::{self, ApiError, ApiResult};
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::config::{Action, RegexType};
 use crate::extract::{DeleteBody, Json, Path, Query, ResourceParams, UnpagedResponse};
 use crate::model::enums::{ResourceProperty, ResourceType};

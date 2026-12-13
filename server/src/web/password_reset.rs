@@ -1,5 +1,5 @@
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::auth::password_reset::LIFETIME;
 use crate::auth::{password, password_reset, session};
 use crate::config::{Action, RegexType};
@@ -7,6 +7,7 @@ use crate::extract::{Form, HxRequest, Path};
 use crate::model::enums::SessionKind;
 use crate::schema::user;
 use crate::string::SmallString;
+use crate::web::context::Context;
 use crate::web::form::password_reset::{RequestForm, ResetForm};
 use crate::web::{IntoHtmlExt, Message, Tab, WebResult};
 use crate::{api, web};

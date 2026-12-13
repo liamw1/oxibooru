@@ -1,5 +1,5 @@
 use crate::api::error::ApiResult;
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::auth::session::{self, SESSION_COOKIE};
 use crate::config::{Action, RegexType};
 use crate::extract::{HxRequest, Json, JsonOrMultipart, Offset, Path, Query, ResourceParams};
@@ -9,6 +9,7 @@ use crate::resource::user::{Field, UserInfo};
 use crate::resource::user_token::Field as TokenField;
 use crate::string::SmallString;
 use crate::time::DateTime;
+use crate::web::context::Context;
 use crate::web::form::user::{
     DeletePathForm, EditPathForm, TokenCreateForm, TokenCreatePathForm, TokenList, TokenRevokePathForm,
 };
@@ -136,7 +137,7 @@ async fn list(
     let query = params.search_text.clone();
     let resource_params = Query(ResourceParams { query, fields });
     let page_params = Query(offset.to_page_params(LIMIT));
-    let Json(response) = api::user::list(ctx.clone(), resource_params, page_params).await?;
+    let Json(response) = api::user::list(ctx.to_api(), resource_params, page_params).await?;
 
     let params = params.simplify();
     let pager = Pager::build("users", &params, page_params, response.total);
@@ -181,7 +182,7 @@ impl UserPage<UserInfo> {
         active_user_tab: UserTab,
         fields: Mask<Field>,
     ) -> WebResult<Self> {
-        let Json(user) = api::user::get(ctx.clone(), path, Query(fields.into())).await?;
+        let Json(user) = api::user::get(ctx.to_api(), path, Query(fields.into())).await?;
 
         let rank = user.rank()?;
         Ok(Self::with(ctx, active_user_tab, user, rank, Message::None))
@@ -222,7 +223,7 @@ fn render_edit(page_info: UserPage<EditPathForm>, hx: HxRequest, jar: CookieJar)
 }
 
 async fn edit_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
-    let Json(user) = api::user::get(ctx.clone(), path, Query(EDIT_FIELDS.into())).await?;
+    let Json(user) = api::user::get(ctx.to_api(), path, Query(EDIT_FIELDS.into())).await?;
     let rank = user.rank()?;
 
     let (jar, message) = web::redirect_message(jar);
@@ -286,7 +287,7 @@ async fn edit_submit(
     let result = if let Some(err) = upload_error {
         Err(err)
     } else {
-        api::user::update(ctx.clone(), form.path(), Query(EDIT_FIELDS.into()), JsonOrMultipart::Json(body)).await
+        api::user::update(ctx.to_api(), form.path(), Query(EDIT_FIELDS.into()), JsonOrMultipart::Json(body)).await
     };
     match result {
         Ok(Json(user)) => {
@@ -339,8 +340,8 @@ async fn tokens_page(
     message: Message,
     created_token: Option<String>,
 ) -> WebResult<UserPage<TokenList>> {
-    let Json(user) = api::user::get(ctx.clone(), Path(name.clone()), Query(RANK_FIELDS.into())).await?;
-    let Json(response) = api::user_token::list(ctx.clone(), Path(name.clone()), Query(Mask::all().into())).await?;
+    let Json(user) = api::user::get(ctx.to_api(), Path(name.clone()), Query(RANK_FIELDS.into())).await?;
+    let Json(response) = api::user_token::list(ctx.to_api(), Path(name.clone()), Query(Mask::all().into())).await?;
 
     let rank = user.rank()?;
     let token_list = TokenList {
@@ -360,7 +361,7 @@ async fn tokens_tab(ctx: Context, Path(name): Path<SmallString>, hx: HxRequest, 
 
 async fn tokens_create(ctx: Context, hx: HxRequest, jar: CookieJar, form: TokenCreatePathForm) -> WebResult<Response> {
     let result =
-        api::user_token::create(ctx.clone(), form.path(), Query([TokenField::Token].into()), Json(form.to_body()))
+        api::user_token::create(ctx.to_api(), form.path(), Query([TokenField::Token].into()), Json(form.to_body()))
             .await;
 
     let PathForm { path: name, form } = form;
@@ -380,7 +381,7 @@ async fn tokens_create(ctx: Context, hx: HxRequest, jar: CookieJar, form: TokenC
 
 async fn tokens_revoke(ctx: Context, hx: HxRequest, jar: CookieJar, form: TokenRevokePathForm) -> WebResult<Response> {
     let PathForm { path: name, form } = form;
-    let message = match api::user_token::delete(ctx.clone(), Path((name.clone(), form.id))).await {
+    let message = match api::user_token::delete(ctx.to_api(), Path((name.clone(), form.id))).await {
         Ok(Json(())) => {
             if !hx.htmx() {
                 let tokens_url = format!("/{}/tokens", web::user_url(&name));
@@ -412,7 +413,7 @@ fn render_delete(page_info: UserPage<DeletePathForm>, hx: HxRequest) -> WebResul
 }
 
 async fn delete_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest) -> WebResult<Html> {
-    let Json(user) = api::user::get(ctx.clone(), path, Query(DELETE_FIELDS.into())).await?;
+    let Json(user) = api::user::get(ctx.to_api(), path, Query(DELETE_FIELDS.into())).await?;
 
     let rank = user.rank()?;
     let page_info = UserPage::with(ctx, UserTab::Delete, DeletePathForm::initialize(&user)?, rank, Message::None);
@@ -420,7 +421,7 @@ async fn delete_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest) -> Web
 }
 
 async fn delete_submit(ctx: Context, hx: HxRequest, mut jar: CookieJar, form: DeletePathForm) -> WebResult<Response> {
-    match api::user::delete(ctx.clone(), form.path(), Json(form.to_body())).await {
+    match api::user::delete(ctx.to_api(), form.path(), Json(form.to_body())).await {
         Ok(Json(())) => {
             let Path(name) = form.path();
 

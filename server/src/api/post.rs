@@ -1,6 +1,7 @@
+use crate::api::context::Context;
 use crate::api::doc::POST_TAG;
 use crate::api::error::{self, ApiError, ApiResult};
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::config::Action;
 use crate::content::hash::PostHash;
 use crate::content::signature::SignatureCache;

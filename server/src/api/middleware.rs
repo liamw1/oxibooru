@@ -34,15 +34,14 @@ pub async fn log_error(req: Request, next: Next) -> Response {
 /// Attempts to authorizes user by username/token.
 pub async fn auth(State(state): State<AppState>, mut request: Request, next: Next) -> ApiResult<Response> {
     let auth_header = request.headers().get(AUTHORIZATION);
-    let (client, client_user) = if let Some(auth_value) = auth_header {
+    let client = if let Some(auth_value) = auth_header {
         let auth_str = auth_value.to_str()?;
         header::authenticate_user(&state, auth_str).await
     } else {
-        Ok((AuthClient::anon(), None))
+        Ok(AuthClient::anon())
     }?;
 
     request.extensions_mut().insert(client);
-    request.extensions_mut().insert(client_user);
     Ok(next.run(request).await)
 }
 

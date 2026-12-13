@@ -1,6 +1,7 @@
+use crate::api::context::Context;
 use crate::api::doc::PASSWORD_RESET_TAG;
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::{AppState, Context};
+use crate::app::AppState;
 use crate::auth::password;
 use crate::content::hash;
 use crate::extract::{Json, Path};
