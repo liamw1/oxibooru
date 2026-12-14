@@ -1,14 +1,5 @@
 {% extends "pages/post/base.html" %}
 
-{% macro carry(params, except) %}
-{% if except != "fit" && let Some(fit) = params.fit %}
-<input type="hidden" name="fit" value="{{ fit }}">
-{% endif %}
-{% if except != "query" && let Some(query) = params.query.as_deref() %}
-<input type="hidden" name="query" value="{{ query }}">
-{% endif %}
-{% endmacro %}
-
 {% block sidebar_content %}
 <div id="sidebar-content" class="readonly-sidebar">
     <article class="details">
@@ -36,15 +27,18 @@
         {% endif %}
 
         <section class="zoom">
-            <form method="get" action="{{ post.url(Mode::View, params)? }}">
-                {% call carry(params, "fit") %}{% endcall %}
-                <button {% if params.fit()==Fit::Original %} class="active" {% endif %} name="fit"
+            <form method="post" action="post/{{ post.id()? }}/fit">
+                {% if let Some(query) = params.query.as_deref() %}
+                <input type="hidden" name="query" value="{{ query }}">
+                {% endif %}
+                <button {% if ctx.settings.fit_mode==Fit::Original %} class="active" {% endif %} name="fit"
                     value="original">Original zoom</button> ·
-                <button {% if params.fit()==Fit::Width %} class="active" {% endif %} name="fit" value="width">fit
+                <button {% if ctx.settings.fit_mode==Fit::Width %} class="active" {% endif %} name="fit"
+                    value="width">fit
                     width</button> ·
-                <button {% if params.fit()==Fit::Height %} class="active" {% endif %} name="fit"
+                <button {% if ctx.settings.fit_mode==Fit::Height %} class="active" {% endif %} name="fit"
                     value="height">height</button> ·
-                <button {% if params.fit()==Fit::Both %} class="active" {% endif %} name="fit"
+                <button {% if ctx.settings.fit_mode==Fit::Both %} class="active" {% endif %} name="fit"
                     value="both">both</button>
             </form>
         </section>

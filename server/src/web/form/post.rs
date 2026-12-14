@@ -3,6 +3,7 @@ use crate::api::post::{FeatureBody, PostMergeBody, PostUpdateBody};
 use crate::content::upload::UploadToken;
 use crate::extract::{DeleteBody, MergeBody};
 use crate::model::enums::{MimeType, PostFlag, PostFlags, PostSafety, PostType};
+use crate::model::settings::Fit;
 use crate::resource::post::{Mode, Note, PostInfo};
 use crate::resource::{JoinExt, NotRequested};
 use crate::string::{LargeString, SmallString};
@@ -97,6 +98,14 @@ pub struct SafetyToggleForm {
     pub edit: Option<EditMode>,
     pub search_text: Option<String>,
     pub toggle: PostSafety,
+}
+
+pub type FitPathForm = PathForm<i64, FitForm>;
+
+#[derive(Deserialize)]
+pub struct FitForm {
+    pub fit: Fit,
+    pub query: Option<String>,
 }
 
 pub type EditPathForm = PathForm<i64, EditForm>;

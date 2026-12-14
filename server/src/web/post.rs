@@ -14,8 +14,8 @@ use crate::string::LargeString;
 use crate::web::comment::{CommentState, EditTab, Location, NewDraft};
 use crate::web::context::Context;
 use crate::web::form::post::{
-    EditMode, EditPathForm, Focus, MergePathForm, MergeSearchPathForm, Operation, SafetyToggleForm, Side, SocialForm,
-    SocialOperation,
+    EditMode, EditPathForm, FitPathForm, Focus, MergePathForm, MergeSearchPathForm, Operation, SafetyToggleForm, Side,
+    SocialForm, SocialOperation,
 };
 use crate::web::form::{self, FormField, MultipartForm};
 use crate::web::pager::{Page, Pager};
@@ -29,21 +29,13 @@ use axum_extra::extract::CookieJar;
 use serde::{Deserialize, Serialize};
 use server_macros::Deref;
 use std::borrow::Borrow;
-use std::num::NonZeroU64;
 use strum::IntoEnumIterator;
 use tokio::{join, try_join};
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct MainParams {
-    fit: Option<Fit>,
     query: Option<String>,
-}
-
-impl MainParams {
-    fn fit(&self) -> Fit {
-        self.fit.unwrap_or_default()
-    }
 }
 
 pub fn routes(upload_limit: DefaultBodyLimit) -> Router<AppState> {
@@ -55,6 +47,7 @@ pub fn routes(upload_limit: DefaultBodyLimit) -> Router<AppState> {
         .route("/posts/safety", routing::post(toggle_safety))
         .route("/post/{post_id}", routing::get(view))
         .route("/post/{post_id}/edit", routing::get(edit))
+        .route("/post/{post_id}/fit", routing::post(set_fit))
         .route("/post/{post_id}/social", routing::post(social))
         .route("/post/{post_id}/merge", routing::get(merge).post(merge_submit))
         .route("/post/{post_id}/merge/search", routing::post(merge_search))
@@ -81,8 +74,6 @@ pub async fn render_with_comment_state(
         }
     }
 }
-
-const LIMIT: NonZeroU64 = NonZeroU64::new(42).unwrap();
 
 const SAVED_MESSAGE: &str = "Post saved.";
 const FEATURED_MESSAGE: &str = "Post featured.";
@@ -204,7 +195,6 @@ impl ListParams {
     fn to_main_params(&self, safety: impl Borrow<SafetyFilter>) -> MainParams {
         MainParams {
             query: self.query(*safety.borrow()),
-            fit: None,
         }
     }
 }
@@ -252,7 +242,7 @@ async fn gallery(
     let safety = ctx.settings.safety_filter;
     let query = params.query(safety);
     let resource_params = Query(ResourceParams { query, fields });
-    let page_params = Query(offset.to_page_params(LIMIT));
+    let page_params = Query(offset.to_page_params(ctx.settings.posts_per_page.into()));
     let Json(response) = api::post::list(ctx.to_api(), resource_params, page_params).await?;
 
     let params = params.simplify();
@@ -282,6 +272,16 @@ async fn toggle_safety(
 
     let url = web::url("/posts", &ListParams::from(form))?;
     Ok(web::redirect(&url, hx, jar))
+}
+
+async fn set_fit(ctx: Context, hx: HxRequest, jar: CookieJar, form: FitPathForm) -> WebResult<Response> {
+    let web::PathForm { path: post_id, form } = form;
+    let mut settings = ctx.settings;
+    settings.fit_mode = form.fit;
+    let jar = web::settings::save(&ctx, jar, settings).await?;
+
+    let url = web::post_url(post_id, &MainParams { query: form.query })?;
+    Ok(web::redirect(&format!("/{url}"), hx, jar))
 }
 
 struct PostPage<T> {

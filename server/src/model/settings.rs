@@ -10,6 +10,7 @@ use diesel::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::num::NonZeroU64;
 use std::ops::{Deref, DerefMut};
 use strum::{Display, EnumIter, EnumMessage};
 use thiserror::Error;
@@ -188,6 +189,12 @@ impl TryFrom<u16> for PostsPerPage {
 impl From<PostsPerPage> for u16 {
     fn from(value: PostsPerPage) -> Self {
         value.0
+    }
+}
+
+impl From<PostsPerPage> for NonZeroU64 {
+    fn from(value: PostsPerPage) -> Self {
+        Self::new(u64::from(value.0)).expect("PostsPerPage is at least PostsPerPage::MIN")
     }
 }
 

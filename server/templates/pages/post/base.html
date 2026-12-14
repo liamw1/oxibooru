@@ -50,7 +50,7 @@
 
     <div class="content">
         {% let post = &post %}
-        <div class="post-container fit-{{ params.fit() }}">
+        <div class="post-container fit-{{ ctx.settings.fit_mode }}">
             {% include "partials/post/content.html" %}
         </div>
 
