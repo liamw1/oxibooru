@@ -4,17 +4,21 @@
 
 {% block main %}
 <div class="content-wrapper" id="settings">
-    <form>
+    {% block form %}
+    <form method="post" action="settings" hx-post="settings" hx-target="#settings" hx-swap="show:none">
         <strong>Browsing settings</strong>
         <p>
-            These settings are saved to the browser's local storage and are not coupled to the user account,
-            so they don't apply to other devices or browsers alike.
+            {% if ctx.client.id.is_some() %}
+            These settings are saved to your account, so they apply on every device you log in from.
+            {% else %}
+            These settings are saved in this browser only. Log in to save them to your account.
+            {% endif %}
         </p>
         <ul class="input">
             <li>
                 <label>
                     <input id="keyboard-shortcuts" name="keyboard-shortcuts" type="checkbox" {% if
-                        settings.keyboard_shortcuts %} checked {% endif %}>
+                        ctx.settings.keyboard_shortcuts %} checked {% endif %}>
                     <span class="checkbox">
                         Enable keyboard shortcuts
                         <a class="append icon" href="help/keyboard"><i class="fa fa-question-circle-o"></i></a>
@@ -23,30 +27,34 @@
             </li>
 
             <li>
-                <label>Number of posts per page</label>
-                <input type="number" name="posts-per-page" min="10" max="100" value="{{ settings.posts_per_page }}">
+                <label for="posts-per-page">Number of posts per page</label>
+                <input id="posts-per-page" type="number" name="posts-per-page" min="{{ PostsPerPage::MIN }}"
+                    max="{{ PostsPerPage::MAX }}" value="{{ ctx.settings.posts_per_page.get() }}">
             </li>
 
             <li>
-                <label>
-                    <input id="dark-theme" name="dark-theme" type="checkbox" {% if settings.dark_theme %} checked {%
-                        endif %}>
-                    <span class="checkbox">Use dark theme</span>
-                </label>
+                <label for="theme">Theme</label>
+                <select id="theme" name="theme">
+                    {% for theme in Theme::iter() %}
+                    <option value="{{ theme }}" {% if theme==ctx.settings.theme %} selected {% endif %}>
+                        {{ theme.get_message().unwrap_or_default() }}
+                    </option>
+                    {% endfor %}
+                </select>
             </li>
 
             <li>
                 <label>
                     <input id="upscale-small-posts" name="upscale-small-posts" type="checkbox" {% if
-                        settings.upscale_small_posts %} checked {% endif %}>
+                        ctx.settings.upscale_small_posts %} checked {% endif %}>
                     <span class="checkbox">Upscale small posts</span>
                 </label>
             </li>
 
             <li>
                 <label>
-                    <input id="endless-scroll" name="endless-scroll" type="checkbox" {% if settings.endless_scroll %}
-                        checked {% endif %}>
+                    <input id="endless-scroll" name="endless-scroll" type="checkbox" {% if ctx.settings.endless_scroll
+                        %} checked {% endif %}>
                     <span class="checkbox">Enable endless scroll</span>
                 </label>
                 <p class="hint">Rather than using a paged navigation, smoothly scrolls through the content.</p>
@@ -54,8 +62,8 @@
 
             <li>
                 <label>
-                    <input id="post-flow" name="post-flow" type="checkbox" {% if settings.post_flow %} checked {% endif
-                        %}>
+                    <input id="post-flow" name="post-flow" type="checkbox" {% if ctx.settings.post_flow %} checked {%
+                        endif %}>
                     <span class="checkbox">Use post flow</span>
                 </label>
                 <p class='hint'>Use a content-aware flow for thumbnails on the post search page.</p>
@@ -64,7 +72,7 @@
             <li>
                 <label>
                     <input id="transparency-grid" name="transparency-grid" type="checkbox" {% if
-                        settings.transparency_grid %} checked {% endif %}>
+                        ctx.settings.transparency_grid %} checked {% endif %}>
                     <span class="checkbox">Enable transparency grid</span>
                 </label>
                 <p class='hint'>Renders a checkered pattern behind posts with transparent background.</p>
@@ -72,8 +80,8 @@
 
             <li>
                 <label>
-                    <input id="tag-suggestions" name="tag-suggestions" type="checkbox" {% if settings.tag_suggestions %}
-                        checked {% endif %}>
+                    <input id="tag-suggestions" name="tag-suggestions" type="checkbox" {% if
+                        ctx.settings.tag_suggestions %} checked {% endif %}>
                     <span class="checkbox">Show tag suggestions</span>
                 </label>
                 <p class='hint'>Shows a popup with suggested tags in edit forms.</p>
@@ -81,8 +89,8 @@
 
             <li>
                 <label>
-                    <input id="autoplay-videos" name="autoplay-videos" type="checkbox" {% if settings.autoplay_videos %}
-                        checked {% endif %}>
+                    <input id="autoplay-videos" name="autoplay-videos" type="checkbox" {% if
+                        ctx.settings.autoplay_videos %} checked {% endif %}>
                     <span class="checkbox">Automatically play video posts</span>
                 </label>
             </li>
@@ -90,7 +98,7 @@
             <li>
                 <label>
                     <input id="underscores-as-spaces" name="underscores-as-spaces" type="checkbox" {% if
-                        settings.underscores_as_spaces %} checked {% endif %}>
+                        ctx.settings.underscores_as_spaces %} checked {% endif %}>
                     <span class="checkbox">Display underscores as spaces</span>
                 </label>
                 <p class='hint'>
@@ -100,11 +108,20 @@
             </li>
         </ul>
 
-        <div class="messages"></div>
+        <div class="messages">
+            {% match message %}
+            {% when Message::Success(msg) %}
+            <div class="message success">{{ msg }}</div>
+            {% when Message::Error(err) %}
+            <div class="message error">{{ err }}</div>
+            {% when Message::None | Message::Attention %}
+            {% endmatch %}
+        </div>
 
         <div class="buttons">
             <input type="submit" value="Save settings">
         </div>
     </form>
+    {% endblock %}
 </div>
 {% endblock %}

@@ -12,7 +12,7 @@ use crate::schema::user;
 use crate::string::{SecretString, SmallString};
 use crate::web::context::Context;
 use crate::web::form::login::{self, LoginForm, LoginParams, RegistrationForm};
-use crate::web::{IntoHtmlExt, Message, Tab, WebResult};
+use crate::web::{IntoHtmlExt, Message, Tab, WebResult, cookie};
 use crate::{api, web};
 use askama::Template;
 use axum::response::Response;
@@ -88,10 +88,14 @@ async fn register_submit(
         }
         .into_response();
     }
+    let anonymous_settings = cookie::settings::from_jar(&jar);
     let token = ctx
         .connection_pool
         .transaction(move |conn| {
             let user_id = user::table.select(user::id).filter(user::name.eq(&name)).first(conn)?;
+            if let Some(settings) = anonymous_settings {
+                settings.insert_if_absent(conn, user_id)?;
+            }
             session::create(conn, user_id, SessionKind::Transient)
         })
         .await?;
@@ -161,9 +165,15 @@ async fn login_submit(ctx: Context, hx: HxRequest, jar: CookieJar, Form(form): F
         } else {
             SessionKind::Transient
         };
+        let anonymous_settings = cookie::settings::from_jar(&jar);
         let token = ctx
             .connection_pool
-            .transaction(move |conn| session::create(conn, user_id, kind))
+            .transaction(move |conn| {
+                if let Some(settings) = anonymous_settings {
+                    settings.insert_if_absent(conn, user_id)?;
+                }
+                session::create(conn, user_id, kind)
+            })
             .await?;
         let jar = jar.add(session::cookie(&ctx.config, token, kind));
         Ok(web::redirect(login::redirect_target(next.as_deref()), hx, jar))

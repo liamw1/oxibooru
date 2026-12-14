@@ -3,16 +3,17 @@ use crate::auth::header::AuthenticationError;
 use crate::config::Config;
 use crate::content::hash::Checksum;
 use crate::model::enums::{AvatarStyle, SessionKind, UserRank};
+use crate::model::settings::BrowsingSettings;
 use crate::model::user::NewUserSession;
 use crate::resource::user::MicroUser;
-use crate::schema::{user, user_session};
+use crate::schema::{user, user_session, user_settings};
 use crate::string::{SmallString, lower};
 use crate::time::DateTime;
 use crate::{auth, update};
 use axum_extra::extract::cookie::{Cookie, SameSite};
 use diesel::{
-    BoolExpressionMethods, ExpressionMethods, Insertable, OptionalExtension, PgConnection, QueryDsl, QueryResult,
-    Queryable, RunQueryDsl,
+    BoolExpressionMethods, ExpressionMethods, Insertable, JoinOnDsl, NullableExpressionMethods, OptionalExtension,
+    PgConnection, QueryDsl, QueryResult, Queryable, RunQueryDsl,
 };
 use time::Duration;
 
@@ -21,6 +22,7 @@ pub const SESSION_COOKIE: &str = "session";
 pub struct Session {
     pub client: Client,
     pub client_user: Option<MicroUser>,
+    pub settings: Option<BrowsingSettings>,
     pub refresh_cookie: bool,
 }
 
@@ -29,6 +31,7 @@ impl Session {
         Self {
             client: Client::anon(),
             client_user: None,
+            settings: None,
             refresh_cookie: false,
         }
     }
@@ -85,6 +88,7 @@ pub fn authenticate(conn: &mut PgConnection, config: &Config, token: &str) -> Qu
     Ok(Session {
         client: Client::new(Some(row.user_id), row.rank),
         client_user: Some(MicroUser::new(config, row.name, &row.lowercase_name, row.avatar_style)),
+        settings: Some(row.settings.unwrap_or_default()),
         refresh_cookie: renewed && row.kind == SessionKind::Persistent,
     })
 }
@@ -179,6 +183,7 @@ struct SessionRow {
     creation_time: DateTime,
     expiration_time: Option<DateTime>,
     last_usage_time: DateTime,
+    settings: Option<BrowsingSettings>,
 }
 
 impl SessionRow {
@@ -243,6 +248,7 @@ fn insert(
 fn find(conn: &mut PgConnection, id: &Checksum, lookup: Lookup) -> QueryResult<Option<SessionRow>> {
     let mut query = user_session::table
         .inner_join(user::table)
+        .left_join(user_settings::table.on(user_settings::user_id.eq(user_session::user_id)))
         .select((
             user::id,
             user::name,
@@ -253,6 +259,7 @@ fn find(conn: &mut PgConnection, id: &Checksum, lookup: Lookup) -> QueryResult<O
             user_session::creation_time,
             user_session::expiration_time,
             user_session::last_usage_time,
+            user_settings::settings.nullable(),
         ))
         .filter(user_session::id.eq(id))
         .into_boxed();

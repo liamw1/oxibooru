@@ -5,7 +5,7 @@ use crate::config::Action;
 use crate::extract::HxRequest;
 use crate::model::enums::SessionKind;
 use crate::web::context::Context;
-use crate::web::{self, IntoHtmlExt, Tab, WebError};
+use crate::web::{self, IntoHtmlExt, Tab, WebError, cookie};
 use askama::Template;
 use axum::extract::{Request, State};
 use axum::http::header::{HOST, ORIGIN, SET_COOKIE};
@@ -29,6 +29,7 @@ pub async fn session(
     let Session {
         client,
         client_user,
+        settings,
         refresh_cookie,
     } = if let Some(token) = token.as_deref() {
         let mut conn = state.connection_pool.get().await?;
@@ -36,9 +37,11 @@ pub async fn session(
     } else {
         Session::anon()
     };
+    let settings = settings.unwrap_or_else(|| cookie::settings::from_jar(&jar).unwrap_or_default());
 
     req.extensions_mut().insert(client);
     req.extensions_mut().insert(client_user);
+    req.extensions_mut().insert(settings);
     let response = next.run(req).await;
 
     let Some(token) = token else {

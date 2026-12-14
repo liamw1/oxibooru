@@ -298,6 +298,13 @@ diesel::table! {
 }
 
 diesel::table! {
+    user_settings (user_id) {
+        user_id -> Int8,
+        settings -> Jsonb,
+    }
+}
+
+diesel::table! {
     user_statistics (user_id) {
         user_id -> Int8,
         comment_count -> Int8,
@@ -336,6 +343,7 @@ diesel::joinable!(tag_category_statistics -> tag_category (category_id));
 diesel::joinable!(tag_name -> tag (tag_id));
 diesel::joinable!(tag_statistics -> tag (tag_id));
 diesel::joinable!(user_session -> user (user_id));
+diesel::joinable!(user_settings -> user (user_id));
 diesel::joinable!(user_statistics -> user (user_id));
 
 diesel::allow_tables_to_appear_in_same_query!(
@@ -369,5 +377,6 @@ diesel::allow_tables_to_appear_in_same_query!(
     tag_suggestion,
     user,
     user_session,
+    user_settings,
     user_statistics,
 );

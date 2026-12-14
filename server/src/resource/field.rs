@@ -5,7 +5,7 @@ use std::ops::{BitOr, BitOrAssign, Index};
 use std::str::FromStr;
 use strum::IntoEnumIterator;
 
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub struct Mask<F> {
     value: u64,
     phantom: PhantomData<F>,

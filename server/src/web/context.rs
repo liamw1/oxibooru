@@ -4,6 +4,7 @@ use crate::app::AppState;
 use crate::auth::Client;
 use crate::config::Action;
 use crate::model::enums::UserRank;
+use crate::model::settings::BrowsingSettings;
 use crate::resource::NotRequested;
 use crate::resource::comment::CommentInfo;
 use crate::resource::user::MicroUser;
@@ -19,6 +20,7 @@ pub struct Context {
     pub state: AppState,
     pub client: Client,
     pub client_user: Option<MicroUser>,
+    pub settings: BrowsingSettings,
 }
 
 impl Context {
@@ -183,10 +185,12 @@ where
         let Ok(State(state)) = State::<AppState>::from_request_parts(parts, state).await;
         let Extension(client) = parts.extract().await.map_err(ApiError::from)?;
         let client_user = parts.extensions.get().cloned().unwrap_or_default();
+        let settings = parts.extensions.get().copied().unwrap_or_default();
         Ok(Self {
             state,
             client,
             client_user,
+            settings,
         })
     }
 }

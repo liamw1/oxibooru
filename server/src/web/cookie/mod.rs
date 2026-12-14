@@ -1,1 +1,1 @@
-pub mod safety;
+pub mod settings;

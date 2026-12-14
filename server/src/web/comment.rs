@@ -8,7 +8,6 @@ use crate::resource::comment::{CommentInfo, Field as CommentField};
 use crate::resource::post::{Field, Mode, PostInfo};
 use crate::time::DateTime;
 use crate::web::context::Context;
-use crate::web::cookie::safety::SafetyFilter;
 use crate::web::form::comment::{CreateForm, EditForm, Operation, ScoreForm};
 use crate::web::pager::{Page, Pager};
 use crate::web::post::MainParams;
@@ -135,12 +134,12 @@ impl Location {
         self.url(comment).map(|url| format!("/{url}#comment-{comment_id}"))
     }
 
-    async fn render(self, ctx: Context, jar: &CookieJar, post_id: i64, state: CommentState) -> WebResult<Html> {
+    async fn render(self, ctx: Context, post_id: i64, state: CommentState) -> WebResult<Html> {
         match self {
             Self::Post { mode, params } => {
                 web::post::render_with_comment_state(ctx, post_id, mode, params, state).await
             }
-            Self::Comments { offset } => render_list(ctx, Offset::new(offset), jar, Some(state)).await,
+            Self::Comments { offset } => render_list(ctx, Offset::new(offset), Some(state)).await,
         }
     }
 }
@@ -240,16 +239,11 @@ struct ListTemplate<'a> {
     comment_state: Option<CommentState>,
 }
 
-async fn render_list(
-    ctx: Context,
-    offset: Offset,
-    jar: &CookieJar,
-    comment_state: Option<CommentState>,
-) -> WebResult<Html> {
+async fn render_list(ctx: Context, offset: Offset, comment_state: Option<CommentState>) -> WebResult<Html> {
     const BASE_QUERY: &str = "sort:comment-date comment-count:1..";
     const FIELDS: [Field; 3] = [Field::Id, Field::ThumbnailUrl, Field::Comments];
 
-    let list_query = match SafetyFilter::from_jar(jar).query_filter() {
+    let list_query = match ctx.settings.safety_filter.query_filter() {
         Some(filter) => format!("{BASE_QUERY} {filter}"),
         None => BASE_QUERY.to_owned(),
     };
@@ -283,8 +277,8 @@ async fn render_list(
     .into_html()
 }
 
-async fn list(ctx: Context, Query(offset): Query<Offset>, jar: CookieJar) -> WebResult<Html> {
-    render_list(ctx, offset, &jar, None).await
+async fn list(ctx: Context, Query(offset): Query<Offset>) -> WebResult<Html> {
+    render_list(ctx, offset, None).await
 }
 
 #[derive(Template)]
@@ -299,7 +293,6 @@ struct CommentTemplate {
 async fn render(
     hx: &HxRequest,
     ctx: Context,
-    jar: &CookieJar,
     location: Location,
     comment: CommentInfo,
     comment_state: Option<CommentState>,
@@ -308,7 +301,7 @@ async fn render(
         && let Some(state) = comment_state
     {
         return location
-            .render(ctx, jar, comment.post_id()?, state)
+            .render(ctx, comment.post_id()?, state)
             .await
             .map(IntoResponse::into_response);
     }
@@ -332,11 +325,10 @@ async fn edit(
     Path(comment_id): Path<i64>,
     Query(location): Query<Location>,
     hx: HxRequest,
-    jar: CookieJar,
 ) -> WebResult<Response> {
     let comment = get_comment(ctx.clone(), comment_id).await?;
     let draft = Draft::new(&comment)?;
-    render(&hx, ctx, &jar, location, comment, Some(CommentState::Edit(draft))).await
+    render(&hx, ctx, location, comment, Some(CommentState::Edit(draft))).await
 }
 
 async fn edit_submit(
@@ -356,7 +348,7 @@ async fn edit_submit(
                 let redirect_url = location.redirect_url(&comment)?;
                 Ok(web::redirect(&redirect_url, hx, jar))
             } else {
-                render(&hx, ctx, &jar, location, comment, None).await
+                render(&hx, ctx, location, comment, None).await
             };
         }
         Operation::Save => {
@@ -371,7 +363,7 @@ async fn edit_submit(
                         let redirect_url = location.redirect_url(&comment)?;
                         Ok(web::redirect(&redirect_url, hx, jar))
                     } else {
-                        render(&hx, ctx, &jar, location, comment, None).await
+                        render(&hx, ctx, location, comment, None).await
                     };
                 }
                 Err(err) => (EditTab::Write, Message::Error(err)),
@@ -390,7 +382,7 @@ async fn edit_submit(
         tab,
         message,
     };
-    render(&hx, ctx, &jar, location, comment, Some(CommentState::Edit(draft))).await
+    render(&hx, ctx, location, comment, Some(CommentState::Edit(draft))).await
 }
 
 async fn delete_submit(
@@ -415,7 +407,7 @@ async fn delete_submit(
                 post_id: comment.post_id()?,
                 error: err,
             };
-            render(&hx, ctx, &jar, location, comment, Some(CommentState::DeleteFailed(failure))).await
+            render(&hx, ctx, location, comment, Some(CommentState::DeleteFailed(failure))).await
         }
     }
 }
@@ -516,7 +508,7 @@ async fn create_submit(
     });
     if hx.full_page() {
         return location
-            .render(ctx, &jar, post_id, state)
+            .render(ctx, post_id, state)
             .await
             .map(IntoResponse::into_response);
     }

@@ -4,6 +4,7 @@ use crate::app::AppState;
 use crate::config::Action;
 use crate::extract::{Form, HxRequest, Json, JsonOrMultipart, Offset, Path, Query, RatingBody, ResourceParams};
 use crate::model::enums::{PostFlag, PostSafety, PostType, Rating};
+use crate::model::settings::{Fit, SafetyFilter};
 use crate::resource::comment::CommentInfo;
 use crate::resource::field::Mask;
 use crate::resource::pool_category::PoolCategoryInfo;
@@ -12,7 +13,6 @@ use crate::resource::tag_category::TagCategoryInfo;
 use crate::string::LargeString;
 use crate::web::comment::{CommentState, EditTab, Location, NewDraft};
 use crate::web::context::Context;
-use crate::web::cookie::safety::SafetyFilter;
 use crate::web::form::post::{
     EditMode, EditPathForm, Focus, MergePathForm, MergeSearchPathForm, Operation, SafetyToggleForm, Side, SocialForm,
     SocialOperation,
@@ -30,7 +30,7 @@ use serde::{Deserialize, Serialize};
 use server_macros::Deref;
 use std::borrow::Borrow;
 use std::num::NonZeroU64;
-use strum::{Display, IntoEnumIterator};
+use strum::IntoEnumIterator;
 use tokio::{join, try_join};
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -249,7 +249,7 @@ async fn gallery(
     ]
     .into();
 
-    let safety = SafetyFilter::from_jar(&jar);
+    let safety = ctx.settings.safety_filter;
     let query = params.query(safety);
     let resource_params = Query(ResourceParams { query, fields });
     let page_params = Query(offset.to_page_params(LIMIT));
@@ -270,24 +270,18 @@ async fn gallery(
     .into_response_with_jar(jar)
 }
 
-async fn toggle_safety(hx: HxRequest, jar: CookieJar, Form(form): Form<SafetyToggleForm>) -> WebResult<Response> {
-    let mut safety = SafetyFilter::from_jar(&jar);
-    safety.toggle(form.toggle);
-    let jar = jar.add(safety.to_cookie());
+async fn toggle_safety(
+    ctx: Context,
+    hx: HxRequest,
+    jar: CookieJar,
+    Form(form): Form<SafetyToggleForm>,
+) -> WebResult<Response> {
+    let mut settings = ctx.settings;
+    settings.safety_filter.toggle(form.toggle);
+    let jar = web::settings::save(&ctx, jar, settings).await?;
 
     let url = web::url("/posts", &ListParams::from(form))?;
     Ok(web::redirect(&url, hx, jar))
-}
-
-#[derive(Clone, Copy, Default, Display, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-#[strum(serialize_all = "kebab-case")]
-enum Fit {
-    Original,
-    Width,
-    Height,
-    #[default]
-    Both,
 }
 
 struct PostPage<T> {
