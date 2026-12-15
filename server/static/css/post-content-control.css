@@ -16,16 +16,13 @@
 }
 
 .post-container .post-content {
-    text-align: left;
     position: relative;
-    margin: 0;
     width: var(--canvas-width);
     max-width: 100%;
 }
 
 .post-container .post-content :is(img, video, object) {
     display: block;
-    margin: 0;
     width: 100%;
     height: auto;
     aspect-ratio: var(--aspect-ratio);

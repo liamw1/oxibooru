@@ -12,7 +12,6 @@
 }
 
 .pager .page .page-header:before {
-    display: block;
     content: '';
     position: absolute;
     left: 0;

@@ -34,8 +34,6 @@
 
 .resource-view .summary section.details li {
     display: inline;
-    margin: 0;
-    padding: 0;
 }
 
 .resource-view .summary section.details li:not(:last-of-type):after {

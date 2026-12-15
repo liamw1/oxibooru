@@ -52,9 +52,7 @@
 }
 
 .comment-container .comment header nav.edit ul {
-    list-style-type: none;
     margin: -1px 0 -1px 0;
-    padding: 0;
 }
 
 .comment-container .comment header nav.edit ul li {
@@ -103,7 +101,6 @@
 
 .comment-container .comment header:before {
     position: absolute;
-    display: block;
     content: ' ';
     width: 0;
     height: 0;
@@ -115,7 +112,6 @@
 
 .comment-container .comment header:after {
     position: absolute;
-    display: block;
     content: ' ';
     width: 0;
     height: 0;
@@ -183,7 +179,6 @@
 }
 
 .comment-container .comment header .upvote i {
-    display: inline-block;
     width: 1em;
     margin: 0;
     text-align: left;

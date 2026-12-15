@@ -31,10 +31,6 @@ ul.compact-list li {
     --highlight: transparent;
 }
 
-ul.compact-list li a {
-    display: inline;
-}
-
 ul.compact-list li a:focus {
     outline: 0;
     box-shadow: inset 0 0 0 2px var(--main-color);

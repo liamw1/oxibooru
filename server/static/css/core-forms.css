@@ -1,5 +1,4 @@
 form {
-    display: block;
     width: 20em;
 }
 
@@ -41,7 +40,6 @@ form.horizontal .buttons {
     display: inline-block;
     vertical-align: top;
     margin: 0 .5em 0 0;
-    padding: 0;
 }
 
 @media (max-width:1000px) {
@@ -84,7 +82,6 @@ input[type=checkbox] {
     position: absolute;
     left: 0;
     top: .15em;
-    display: block;
     width: 16px;
     height: 16px;
     background: var(--input-enabled-background-color);
@@ -99,7 +96,6 @@ input[type=checkbox] {
     left: 5px;
     top: .15em;
     margin-top: 5px;
-    display: block;
     width: 10px;
     height: 10px;
     border-radius: 50%;
@@ -112,7 +108,6 @@ input[type=checkbox] {
     position: absolute;
     top: .15em;
     left: 6px;
-    display: block;
     margin-top: 3px;
     width: 5px;
     height: 9px;
@@ -311,10 +306,6 @@ button.link {
 button.link:disabled {
     color: var(--inactive-link-color);
     cursor: default;
-}
-
-button.link:focus {
-    border: 0;
 }
 
 button.link:focus-visible {

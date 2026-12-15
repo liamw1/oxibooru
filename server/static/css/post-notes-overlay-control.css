@@ -14,7 +14,6 @@
     box-sizing: border-box;
     border: .3em dashed var(--active-note-overlay-border-color);
     background: var(--active-note-overlay-background-color);
-    display: block;
     content: ' ';
     pointer-events: none;
     position: absolute;
@@ -90,7 +89,6 @@
     z-index: 1;
     width: max-content;
     max-width: 22.5em;
-    text-align: left;
     display: none;
 }
 

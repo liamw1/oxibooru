@@ -12,7 +12,6 @@
 }
 
 .post-view>.sidebar a:active {
-    border: 0;
     outline: 0;
 }
 
@@ -60,7 +59,6 @@
 }
 
 .post-view .post-container .post-content {
-    margin: 0;
     background-size: cover;
     background-repeat: no-repeat;
 }
@@ -98,7 +96,6 @@
 
 .post-view .readonly-sidebar .details i {
     margin-right: .6em;
-    display: inline-block;
     width: 1em;
     text-align: center;
 }
@@ -124,7 +121,6 @@
 .post-view .readonly-sidebar .details .zoom button {
     color: var(--main-color);
     background-color: transparent;
-    display: inline-block;
     padding: 0;
     margin: 0;
     border: 0;
@@ -201,11 +197,6 @@
 
 .post-view .edit-sidebar .management ul {
     list-style-type: none;
-    margin: 0;
-    padding: 0;
-}
-
-.post-view .edit-sidebar .management ul li {
     margin: 0;
     padding: 0;
 }

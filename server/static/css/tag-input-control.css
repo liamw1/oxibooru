@@ -17,7 +17,6 @@ div.item-input .tag-suggestions:before {
     margin-left: .5em;
     margin-top: .5em;
     position: absolute;
-    display: block;
     background: var(--tag-suggestions-header-color);
     border-left: 1px solid var(--tag-suggestions-border-color);
     border-bottom: 1px solid var(--tag-suggestions-border-color);
