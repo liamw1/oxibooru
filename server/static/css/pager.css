@@ -29,11 +29,3 @@
     padding: 0 1em;
     z-index: 2;
 }
-
-.darktheme .pager .page .page-header:before {
-    background: var(--top-navigation-color-darktheme);
-}
-
-.darktheme .pager .page .page-header span {
-    background: var(--window-color-darktheme);
-}

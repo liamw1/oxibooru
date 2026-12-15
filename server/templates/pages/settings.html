@@ -5,6 +5,10 @@
 {% block main %}
 <div class="content-wrapper" id="settings">
     {% block form %}
+    {% if oob_swap %}
+    <meta id="color-scheme" name="color-scheme" content="{{ ctx.settings.theme.color_scheme() }}" hx-swap-oob="true">
+    {% endif %}
+
     <form method="post" action="settings" hx-post="settings" hx-target="#settings" hx-swap="show:none">
         <strong>Browsing settings</strong>
         <p>

@@ -1,18 +1,12 @@
 :root {
     --main-color: #24AADD;
-    --window-color: white;
-    --window-color-darktheme: #1a1a1a;
-    --top-navigation-color: #F5F5F5;
-    --top-navigation-color-darktheme: #333333;
-    --text-color: #111;
-    --text-color-darktheme: #e6e6e6;
-    --inactive-link-color: #888;
-    --inactive-link-color-darktheme: #cccccc;
+    --window-color: light-dark(white, #1a1a1a);
+    --top-navigation-color: light-dark(#F5F5F5, #333333);
+    --text-color: light-dark(#111, #e6e6e6);
+    --inactive-link-color: light-dark(#888, #cccccc);
     --line-color: #DDD;
-    --active-tab-background-color: rgba(0, 0, 0, 0.06);
-    --focused-tab-background-color: rgba(0, 0, 0, 0.03);
-    --active-tab-background-color-darktheme: rgba(255, 255, 255, 0.06);
-    --focused-tab-background-color-darktheme: rgba(255, 255, 255, 0.03);
+    --active-tab-background-color: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.06));
+    --focused-tab-background-color: light-dark(rgba(0, 0, 0, 0.03), rgba(255, 255, 255, 0.03));
     --message-info-border-color: #BDF;
     --message-info-background-color: #E3EFF9;
     --message-error-border-color: #FCC;
@@ -26,7 +20,6 @@
     --input-enabled-background-color: #FAFAFA;
     --input-enabled-border-color: #EEE;
     --input-enabled-text-color: var(--text-color);
-    --input-enabled-text-color-darktheme: var(--text-color-darktheme);
     --input-disabled-background-color: #FAFAFA;
     --input-disabled-border-color: #EEE;
     --input-disabled-text-color: #888;
@@ -75,6 +68,4 @@
     --comment-border-color: #DDD;
     --comment-list-separator-color: var(--top-navigation-color);
     --comment-header-background-color: var(--top-navigation-color);
-    --comment-header-background-color-darktheme: var(--top-navigation-color-darktheme);
-    --comment-border-color-darktheme: var(--top-navigation-color-darktheme);
 }

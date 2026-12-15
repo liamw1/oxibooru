@@ -41,7 +41,8 @@
 
 .post-view>.sidebar>nav.buttons article a:not(.inactive):hover,
 .post-view>.content nav.buttons article a:not(.inactive):hover {
-    background: color-mix(in oklch, var(--main-color), white 90%);
+    background: light-dark(color-mix(in oklch, var(--main-color), white 90%), transparent);
+    box-shadow: inset 0 0 0 .3em light-dark(transparent, var(--main-color));
 }
 
 .post-view>.sidebar>nav.buttons article a:focus:not(:focus-visible),
@@ -90,16 +91,6 @@
 
 .post-view .after-mobile-controls {
     width: 100%;
-}
-
-.darktheme .post-view>.sidebar nav.buttons article a:not(.inactive):hover,
-.darktheme .post-view>.content nav.buttons article a:not(.inactive):hover {
-    background: unset;
-    box-shadow: inset 0 0 0 .3em var(--main-color);
-}
-
-.darktheme .post-view .description-container {
-    background: var(--top-navigation-color-darktheme);
 }
 
 @media (max-width:800px) {

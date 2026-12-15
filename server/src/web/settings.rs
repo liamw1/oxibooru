@@ -30,6 +30,7 @@ struct SettingsPage {
     ctx: Context,
     active_tab: Tab,
     message: Message,
+    oob_swap: bool,
 }
 
 #[derive(Deref, Template)]
@@ -48,6 +49,7 @@ async fn settings(ctx: Context, jar: CookieJar) -> WebResult<Response> {
         ctx,
         active_tab: Tab::Settings,
         message,
+        oob_swap: false,
     })
     .into_response_with_jar(jar)
 }
@@ -69,6 +71,7 @@ async fn settings_submit(
         ctx,
         active_tab: Tab::Settings,
         message: Message::Success(SAVED_MESSAGE.into()),
+        oob_swap: true,
     })
     .into_response_with_jar(jar)
 }

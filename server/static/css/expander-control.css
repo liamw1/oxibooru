@@ -37,12 +37,3 @@
 .expander .expander-content {
     padding: .5em .5em 2em .5em;
 }
-
-.darktheme .expander summary {
-    background: var(--active-tab-background-color-darktheme);
-    color: color-mix(in srgb, var(--text-color-darktheme), var(--inactive-link-color-darktheme));
-}
-
-.darktheme .expander summary i {
-    color: var(--inactive-link-color-darktheme);
-}

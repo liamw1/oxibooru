@@ -35,65 +35,33 @@
 }
 
 .snapshot-list ul li div.operation-created {
-    background: var(--snapshot-created-background-color);
+    background: light-dark(var(--snapshot-created-background-color), hsl(from var(--snapshot-created-background-color) h s calc(l * 0.2)));
 }
 
 .snapshot-list ul li div.operation-created+.details {
-    background: rgb(from var(--snapshot-created-background-color) r g b / 50%);
+    background: light-dark(rgb(from var(--snapshot-created-background-color) r g b / 50%), hsl(from var(--snapshot-created-background-color) h s calc(l * 0.2) / 50%));
 }
 
 .snapshot-list ul li div.operation-modified {
-    background: var(--snapshot-modified-background-color);
+    background: light-dark(var(--snapshot-modified-background-color), hsl(from var(--snapshot-modified-background-color) h s calc(l * 0.2)));
 }
 
 .snapshot-list ul li div.operation-modified+.details {
-    background: rgb(from var(--snapshot-modified-background-color) r g b / 50%);
+    background: light-dark(rgb(from var(--snapshot-modified-background-color) r g b / 50%), hsl(from var(--snapshot-modified-background-color) h s calc(l * 0.2) / 50%));
 }
 
 .snapshot-list ul li div.operation-deleted {
-    background: var(--snapshot-deleted-background-color);
+    background: light-dark(var(--snapshot-deleted-background-color), hsl(from var(--snapshot-deleted-background-color) h s calc(l * 0.2)));
 }
 
 .snapshot-list ul li div.operation-deleted+.details {
-    background: rgb(from var(--snapshot-deleted-background-color) r g b / 50%);
+    background: light-dark(rgb(from var(--snapshot-deleted-background-color) r g b / 50%), hsl(from var(--snapshot-deleted-background-color) h s calc(l * 0.2) / 50%));
 }
 
 .snapshot-list ul li div.operation-merged {
-    background: var(--snapshot-merged-background-color);
+    background: light-dark(var(--snapshot-merged-background-color), hsl(from var(--snapshot-merged-background-color) h s calc(l * 0.2)));
 }
 
 .snapshot-list ul li div.operation-merged+.details {
-    background: rgb(from var(--snapshot-merged-background-color) r g b / 50%);
-}
-
-.darktheme .snapshot-list ul li div.operation-created {
-    background: hsl(from var(--snapshot-created-background-color) h s calc(l * 0.2));
-}
-
-.darktheme .snapshot-list ul li div.operation-created+.details {
-    background: hsl(from var(--snapshot-created-background-color) h s calc(l * 0.2) / 50%);
-}
-
-.darktheme .snapshot-list ul li div.operation-modified {
-    background: hsl(from var(--snapshot-modified-background-color) h s calc(l * 0.2));
-}
-
-.darktheme .snapshot-list ul li div.operation-modified+.details {
-    background: hsl(from var(--snapshot-modified-background-color) h s calc(l * 0.2) / 50%);
-}
-
-.darktheme .snapshot-list ul li div.operation-deleted {
-    background: hsl(from var(--snapshot-deleted-background-color) h s calc(l * 0.2));
-}
-
-.darktheme .snapshot-list ul li div.operation-deleted+.details {
-    background: hsl(from var(--snapshot-deleted-background-color) h s calc(l * 0.2) / 50%);
-}
-
-.darktheme .snapshot-list ul li div.operation-merged {
-    background: hsl(from var(--snapshot-merged-background-color) h s calc(l * 0.2));
-}
-
-.darktheme .snapshot-list ul li div.operation-merged+.details {
-    background: hsl(from var(--snapshot-merged-background-color) h s calc(l * 0.2) / 50%);
+    background: light-dark(rgb(from var(--snapshot-merged-background-color) r g b / 50%), hsl(from var(--snapshot-merged-background-color) h s calc(l * 0.2) / 50%));
 }

@@ -199,23 +199,3 @@
 #post-upload .uploadables-container .uploadable-container:last-child .move-down {
     color: var(--inactive-link-color);
 }
-
-.darktheme #post-upload .uploadables-container .uploadable-container:first-child .move-up {
-    color: var(--inactive-link-color-darktheme);
-}
-
-.darktheme #post-upload .uploadables-container .uploadable-container:last-child .move-down {
-    color: var(--inactive-link-color-darktheme);
-}
-
-.darktheme #post-upload .uploadables-container .uploadable-container .uploadable header {
-    background: var(--top-navigation-color-darktheme);
-}
-
-.darktheme #post-upload .uploadables-container .uploadable-container:first-child .move-up {
-    color: var(--inactive-link-color-darktheme);
-}
-
-.darktheme #post-upload .uploadables-container .uploadable-container:last-child .move-down {
-    color: var(--inactive-link-color-darktheme);
-}

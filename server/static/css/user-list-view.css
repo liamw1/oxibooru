@@ -35,10 +35,6 @@
     height: 3em;
 }
 
-.darktheme .user-list ul li {
-    background: var(--top-navigation-color-darktheme);
-}
-
 .user-list-header {
     text-align: left;
 }
@@ -65,8 +61,4 @@
     vertical-align: middle;
     font-size: .95em;
     color: var(--inactive-link-color);
-}
-
-.darktheme .user-list-header .append {
-    color: var(--inactive-link-color-darktheme);
 }

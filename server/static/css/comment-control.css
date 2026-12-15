@@ -35,7 +35,7 @@
 }
 
 .comment-container .comment {
-    border: 1px solid var(--comment-border-color);
+    border: 1px solid light-dark(var(--comment-border-color), var(--comment-header-background-color));
 }
 
 .comment-container .comment header {
@@ -44,7 +44,7 @@
     vertical-align: middle;
     position: relative;
     background: var(--comment-header-background-color);
-    border-bottom: 1px solid var(--comment-border-color);
+    border-bottom: 1px solid light-dark(var(--comment-border-color), var(--comment-header-background-color));
 }
 
 .comment-container .comment header nav.edit {
@@ -83,7 +83,7 @@
 
 .comment-container .comment header nav.edit ul li.active {
     background: var(--window-color);
-    border: 1px solid var(--comment-border-color);
+    border: 1px solid light-dark(var(--comment-border-color), var(--window-color));
     border-bottom: 1px solid var(--window-color);
 }
 
@@ -116,7 +116,7 @@
     left: -1.5em;
     top: calc(50% - 0.75em);
     border: .75em solid transparent;
-    border-right: .75em solid hsl(from var(--comment-border-color) h s calc(l * 0.9));
+    border-right: .75em solid light-dark(hsl(from var(--comment-border-color) h s calc(l * 0.9)), transparent);
 }
 
 .comment-container .comment header:after {
@@ -224,37 +224,6 @@
 
 .comment-container .comment .messages {
     margin: 1em 0;
-}
-
-.darktheme .comment-container .comment {
-    border: 1px solid var(--comment-header-background-color-darktheme);
-}
-
-.darktheme .comment-container .comment header {
-    background: var(--comment-header-background-color-darktheme);
-    border-bottom: 1px solid var(--comment-header-background-color-darktheme);
-}
-
-.darktheme .comment-container .comment header nav.edit ul li.active {
-    background: var(--window-color-darktheme);
-    border: 1px solid var(--window-color-darktheme);
-}
-
-.darktheme .comment-container .comment header .edit:not(.inactive),
-.darktheme .comment-container .comment header .delete:not(.inactive) label,
-.darktheme .comment-container .comment header .delete:not(.inactive) button,
-.darktheme .comment-container .comment header .score-container a:not(.inactive),
-.darktheme .comment-container .comment header .score-container button,
-.darktheme .comment-container .comment header .nickname a:not(.inactive) {
-    color: color-mix(in srgb, var(--main-color), var(--inactive-link-color-darktheme));
-}
-
-.darktheme .comment-container .comment header:before {
-    border-right: 0;
-}
-
-.darktheme .comment-container .comment header:after {
-    border-right: .75em solid var(--comment-header-background-color-darktheme);
 }
 
 .comment-content p {

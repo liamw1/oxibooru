@@ -63,7 +63,3 @@
 .global-comment-list>ul .comments-container {
     width: 100%;
 }
-
-.darktheme .global-comment-list>ul>li {
-    border-top: 3px solid var(--comment-border-color-darktheme);
-}

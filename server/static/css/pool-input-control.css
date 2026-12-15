@@ -31,7 +31,6 @@ ul.compact-pools li {
     --highlight: transparent;
 }
 
-
 ul.compact-pools li a {
     display: inline;
 }
@@ -43,12 +42,12 @@ ul.compact-pools li a:focus {
 
 ul.compact-pools li.new {
     color: var(--new-pool-text-color);
-    --highlight: var(--new-pool-background-color);
+    --highlight: light-dark(var(--new-pool-background-color), hsl(from var(--new-pool-background-color) h s calc(l * 0.2)));
 }
 
 ul.compact-pools li.duplicate {
     color: var(--duplicate-pool-text-color);
-    --highlight: var(--duplicate-pool-background-color);
+    --highlight: light-dark(var(--duplicate-pool-background-color), hsl(from var(--duplicate-pool-background-color) h s calc(l * 0.2)));
 }
 
 ul.compact-pools li.added,
@@ -59,14 +58,6 @@ ul.compact-pools li.new {
 
 ul.compact-pools li.duplicate {
     animation: tag-fade 2s ease-out forwards;
-}
-
-.darktheme ul.compact-pools li.new {
-    --highlight: hsl(from var(--new-pool-background-color) h s calc(l * 0.2));
-}
-
-.darktheme ul.compact-pools li.duplicate {
-    --highlight: hsl(from var(--duplicate-pool-background-color) h s calc(l * 0.2));
 }
 
 ul.compact-pools i {
@@ -104,13 +95,4 @@ ul.compact-pools .pool-weight {
 div.pool-input .remove-pool,
 ul.compact-pools .remove-pool {
     margin-right: .5em;
-}
-
-.darktheme div.pool-input .pool-usages,
-.darktheme ul.compact-pools .pool-usages,
-.darktheme div.pool-input .pool-weight,
-.darktheme ul.compact-pools .pool-weight,
-.darktheme div.pool-input .remove-pool,
-.darktheme ul.compact-pools .remove-pool {
-    color: var(--inactive-link-color-darktheme);
 }

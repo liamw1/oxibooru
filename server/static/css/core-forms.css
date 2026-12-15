@@ -32,10 +32,6 @@ form:not(.horizontal) .hint {
     line-height: 120%;
 }
 
-.darktheme form:not(.horizontal) .hint {
-    color: var(--inactive-link-color-darktheme);
-}
-
 form.horizontal {
     display: inline-block;
     margin-bottom: 1em;
@@ -195,8 +191,8 @@ input[type=time] {
     font-size: 100%;
     padding: .2em .3em;
     box-sizing: border-box;
-    border: 2px solid var(--input-enabled-border-color);
-    background: var(--input-enabled-background-color);
+    border: 2px solid light-dark(var(--input-enabled-border-color), hsl(from var(--input-enabled-border-color) h s calc(l * 0.25)));
+    background: light-dark(var(--input-enabled-background-color), hsl(from var(--input-enabled-background-color) h s calc(l * 0.25)));
     color: var(--input-enabled-text-color);
     /* :-moz-submit-invalid on FF */
     box-shadow: none;
@@ -206,7 +202,7 @@ input[type=time] {
 input[type=date]:disabled,
 input[type=time]:disabled {
     border: 2px solid var(--input-disabled-border-color);
-    background: var(--input-disabled-background-color);
+    background: light-dark(var(--input-disabled-background-color), hsl(from var(--input-disabled-background-color) h s calc(l * 0.25)));
     color: var(--input-disabled-text-color);
 }
 
@@ -218,25 +214,8 @@ input[type=time]:focus {
 input[type=date][readonly],
 input[type=time][readonly] {
     border: 2px solid var(--input-disabled-border-color);
-    background: var(--input-disabled-background-color);
+    background: light-dark(var(--input-disabled-background-color), hsl(from var(--input-disabled-background-color) h s calc(l * 0.25)));
     color: var(--input-disabled-text-color);
-}
-
-.darktheme input[type=date],
-.darktheme input[type=time] {
-    border: 2px solid hsl(from var(--input-enabled-border-color) h s calc(l * 0.25));
-    background: hsl(from var(--input-enabled-background-color) h s calc(l * 0.25));
-    color: var(--input-enabled-text-color-darktheme);
-}
-
-.darktheme input[type=date]:disabled,
-.darktheme input[type=time]:disabled {
-    background: hsl(from var(--input-disabled-background-color) h s calc(l * 0.25));
-}
-
-.darktheme input[type=date][readonly],
-.darktheme input[type=time][readonly] {
-    background: hsl(from var(--input-disabled-background-color) h s calc(l * 0.25));
 }
 
 /* Regular inputs */
@@ -254,8 +233,8 @@ input[type=number] {
     text-overflow: ellipsis;
     width: 100%;
     box-sizing: border-box;
-    border: 2px solid var(--input-enabled-border-color);
-    background: var(--input-enabled-background-color);
+    border: 2px solid light-dark(var(--input-enabled-border-color), hsl(from var(--input-enabled-border-color) h s calc(l * 0.25)));
+    background: light-dark(var(--input-enabled-background-color), hsl(from var(--input-enabled-background-color) h s calc(l * 0.25)));
     color: var(--input-enabled-text-color);
     /* :-moz-submit-invalid on FF */
     box-shadow: none;
@@ -270,7 +249,7 @@ input[type=email]:disabled,
 input[type=password]:disabled,
 input[type=number]:disabled {
     border: 2px solid var(--input-disabled-border-color);
-    background: var(--input-disabled-background-color);
+    background: light-dark(var(--input-disabled-background-color), hsl(from var(--input-disabled-background-color) h s calc(l * 0.25)));
     color: var(--input-disabled-text-color);
 }
 
@@ -290,37 +269,8 @@ input[type=email][readonly],
 input[type=password][readonly],
 input[type=number][readonly] {
     border: 2px solid var(--input-disabled-border-color);
-    background: var(--input-disabled-background-color);
+    background: light-dark(var(--input-disabled-background-color), hsl(from var(--input-disabled-background-color) h s calc(l * 0.25)));
     color: var(--input-disabled-text-color);
-}
-
-.darktheme select,
-.darktheme textarea,
-.darktheme input[type=text],
-.darktheme input[type=email],
-.darktheme input[type=password],
-.darktheme input[type=number] {
-    border: 2px solid hsl(from var(--input-enabled-border-color) h s calc(l * 0.25));
-    background: hsl(from var(--input-enabled-background-color) h s calc(l * 0.25));
-    color: var(--input-enabled-text-color-darktheme);
-}
-
-.darktheme select:disabled,
-.darktheme textarea:disabled,
-.darktheme input[type=text]:disabled,
-.darktheme input[type=email]:disabled,
-.darktheme input[type=password]:disabled,
-.darktheme input[type=number]:disabled {
-    background: hsl(from var(--input-disabled-background-color) h s calc(l * 0.25));
-}
-
-.darktheme select[readonly],
-.darktheme textarea[readonly],
-.darktheme input[type=text][readonly],
-.darktheme input[type=email][readonly],
-.darktheme input[type=password][readonly],
-.darktheme input[type=number][readonly] {
-    background: hsl(from var(--input-disabled-background-color) h s calc(l * 0.25));
 }
 
 input[readonly],
@@ -372,11 +322,7 @@ form.show-validation .input input:invalid {
 form.show-validation .input input:valid {
     outline: 0;
     border: 2px solid var(--input-good-border-color);
-    background: var(--input-good-background-color);
-}
-
-.darktheme form.show-validation .input input:valid {
-    background: hsl(from var(--input-good-background-color) h s calc(l * 0.25));
+    background: light-dark(var(--input-good-background-color), hsl(from var(--input-good-background-color) h s calc(l * 0.25)));
 }
 
 /* Buttons */
@@ -438,10 +384,6 @@ button.link {
 button.link:disabled {
     color: var(--inactive-link-color);
     cursor: default;
-}
-
-.darktheme button.link:disabled {
-    color: var(--inactive-link-color-darktheme);
 }
 
 button.link:focus {
@@ -535,10 +477,6 @@ input[type=file]:not(.file-dropper-holder input)::file-selector-button {
     margin-left: .5em;
 }
 
-.darktheme .file-dropper-holder .file-dropper {
-    background: var(--window-color-darktheme);
-}
-
 input[type=file]:disabled+.file-dropper {
     cursor: default;
     opacity: .5;
@@ -588,14 +526,6 @@ input[type=file]:focus+.file-dropper,
 
 .autocomplete ul li .disabled {
     color: var(--inactive-link-color);
-}
-
-.darktheme .autocomplete {
-    background: var(--window-color-darktheme);
-}
-
-.darktheme .autocomplete ul li .disabled {
-    color: var(--inactive-link-color-darktheme);
 }
 
 .visually-hidden {

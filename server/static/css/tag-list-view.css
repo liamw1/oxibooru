@@ -66,14 +66,6 @@
     }
 }
 
-.darktheme .tag-list table tr:hover td {
-    background: var(--top-navigation-color-darktheme);
-}
-
-.darktheme .tag-list table th {
-    background: var(--top-navigation-color-darktheme);
-}
-
 .tag-list-header {
     text-align: left;
 }
@@ -100,8 +92,4 @@
     vertical-align: middle;
     font-size: .95em;
     color: var(--inactive-link-color);
-}
-
-.darktheme .tag-list-header .append {
-    color: var(--inactive-link-color-darktheme);
 }

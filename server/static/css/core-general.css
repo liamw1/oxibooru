@@ -37,11 +37,6 @@ body {
     }
 }
 
-body.darktheme {
-    color: var(--text-color-darktheme);
-    background: var(--window-color-darktheme);
-}
-
 h1,
 h2,
 h3 {
@@ -86,14 +81,6 @@ a.icon {
 
 a:focus {
     outline: 2px solid var(--main-color);
-}
-
-.darktheme a.inactive {
-    color: var(--inactive-link-color-darktheme);
-}
-
-.darktheme a.icon {
-    color: var(--inactive-link-color-darktheme);
 }
 
 a.append,
@@ -162,19 +149,11 @@ form .fa-question-circle-o {
     margin-bottom: 0;
 }
 
-.darktheme #content-holder>.content-wrapper:not(.transparent-container) {
-    background: var(--top-navigation-color-darktheme);
-}
-
 hr {
     border: 0;
-    border-top: 1px solid var(--line-color);
+    border-top: 1px solid light-dark(var(--line-color), hsl(from var(--line-color) h s calc(l * 0.75)));
     margin: 1em 0;
     padding: 0;
-}
-
-.darktheme hr {
-    border-top: 1px solid hsl(from var(--line-color) h s calc(l * 0.75));
 }
 
 nav ul {
@@ -337,33 +316,6 @@ nav#top-navigation .thumbnail {
     }
 }
 
-.darktheme nav.buttons ul li:not(.active) a,
-.darktheme nav.buttons ul li:not(.active) button.link {
-    color: var(--inactive-link-color-darktheme);
-}
-
-.darktheme nav.buttons ul li:hover:not(.active) a,
-.darktheme nav.buttons ul li:hover:not(.active) button.link {
-    color: var(--text-color-darktheme);
-}
-
-.darktheme nav.buttons ul li.active a {
-    background: var(--active-tab-background-color-darktheme);
-    color: var(--text-color-darktheme);
-}
-
-.darktheme nav.buttons ul :focus {
-    background: var(--focused-tab-background-color-darktheme);
-}
-
-.darktheme nav#top-navigation {
-    background: var(--top-navigation-color-darktheme);
-}
-
-.darktheme nav#top-navigation ul #mobile-navigation-toggle {
-    color: var(--text-color-darktheme);
-}
-
 .messages {
     margin: 0 auto;
     text-align: left;
@@ -380,33 +332,18 @@ nav#top-navigation .thumbnail {
 }
 
 .messages .message.info {
-    border: 1px solid var(--message-info-border-color);
-    background: var(--message-info-background-color);
+    border: 1px solid light-dark(var(--message-info-border-color), hsl(from var(--message-info-border-color) h s calc(l * 0.7)));
+    background: light-dark(var(--message-info-background-color), hsl(from var(--message-info-background-color) h s calc(l * 0.4)));
 }
 
 .messages .message.error {
-    border: 1px solid var(--message-error-border-color);
-    background: var(--message-error-background-color);
+    border: 1px solid light-dark(var(--message-error-border-color), hsl(from var(--message-error-border-color) h s calc(l * 0.7)));
+    background: light-dark(var(--message-error-background-color), hsl(from var(--message-error-background-color) h s calc(l * 0.4)));
 }
 
 .messages .message.success {
-    border: 1px solid var(--message-success-border-color);
-    background: var(--message-success-background-color);
-}
-
-.darktheme .messages .message.info {
-    border: 1px solid hsl(from var(--message-info-border-color) h s calc(l * 0.7));
-    background: hsl(from var(--message-info-background-color) h s calc(l * 0.4));
-}
-
-.darktheme .messages .message.error {
-    border: 1px solid hsl(from var(--message-error-border-color) h s calc(l * 0.7));
-    background: hsl(from var(--message-error-background-color) h s calc(l * 0.4));
-}
-
-.darktheme .messages .message.success {
-    border: 1px solid hsl(from var(--message-success-border-color) h s calc(l * 0.7));
-    background: hsl(from var(--message-success-background-color) h s calc(l * 0.2));
+    border: 1px solid light-dark(var(--message-success-border-color), hsl(from var(--message-success-border-color) h s calc(l * 0.7)));
+    background: light-dark(var(--message-success-background-color), hsl(from var(--message-success-background-color) h s calc(l * 0.2)));
 }
 
 .thumbnail {
