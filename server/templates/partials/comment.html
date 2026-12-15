@@ -17,7 +17,7 @@
     <div class="comment">
         <header>
             {%- if let Some(CommentState::Edit(draft)) = comment_state && draft.comment_id == comment_id %}
-            <nav class="edit tabs active">
+            <nav class="edit tabs">
                 <ul>
                     <li class="edit{% if draft.tab == EditTab::Write %} active {% endif %}">
                         <button form="comment-form-{{ comment_id }}" name="operation" value="write"
@@ -30,7 +30,7 @@
                 </ul>
             </nav>
             {%- else %}
-            <nav class="readonly active">
+            <nav class="readonly">
                 <strong>
                     {#- -#}
                     <span class="nickname">
@@ -125,7 +125,7 @@
                 </div>
             </div>
 
-            <nav class="edit active">
+            <nav class="edit">
                 <div class="messages">
                     {% match draft.message %}
                     {% when Message::Error(err) %}

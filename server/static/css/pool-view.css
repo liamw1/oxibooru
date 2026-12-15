@@ -42,10 +42,6 @@
     content: ', ';
 }
 
-#pool .pool-summary section.details ul:empty:after {
-    content: '(none)';
-}
-
 #pool .pool-summary section.details section {
     margin-bottom: 1em;
 }

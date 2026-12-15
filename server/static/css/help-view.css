@@ -39,17 +39,9 @@
     font-size: 1.6em;
 }
 
-#help h1:first-child {
-    margin-top: 0;
-}
-
 @media (max-width:1000px) {
     #help h1 {
         margin-top: 1.5em;
-    }
-
-    #help h1:first-child {
-        margin-top: 0;
     }
 }
 

@@ -15,7 +15,7 @@
         {% let draft = web::comment::new_draft(comment_state.as_ref()) %}
         <div class="comment">
             <header>
-                <nav class="edit tabs active">
+                <nav class="edit tabs">
                     <ul>
                         <li class="edit{% if !draft.is_some_and(NewDraft::is_preview) %} active {% endif %}">
                             <button form="new-comment-form" name="operation" value="write" formnovalidate>Write</button>
@@ -48,7 +48,7 @@
                     </div>
                 </div>
 
-                <nav class="edit active">
+                <nav class="edit">
                     <div class="messages">
                         {% if let Some(draft) = draft %}
                         {% match draft.message %}

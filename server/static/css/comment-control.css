@@ -29,7 +29,6 @@
     border: 2px solid var(--main-color);
 }
 
-.comment-container nav:not(.active),
 .comment-container .tab:not(.active) {
     display: none;
 }
@@ -63,12 +62,8 @@
     border: 1px solid transparent;
 }
 
-.comment-container .comment header nav.edit ul li a,
 .comment-container .comment header nav.edit ul li button {
     padding: 0 1em;
-}
-
-.comment-container .comment header nav.edit ul li button {
     border: 0;
     background: none;
     color: var(--main-color);
@@ -98,8 +93,7 @@
     margin-right: 2em;
 }
 
-.comment-container .comment header .score-container,
-.comment-container .comment header .link-container {
+.comment-container .comment header .score-container {
     display: inline-block;
 }
 
@@ -134,7 +128,6 @@
 .comment-container .comment header .edit:not(.inactive),
 .comment-container .comment header .delete:not(.inactive) label,
 .comment-container .comment header .delete:not(.inactive) button,
-.comment-container .comment header .score-container a:not(.inactive),
 .comment-container .comment header .score-container button,
 .comment-container .comment header .nickname a:not(.inactive) {
     color: color-mix(in srgb, var(--main-color), var(--inactive-link-color));

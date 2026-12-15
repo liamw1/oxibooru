@@ -17,8 +17,7 @@
     padding: .4em;
 }
 
-.content-wrapper.tag-categories table td.color input[type=text],
-.content-wrapper.tag-categories table th.color input[type=text] {
+.content-wrapper.tag-categories table td.color input[type=text] {
     width: 8em;
 }
 
@@ -28,9 +27,7 @@
 }
 
 .content-wrapper.tag-categories table td.remove,
-.content-wrapper.tag-categories table th.remove,
-.content-wrapper.tag-categories table td.set-default,
-.content-wrapper.tag-categories table th.set-default {
+.content-wrapper.tag-categories table td.set-default {
     white-space: pre;
 }
 
@@ -44,10 +41,6 @@
 
 .content-wrapper.tag-categories table th:last-child {
     padding-right: 0;
-}
-
-.content-wrapper.tag-categories table tfoot {
-    display: none;
 }
 
 .content-wrapper.tag-categories form {

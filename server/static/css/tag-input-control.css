@@ -104,10 +104,6 @@ div.tag-input .tag-suggestions .wrapper ul li .tag-weight {
     margin: 0 1em 0 0;
 }
 
-div.tag-input .tag-suggestions .wrapper p {
-    margin: 0;
-}
-
 div.tag-input .tag-suggestions .append {
     color: var(--inactive-link-color);
     margin-left: .7em;

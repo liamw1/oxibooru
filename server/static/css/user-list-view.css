@@ -39,10 +39,6 @@
     text-align: left;
 }
 
-.user-list-header label {
-    display: none !important;
-}
-
 .user-list-header form {
     width: auto;
 }

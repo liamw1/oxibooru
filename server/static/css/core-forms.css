@@ -37,19 +37,11 @@ form.horizontal {
     margin-bottom: 1em;
 }
 
-form.horizontal .input,
-form.horizontal .buttons,
-form.horizontal ul {
+form.horizontal .buttons {
     display: inline-block;
     vertical-align: top;
     margin: 0;
     padding: 0;
-}
-
-form.horizontal .input input,
-form.horizontal .buttons input,
-form.horizontal ul input {
-    vertical-align: top;
 }
 
 form.horizontal .buttons {
@@ -61,17 +53,9 @@ form.horizontal .buttons {
         display: block;
     }
 
-    form.horizontal .input,
-    form.horizontal .buttons,
-    form.horizontal ul {
+    form.horizontal .buttons {
         display: block;
         margin-top: .5em;
-    }
-
-    form.horizontal .input:first-child,
-    form.horizontal .buttons:first-child,
-    form.horizontal ul:first-child {
-        margin-top: 0;
     }
 
     form.horizontal .buttons {
@@ -172,20 +156,14 @@ input[type=checkbox]:disabled+.checkbox:after {
     border-color: var(--input-disabled-text-color);
 }
 
-input[type=radio]:disabled+.radio,
-input[type=checkbox]:disabled+.checkbox {
-    border-color: var(--input-disabled-text-color);
-}
-
 input[type=radio]:focus+.radio:before,
 input[type=checkbox]:focus+.checkbox:before {
     border-color: var(--main-color);
 }
 
-/* Date and time inputs */
+/* Date inputs */
 
-input[type=date],
-input[type=time] {
+input[type=date] {
     vertical-align: top;
     font-family: 'Droid Sans', sans-serif;
     font-size: 100%;
@@ -199,23 +177,14 @@ input[type=time] {
     transition: border-color .1s linear, background-color .1s linear;
 }
 
-input[type=date]:disabled,
-input[type=time]:disabled {
+input[type=date]:disabled {
     border: 2px solid var(--input-disabled-border-color);
     background: light-dark(var(--input-disabled-background-color), hsl(from var(--input-disabled-background-color) h s calc(l * 0.25)));
     color: var(--input-disabled-text-color);
 }
 
-input[type=date]:focus,
-input[type=time]:focus {
+input[type=date]:focus {
     border-color: var(--main-color);
-}
-
-input[type=date][readonly],
-input[type=time][readonly] {
-    border: 2px solid var(--input-disabled-border-color);
-    background: light-dark(var(--input-disabled-background-color), hsl(from var(--input-disabled-background-color) h s calc(l * 0.25)));
-    color: var(--input-disabled-text-color);
 }
 
 /* Regular inputs */
@@ -313,18 +282,6 @@ label.color .text-preview {
     border-left: 0;
 }
 
-form.show-validation .input input:invalid {
-    outline: 0;
-    border: 2px solid var(--input-bad-border-color);
-    background: var(--input-bad-background-color);
-}
-
-form.show-validation .input input:valid {
-    outline: 0;
-    border: 2px solid var(--input-good-border-color);
-    background: light-dark(var(--input-good-background-color), hsl(from var(--input-good-background-color) h s calc(l * 0.25)));
-}
-
 /* Buttons */
 
 button,
@@ -362,10 +319,6 @@ button:focus,
 input[type=button]:focus,
 input[type=submit]:focus {
     border: 2px solid var(--text-color);
-}
-
-select:-moz-focusring {
-    text-shadow: 0;
 }
 
 button::-moz-focus-inner,
@@ -477,14 +430,8 @@ input[type=file]:not(.file-dropper-holder input)::file-selector-button {
     margin-left: .5em;
 }
 
-input[type=file]:disabled+.file-dropper {
-    cursor: default;
-    opacity: .5;
-}
-
 input[type=file]:active+.file-dropper,
-input[type=file]:focus+.file-dropper,
-.file-dropper.active {
+input[type=file]:focus+.file-dropper {
     border-color: var(--main-color);
 }
 

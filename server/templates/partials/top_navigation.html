@@ -1,10 +1,11 @@
 <nav id="top-navigation" class="buttons">
-    <ul>
-        <button id="mobile-navigation-toggle">
-            <span class="site-name">{{ ctx.site_name() }}</span>
-            <span class="toggle-icon"><i class="fa fa-bars"></i></span>
-        </button>
+    <input type="checkbox" id="mobile-navigation-toggle-state" autocomplete="off">
+    <label id="mobile-navigation-toggle" for="mobile-navigation-toggle-state">
+        <span class="site-name">{{ ctx.site_name() }}</span>
+        <span class="toggle-icon"><i class="fa fa-bars"></i></span>
+    </label>
 
+    <ul>
         <li data-name="home" {% if active_tab==Tab::Home %} class="active" {% endif %}>
             <a href="/">
                 <span class="text">Home</span>

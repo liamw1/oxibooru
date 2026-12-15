@@ -1,6 +1,5 @@
 .post-list ul {
     list-style-type: none;
-    margin: 0;
     padding: 0;
     display: flex;
     align-content: flex-end;
@@ -114,8 +113,6 @@
     display: inline-block;
     margin: .1em;
     box-sizing: border-box;
-    border: 0;
-    display: inline-block;
     width: 1.2em;
     height: 1.2em;
     text-align: center;
@@ -247,10 +244,6 @@
     text-align: left;
 }
 
-.post-list-header label {
-    display: none !important;
-}
-
 .post-list-header form {
     width: auto;
     margin-bottom: .75em;
@@ -298,14 +291,6 @@
     vertical-align: middle;
     font-size: .95em;
     color: var(--inactive-link-color);
-}
-
-.post-list-header .bulk-edit.opened .open {
-    display: none;
-}
-
-.post-list-header .bulk-edit.hidden {
-    display: none;
 }
 
 @media (max-width:1000px) {

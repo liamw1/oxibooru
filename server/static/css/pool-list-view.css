@@ -63,18 +63,8 @@
     content: ', ';
 }
 
-@media (max-width:800px) {
-    .pool-list table .posts {
-        display: none;
-    }
-}
-
 .pool-list-header {
     text-align: left;
-}
-
-.pool-list-header label {
-    display: none !important;
 }
 
 .pool-list-header form {

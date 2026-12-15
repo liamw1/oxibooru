@@ -13,10 +13,6 @@
     --message-error-background-color: #FFF5F5;
     --message-success-border-color: #D3E3D3;
     --message-success-background-color: #F5FFF5;
-    --input-bad-border-color: #FCC;
-    --input-bad-background-color: #FFF5F5;
-    --input-good-border-color: #D3E3D3;
-    --input-good-background-color: #F5FFF5;
     --input-enabled-background-color: #FAFAFA;
     --input-enabled-border-color: #EEE;
     --input-enabled-text-color: var(--text-color);
@@ -27,6 +23,7 @@
     --button-enabled-background-color: var(--main-color);
     --button-disabled-text-color: #666;
     --button-disabled-background-color: #CCC;
+    --cancel-button-color: tomato;
     --post-thumbnail-border-color: var(--main-color);
     --post-thumbnail-no-tags-border-color: #F44;
     --default-tag-category-background-color: var(--active-tab-background-color);
@@ -68,4 +65,5 @@
     --comment-border-color: #DDD;
     --comment-list-separator-color: var(--top-navigation-color);
     --comment-header-background-color: var(--top-navigation-color);
+    --upload-border-color: #DDD;
 }

@@ -66,8 +66,6 @@ ul.compact-pools i {
 
 div.pool-input .pool-usages,
 ul.compact-pools .pool-usages,
-div.pool-input .pool-weight,
-ul.compact-pools .pool-weight,
 div.pool-input .remove-pool,
 ul.compact-pools .remove-pool {
     background: none;
@@ -79,16 +77,8 @@ ul.compact-pools .remove-pool {
 }
 
 div.pool-input .pool-usages,
-ul.compact-pools .pool-usages,
-div.pool-input .pool-weight,
-ul.compact-pools .pool-weight {
+ul.compact-pools .pool-usages {
     font-size: 90%;
-}
-
-div.pool-input .pool-usages,
-ul.compact-pools .pool-usages,
-div.pool-input .pool-weight,
-ul.compact-pools .pool-weight {
     margin-left: .7em;
 }
 

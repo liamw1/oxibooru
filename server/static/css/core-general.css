@@ -25,12 +25,6 @@ body {
     line-height: 1.4;
 }
 
-@media (max-width:800px) {
-    body {
-        font-size: .875em;
-    }
-}
-
 @media (max-width:1200px) {
     body {
         font-size: .95em;
@@ -238,18 +232,24 @@ nav#top-navigation ul li button.link {
     padding: 0 1.5em;
 }
 
-nav#top-navigation ul #mobile-navigation-toggle {
+nav#top-navigation #mobile-navigation-toggle-state {
     display: none;
-    width: 100%;
-    padding: 0 1em;
-    line-height: 2.3em;
-    font-family: inherit;
-    border: none;
-    background: none;
-    color: var(--text-color);
 }
 
-nav#top-navigation ul #mobile-navigation-toggle .site-name {
+nav#top-navigation #mobile-navigation-toggle {
+    display: none;
+    padding: 0 1em;
+    line-height: 2.3em;
+    color: var(--text-color);
+    cursor: pointer;
+    user-select: none;
+}
+
+nav#top-navigation #mobile-navigation-toggle-state:focus-visible+#mobile-navigation-toggle {
+    background: var(--focused-tab-background-color);
+}
+
+nav#top-navigation #mobile-navigation-toggle .site-name {
     display: block;
     float: left;
     max-width: 50vw;
@@ -257,7 +257,7 @@ nav#top-navigation ul #mobile-navigation-toggle .site-name {
     text-overflow: ellipsis;
 }
 
-nav#top-navigation ul #mobile-navigation-toggle .toggle-icon {
+nav#top-navigation #mobile-navigation-toggle .toggle-icon {
     display: block;
     float: right;
 }
@@ -283,11 +283,17 @@ nav#top-navigation ul #mobile-navigation-toggle .toggle-icon {
         text-align: left;
     }
 
-    nav#top-navigation ul #mobile-navigation-toggle {
+    /* Stays focusable so the menu can be opened from the keyboard; core-forms.css makes it invisible */
+    nav#top-navigation #mobile-navigation-toggle-state {
         display: block;
     }
 
-    nav#top-navigation ul.opened li {
+    /* flow-root contains the floated site name and icon, which a <button> did on its own */
+    nav#top-navigation #mobile-navigation-toggle {
+        display: flow-root;
+    }
+
+    nav#top-navigation #mobile-navigation-toggle-state:checked~ul li {
         display: block;
     }
 }

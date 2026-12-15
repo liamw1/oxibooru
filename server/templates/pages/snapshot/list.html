@@ -9,7 +9,7 @@
         <ul>
             {% for snapshot in snapshots %}
             <li>
-                <div class="header operation-{{ snapshot.operation()? }}">
+                <div class="header operation-{{ snapshot.operation()? | lowercase }}">
                     <span class="time">
                         {% let time = snapshot.time()? %}
                         <time datetime="{{ time }}" title="{{ time }}">{{ time::since(time) }}</time>

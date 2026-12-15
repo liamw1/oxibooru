@@ -82,7 +82,7 @@
 }
 
 #post-upload .uploadables-container .uploadable-container .uploadable {
-    border: 1px solid var(--upload-border-color);
+    border: 1px solid light-dark(var(--upload-border-color), var(--top-navigation-color));
     min-height: 8em;
     box-sizing: border-box;
 }
@@ -92,7 +92,7 @@
     padding: .25em 1em;
     text-align: left;
     background: var(--top-navigation-color);
-    border-bottom: 1px solid var(--upload-border-color);
+    border-bottom: 1px solid light-dark(var(--upload-border-color), var(--top-navigation-color));
 }
 
 #post-upload .uploadables-container .uploadable-container .uploadable header .move {
@@ -128,10 +128,6 @@
 
 #post-upload .uploadables-container .uploadable-container .uploadable .body {
     margin: 1em;
-}
-
-#post-upload .uploadables-container .uploadable-container .uploadable .body .anonymous {
-    margin: .3em 0;
 }
 
 #post-upload .uploadables-container .uploadable-container .uploadable .body .safety {

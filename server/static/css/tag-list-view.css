@@ -70,10 +70,6 @@
     text-align: left;
 }
 
-.tag-list-header label {
-    display: none !important;
-}
-
 .tag-list-header form {
     width: auto;
 }

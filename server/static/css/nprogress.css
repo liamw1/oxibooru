@@ -12,15 +12,6 @@
     height: 2px;
 }
 
-#nprogress .spinner-icon {
-    display: none;
-}
-
 #nprogress .peg {
     display: none;
-}
-
-.nprogress-custom-parent {
-    overflow: hidden;
-    position: relative;
 }

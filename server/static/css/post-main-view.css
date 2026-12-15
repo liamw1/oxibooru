@@ -16,21 +16,18 @@
     outline: 0;
 }
 
-.post-view>.sidebar>nav.buttons,
-.post-view>.content nav.buttons {
+.post-view>.sidebar>nav.buttons {
     margin-top: 0;
     display: flex;
     flex-wrap: wrap;
 }
 
-.post-view>.sidebar>nav.buttons article,
-.post-view>.content nav.buttons article {
+.post-view>.sidebar>nav.buttons article {
     flex: 1 0 33%;
     text-align: center;
 }
 
-.post-view>.sidebar>nav.buttons article a,
-.post-view>.content nav.buttons article a {
+.post-view>.sidebar>nav.buttons article a {
     display: inline-block;
     width: 100%;
     padding: .3em 0;
@@ -39,26 +36,21 @@
     transition: background .2s linear, box-shadow .2s linear;
 }
 
-.post-view>.sidebar>nav.buttons article a:not(.inactive):hover,
-.post-view>.content nav.buttons article a:not(.inactive):hover {
+.post-view>.sidebar>nav.buttons article a:not(.inactive):hover {
     background: light-dark(color-mix(in oklch, var(--main-color), white 90%), transparent);
     box-shadow: inset 0 0 0 .3em light-dark(transparent, var(--main-color));
 }
 
-.post-view>.sidebar>nav.buttons article a:focus:not(:focus-visible),
-.post-view>.content nav.buttons article a:focus:not(:focus-visible) {
+.post-view>.sidebar>nav.buttons article a:focus:not(:focus-visible) {
     outline: 0;
 }
 
-.post-view>.sidebar>nav.buttons article i,
-.post-view>.content nav.buttons article i {
+.post-view>.sidebar>nav.buttons article i {
     font-size: 140%;
 }
 
 @media (max-width:800px) {
-
-    .post-view>.sidebar>nav.buttons,
-    .post-view>.content nav.buttons {
+    .post-view>.sidebar>nav.buttons {
         margin-top: .6em;
         margin-bottom: .6em;
     }
@@ -84,11 +76,6 @@
     padding: .6em;
 }
 
-.post-view #post-description {
-    resize: vertical;
-    min-height: 200px;
-}
-
 .post-view .after-mobile-controls {
     width: 100%;
 }
@@ -96,10 +83,6 @@
 @media (max-width:800px) {
     .post-view {
         flex-wrap: wrap;
-    }
-
-    .post-view>.after-mobile-controls {
-        order: 3;
     }
 
     .post-view>.sidebar {
@@ -283,6 +266,11 @@
     overflow-x: scroll;
 }
 
+.post-view .edit-sidebar .post-description textarea {
+    resize: vertical;
+    min-height: 200px;
+}
+
 .post-view .edit-sidebar form {
     width: auto;
 }
@@ -304,14 +292,10 @@
     display: block;
 }
 
-.post-view .edit-sidebar input[type=submit],
-.post-view .edit-sidebar input[type=button],
-.post-view .edit-sidebar form>button {
+.post-view .edit-sidebar form>button:not(.visually-hidden) {
     width: 100%;
 }
 
-.post-view .edit-sidebar input[type=submit]:focus,
-.post-view .edit-sidebar input[type=button]:focus,
 .post-view .edit-sidebar form>button:focus {
     border: 2px solid var(--text-color) !important;
 }

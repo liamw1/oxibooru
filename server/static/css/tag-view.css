@@ -42,10 +42,6 @@
     content: ', ';
 }
 
-#tag .tag-summary section.details ul:empty:after {
-    content: '(none)';
-}
-
 #tag .tag-summary section.details section {
     margin-bottom: 1em;
 }

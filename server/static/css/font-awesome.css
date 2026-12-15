@@ -1,0 +1,130 @@
+/*!
+ *  Font Awesome 4.7.0 by @davegandy - http://fontawesome.io - @fontawesome
+ *  License - http://fontawesome.io/license (Font: SIL OFL 1.1, CSS: MIT License)
+ */
+
+/* Only the icons in use are kept. Codepoints for others: https://fontawesome.com/v4/cheatsheet/ */
+
+@font-face {
+    font-family: 'FontAwesome';
+    src: url('../fonts/fontawesome-webfont.woff2?v=4.7.0') format('woff2');
+    font-weight: normal;
+    font-style: normal;
+}
+
+.fa {
+    display: inline-block;
+    font: normal normal normal 14px/1 FontAwesome;
+    font-size: inherit;
+    text-rendering: auto;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+.fa-bars:before {
+    content: "\f0c9";
+}
+
+.fa-chevron-down:before {
+    content: "\f078";
+}
+
+.fa-chevron-left:before {
+    content: "\f053";
+}
+
+.fa-chevron-right:before {
+    content: "\f054";
+}
+
+.fa-chevron-up:before {
+    content: "\f077";
+}
+
+.fa-circle:before {
+    content: "\f111";
+}
+
+.fa-cog:before {
+    content: "\f013";
+}
+
+.fa-commenting:before {
+    content: "\f27a";
+}
+
+.fa-commenting-o:before {
+    content: "\f27b";
+}
+
+.fa-download:before {
+    content: "\f019";
+}
+
+.fa-film:before {
+    content: "\f008";
+}
+
+.fa-heart:before {
+    content: "\f004";
+}
+
+.fa-heart-o:before {
+    content: "\f08a";
+}
+
+.fa-list-ul:before {
+    content: "\f0ca";
+}
+
+.fa-pencil:before {
+    content: "\f040";
+}
+
+.fa-question-circle-o:before {
+    content: "\f29c";
+}
+
+.fa-remove:before {
+    content: "\f00d";
+}
+
+.fa-repeat:before {
+    content: "\f01e";
+}
+
+.fa-reply:before {
+    content: "\f112";
+}
+
+.fa-star-half-o:before {
+    content: "\f123";
+}
+
+.fa-tag:before {
+    content: "\f02b";
+}
+
+.fa-thumbs-down:before {
+    content: "\f165";
+}
+
+.fa-thumbs-o-down:before {
+    content: "\f088";
+}
+
+.fa-thumbs-o-up:before {
+    content: "\f087";
+}
+
+.fa-thumbs-up:before {
+    content: "\f164";
+}
+
+.fa-upload:before {
+    content: "\f093";
+}
+
+.fa-volume-up:before {
+    content: "\f028";
+}
