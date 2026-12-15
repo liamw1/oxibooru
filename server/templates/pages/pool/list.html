@@ -20,7 +20,7 @@
         {% endmatch %}
     </div>
 
-    <div class="pool-list table-wrap">
+    <div class="pool-list list-table table-wrap">
         {% if !pools.is_empty() %}
         <table>
             <thead>
@@ -32,7 +32,7 @@
                     <a href="pools?search-text=sort:name">Pool name(s)</a>
                     {% endif %}
                 </th>
-                <th class="post-count">
+                <th class="usages">
                     {% if params.search_text() == "sort:post-count" %}
                     <a href="pools?search-text=-sort:post-count">Post count</a>
                     {% else %}
@@ -58,7 +58,7 @@
                             {% endfor %}
                         </ul>
                     </td>
-                    <td class="post-count">
+                    <td class="usages">
                         <a href="{{ pool.search_url()? }}">{{ pool.post_count()? }}</a>
                     </td>
                     <td class="creation-time">

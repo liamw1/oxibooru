@@ -3,6 +3,10 @@
     max-width: 35em;
 }
 
+#user form {
+    width: 100%;
+}
+
 #user #user-summary .thumbnail {
     width: 6em;
     height: 6em;
@@ -23,10 +27,6 @@
     float: left;
     width: 45%;
     margin-right: 1em;
-}
-
-#user #user-edit form {
-    width: 100%;
 }
 
 #user #user-edit .avatar #avatar-content {
@@ -60,10 +60,6 @@
     display: block;
     height: 1px;
     clear: both;
-}
-
-#user #user-tokens form {
-    width: 100%;
 }
 
 #user #user-tokens .new-token {
@@ -133,8 +129,4 @@
 #user #user-tokens .tokens form {
     width: auto;
     margin: 0;
-}
-
-#user #user-delete form {
-    width: 100%;
 }

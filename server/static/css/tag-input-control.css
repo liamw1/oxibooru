@@ -1,36 +1,19 @@
-div.tag-input {
-    position: relative;
-}
-
-div.tag-input .main-control {
-    display: flex;
-}
-
-div.tag-input .main-control input {
-    flex: 5;
-}
-
-div.tag-input .main-control button {
-    flex: 1;
-    margin: 0 0 0 .5em;
-}
-
-div.tag-input .tag-suggestions {
+div.item-input .tag-suggestions {
     position: absolute;
     z-index: 5;
     top: 0;
     left: 100%;
 }
 
-div.tag-input .tag-suggestions:not(.shown) {
+div.item-input .tag-suggestions:not(.shown) {
     display: none;
 }
 
-div.tag-input .tag-suggestions.translucent {
+div.item-input .tag-suggestions.translucent {
     opacity: .5;
 }
 
-div.tag-input .tag-suggestions:before {
+div.item-input .tag-suggestions:before {
     margin-left: .5em;
     margin-top: .5em;
     position: absolute;
@@ -45,16 +28,16 @@ div.tag-input .tag-suggestions:before {
     transform-origin: 0 0%;
 }
 
-div.tag-input .tag-suggestions .buttons {
+div.item-input .tag-suggestions .buttons {
     float: right;
 }
 
-div.tag-input .tag-suggestions .buttons a {
+div.item-input .tag-suggestions .buttons a {
     margin-left: 1em;
     color: var(--inactive-link-color);
 }
 
-div.tag-input .tag-suggestions .wrapper {
+div.item-input .tag-suggestions .wrapper {
     margin-left: .5em;
     background: var(--window-color);
     border: 1px solid var(--tag-suggestions-border-color);
@@ -62,13 +45,13 @@ div.tag-input .tag-suggestions .wrapper {
     word-break: break-all;
 }
 
-div.tag-input .tag-suggestions .wrapper p {
+div.item-input .tag-suggestions .wrapper p {
     background: light-dark(var(--tag-suggestions-header-color), hsl(from var(--tag-suggestions-header-color) h s calc(l * 0.2)));
     padding: .2em 1em;
     margin: 0;
 }
 
-div.tag-input .tag-suggestions .wrapper ul {
+div.item-input .tag-suggestions .wrapper ul {
     list-style-type: none;
     margin: 0;
     overflow-y: auto;
@@ -77,153 +60,44 @@ div.tag-input .tag-suggestions .wrapper ul {
     padding: .5em 1em 0 1em;
 }
 
-div.tag-input .tag-suggestions .wrapper ul li:last-child {
+div.item-input .tag-suggestions .wrapper ul li:last-child {
     border-bottom: .5em solid transparent;
 }
 
-div.tag-input .tag-suggestions .wrapper ul li {
+div.item-input .tag-suggestions .wrapper ul li {
     margin: 0;
     font-size: 90%;
     line-height: 1.3;
 }
 
-div.tag-input .tag-suggestions .wrapper ul li a,
-div.tag-input .tag-suggestions .wrapper ul li span {
+div.item-input .tag-suggestions .wrapper ul li a,
+div.item-input .tag-suggestions .wrapper ul li span {
     display: inline-block;
     vertical-align: bottom;
 }
 
-div.tag-input .tag-suggestions .wrapper ul li .add-tag {
+div.item-input .tag-suggestions .wrapper ul li .add-tag {
     white-space: nowrap;
     overflow: hidden;
     max-width: 10em;
     text-overflow: ellipsis;
 }
 
-div.tag-input .tag-suggestions .wrapper ul li .tag-weight {
+div.item-input .tag-suggestions .wrapper ul li .tag-weight {
     margin: 0 1em 0 0;
 }
 
-div.tag-input .tag-suggestions .append {
-    color: var(--inactive-link-color);
-    margin-left: .7em;
-    font-size: 90%;
-}
-
-div.tag-input button.remove-tag,
-ul.compact-tags button.remove-tag {
-    background: none;
-    border: none;
-    padding: 0;
-    font: inherit;
-    color: var(--inactive-link-color);
-    cursor: pointer;
-}
-
-div.tag-input button.remove-tag:focus,
-ul.compact-tags button.remove-tag:focus {
-    border: none;
-}
-
-ul.compact-tags {
-    width: 100%;
-    margin: .5em 0 0 0;
-    padding: 0;
-}
-
-ul.compact-tags li {
-    margin: 0;
-    width: 100%;
-    line-height: 140%;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    --highlight: transparent
-}
-
-ul.compact-tags li a {
-    display: inline;
-}
-
-ul.compact-tags li a:focus {
-    outline: 0;
-    box-shadow: inset 0 0 0 2px var(--main-color);
-}
-
-ul.compact-tags li.implication {
+ul.compact-list li.implication {
     color: var(--implied-tag-text-color);
     --highlight: light-dark(var(--implied-tag-background-color), hsl(from var(--implied-tag-background-color) h s calc(l * 0.15)));
+    animation: item-added 1s ease forwards,
+        item-fade 2s ease forwards;
 }
 
-ul.compact-tags li.new {
-    color: var(--new-tag-text-color);
-    --highlight: light-dark(var(--new-tag-background-color), hsl(from var(--new-tag-background-color) h s calc(l * 0.2)));
-}
-
-ul.compact-tags li.duplicate {
-    color: var(--duplicate-tag-text-color);
-    --highlight: light-dark(var(--duplicate-tag-background-color), hsl(from var(--duplicate-tag-background-color) h s calc(l * 0.2)));
-}
-
-ul.compact-tags li.added,
-ul.compact-tags li.new,
-ul.compact-tags li.implication {
-    animation: tag-added-to-post 1s ease forwards,
-        tag-fade 2s ease forwards;
-}
-
-ul.compact-tags li.duplicate {
-    animation: tag-fade 2s ease-out forwards;
-}
-
-ul.compact-tags i {
-    padding-right: .4em;
-}
-
-div.tag-input .tag-usages,
-ul.compact-tags .tag-usages,
-div.tag-input .tag-weight,
-ul.compact-tags .tag-weight,
-div.tag-input .remove-tag,
-ul.compact-tags .remove-tag {
+div.item-input .tag-suggestions .append,
+div.item-input .tag-weight,
+ul.compact-list .tag-weight {
     color: var(--inactive-link-color);
-}
-
-div.tag-input .tag-usages,
-ul.compact-tags .tag-usages,
-div.tag-input .tag-weight,
-ul.compact-tags .tag-weight {
     font-size: 90%;
-}
-
-div.tag-input .tag-usages,
-ul.compact-tags .tag-usages,
-div.tag-input .tag-weight,
-ul.compact-tags .tag-weight {
     margin-left: .7em;
-}
-
-div.tag-input .remove-tag,
-ul.compact-tags .remove-tag {
-    margin-right: .5em;
-}
-
-@keyframes tag-added-to-post {
-    from {
-        max-height: 0;
-    }
-
-    to {
-        max-height: 5em;
-    }
-}
-
-@keyframes tag-fade {
-    from {
-        background-color: var(--highlight);
-    }
-
-    to {
-        background-color: transparent;
-    }
 }

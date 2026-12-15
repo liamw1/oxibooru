@@ -114,13 +114,13 @@
             </summary>
             <div class="expander-content">
                 <section class="tags">
-                    <div class="tag-input">
+                    <div class="item-input">
                         <div class="main-control">
                             <input type="text" name="new-tags" placeholder="type to add…" {% if focus==Focus::Tag %}
                                 autofocus {% endif %}>
                             <button name="operation" value="add-tag">Add</button>
                         </div>
-                        <ul class="compact-tags">
+                        <ul class="compact-list">
                             {% for (i, tag) in post.tags.iter().flat_map(FormField::current) %}
                             {% let tag_name = tag.primary_name() %}
                             <li class="{{ tag.class() }}">
@@ -128,7 +128,7 @@
                                 <input type="hidden" name="tags[current][{{ i }}][category]" value="{{ tag.category }}">
                                 <input type="hidden" name="tags[current][{{ i }}][usages]" value="{{ tag.usages }}">
 
-                                <button class="remove-tag" data-pseudo-content="×" name="operation"
+                                <button class="remove" data-pseudo-content="×" name="operation"
                                     value="remove-tag-{{ i }}"
                                     onclick="if (this.form) { this.closest('li').remove(); return false; }"></button>
                                 {#- -#}
@@ -137,7 +137,7 @@
                                 </a>
                                 {#- -#}
                                 <a class="tag-{{ tag.category }}" href="{{ tag.search_url() }}">{{ tag_name }}</a>
-                                <span class="tag-usages" data-pseudo-content="{{ tag.usages }}"></span>
+                                <span class="usages" data-pseudo-content="{{ tag.usages }}"></span>
                             </li>
                             {% endfor %}
                         </ul>
@@ -160,13 +160,13 @@
             </summary>
             <div class="expander-content">
                 <section class="pools">
-                    <div class="pool-input">
+                    <div class="item-input">
                         <div class="main-control">
                             <input type="text" name="new-pools" placeholder="type to add…" {% if focus==Focus::Pool %}
                                 autofocus {% endif %}>
                             <button name="operation" value="add-pool">Add</button>
                         </div>
-                        <ul class="compact-pools">
+                        <ul class="compact-list">
                             {% for (i, pool) in post.pools.iter().flat_map(FormField::current) %}
                             {% let pool_name = pool.primary_name() %}
                             <li class="{{ pool.class() }}">
@@ -177,7 +177,7 @@
                                 <input type="hidden" name="pools[current][{{ i }}][post-count]"
                                     value="{{ pool.post_count }}">
 
-                                <button class="remove-pool" data-pseudo-content="×" name="operation"
+                                <button class="remove" data-pseudo-content="×" name="operation"
                                     value="remove-pool-{{ i }}"
                                     onclick="if (this.form) { this.closest('li').remove(); return false; }"></button>
                                 {#- -#}
@@ -186,7 +186,7 @@
                                 </a>
                                 {#- -#}
                                 <a class="pool-{{ pool.category }}" href="{{ pool.search_url() }}">{{ pool_name }}</a>
-                                <span class="pool-usages" data-pseudo-content="{{ pool.post_count }}"></span>
+                                <span class="usages" data-pseudo-content="{{ pool.post_count }}"></span>
                             </li>
                             {% endfor %}
                         </ul>

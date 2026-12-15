@@ -12,6 +12,7 @@
     margin-top: 2em;
     padding-top: 2em;
     border-top: 3px solid var(--comment-list-separator-color);
+    clear: both;
 }
 
 .global-comment-list>ul>li:first-child {
@@ -45,10 +46,6 @@
         width: 12em;
         height: 8em;
     }
-}
-
-.global-comment-list>ul>li {
-    clear: both;
 }
 
 .global-comment-list>ul .post-thumbnail {

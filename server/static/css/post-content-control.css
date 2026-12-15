@@ -11,14 +11,8 @@
 }
 
 .post-container .post-content.transparency-grid img {
-    background-image:
-        /* TODO: Can maybe be replaced with conic-gradient */
-        linear-gradient(45deg, var(--transparency-grid-square-color) 25%, transparent 25%),
-        linear-gradient(-45deg, var(--transparency-grid-square-color) 25%, transparent 25%),
-        linear-gradient(45deg, transparent 75%, var(--transparency-grid-square-color) 75%),
-        linear-gradient(-45deg, transparent 75%, var(--transparency-grid-square-color) 75%);
+    background-image: repeating-conic-gradient(var(--transparency-grid-square-color) 0 25%, transparent 0 50%);
     background-size: 20px 20px;
-    background-position: 0 0, 0 10px, 10px -10px, -10px 0;
 }
 
 .post-container .post-content {

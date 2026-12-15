@@ -3,7 +3,7 @@
 {% block title %}{{ ctx.site_name() }} – Listing pools{% endblock %}
 
 {% block main %}
-<div class="content-wrapper pool-categories" id="pool-categories">
+<div class="content-wrapper categories" id="pool-categories">
     {% block categories %}
     <form method="post" action="pool-categories" hx-post="pool-categories" hx-target="#pool-categories"
         hx-swap="show:none">

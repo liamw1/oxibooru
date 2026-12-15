@@ -1,3 +1,7 @@
+#password-reset {
+    max-width: 30em;
+}
+
 #user-registration {
     padding-bottom: calc(2vw - 1em) !important;
 }

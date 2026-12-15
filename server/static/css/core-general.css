@@ -13,9 +13,6 @@ html {
 
 body {
     min-height: 100%;
-}
-
-body {
     background: var(--window-color);
     overflow-y: scroll;
     margin: 0;
@@ -118,12 +115,14 @@ form .fa-question-circle-o {
     overflow-x: auto;
 }
 
-#content-holder>.content-wrapper nav.buttons ul::-webkit-scrollbar {
+#content-holder>.content-wrapper nav.buttons ul::-webkit-scrollbar,
+.table-wrap::-webkit-scrollbar {
     height: 6px;
     background-color: var(--scrollbar-bg-color);
 }
 
-#content-holder>.content-wrapper nav.buttons ul::-webkit-scrollbar-thumb {
+#content-holder>.content-wrapper nav.buttons ul::-webkit-scrollbar-thumb,
+.table-wrap::-webkit-scrollbar-thumb {
     background-color: var(--scrollbar-thumb-color);
 }
 
@@ -365,8 +364,8 @@ nav#top-navigation .thumbnail {
 }
 
 .thumbnail.empty {
-    background-image: linear-gradient(45deg, var(--transparency-grid-square-color) 25%, transparent 25%), linear-gradient(-45deg, var(--transparency-grid-square-color) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, var(--transparency-grid-square-color) 75%), linear-gradient(-45deg, transparent 75%, var(--transparency-grid-square-color) 75%);
-    background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    background-image: repeating-conic-gradient(var(--transparency-grid-square-color) 0 25%, transparent 0 50%);
+    background-position: 0 0;
     background-repeat: repeat;
     background-size: 20px 20px;
 }
@@ -392,15 +391,6 @@ nav#top-navigation .thumbnail {
 
 .table-wrap {
     overflow-x: auto;
-}
-
-.table-wrap::-webkit-scrollbar {
-    height: 6px;
-    background-color: var(--scrollbar-bg-color);
-}
-
-.table-wrap::-webkit-scrollbar-thumb {
-    background-color: var(--scrollbar-thumb-color);
 }
 
 /* hack to prevent text from being copied */

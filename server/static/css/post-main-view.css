@@ -41,19 +41,13 @@
     box-shadow: inset 0 0 0 .3em light-dark(transparent, var(--main-color));
 }
 
-.post-view>.sidebar>nav.buttons article a:focus:not(:focus-visible) {
+.post-view>.sidebar>nav.buttons article a:focus:not(:focus-visible),
+.post-view .edit-sidebar .management a:focus:not(:focus-visible) {
     outline: 0;
 }
 
 .post-view>.sidebar>nav.buttons article i {
     font-size: 140%;
-}
-
-@media (max-width:800px) {
-    .post-view>.sidebar>nav.buttons {
-        margin-top: .6em;
-        margin-bottom: .6em;
-    }
 }
 
 .post-view>.content {
@@ -90,6 +84,11 @@
         min-width: 100%;
         max-width: 0;
         margin-right: 0;
+    }
+
+    .post-view>.sidebar>nav.buttons {
+        margin-top: .6em;
+        margin-bottom: .6em;
     }
 
     .post-view>.content {
@@ -161,11 +160,13 @@
     width: 2em;
 }
 
-.post-view .readonly-sidebar .relations {
+.post-view .readonly-sidebar .relations,
+.post-view .readonly-sidebar .tags {
     margin-top: 2em;
 }
 
-.post-view .readonly-sidebar .relations h1 {
+.post-view .readonly-sidebar .relations h1,
+.post-view .readonly-sidebar .tags h1 {
     margin-bottom: .5em;
 }
 
@@ -178,14 +179,6 @@
 .post-view .readonly-sidebar .relations li {
     margin: 0 .3em .3em 0;
     display: inline-block;
-}
-
-.post-view .readonly-sidebar .tags {
-    margin-top: 2em;
-}
-
-.post-view .readonly-sidebar .tags h1 {
-    margin-bottom: .5em;
 }
 
 .post-view .edit-sidebar .expander-content section:not(:last-child) {
@@ -215,10 +208,6 @@
 .post-view .edit-sidebar .management ul li {
     margin: 0;
     padding: 0;
-}
-
-.post-view .edit-sidebar .management a:focus:not(:focus-visible) {
-    outline: 0;
 }
 
 .post-view .edit-sidebar .management .confirmable {

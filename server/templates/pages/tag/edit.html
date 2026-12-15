@@ -1,7 +1,7 @@
 {% extends "pages/tag/base.html" %}
 
 {% block content %}
-<div class="content-wrapper tag-edit">
+<div class="content-wrapper edit">
     <form method="post" action="{{ tag.url()? }}/edit" hx-post="{{ tag.url()? }}/edit" hx-target="#tag"
         hx-swap="show:none">
         <input type="hidden" name="version" value="{{ tag.version }}">
@@ -43,13 +43,13 @@
                 {% endfor %}
 
                 <label>Implications</label>
-                <div class="tag-input">
+                <div class="item-input">
                     <div class="main-control">
                         <input type="text" name="new-implications" placeholder="type to add…" {% if
                             focus==Focus::Implication %} autofocus {% endif %}>
                         <button name="operation" value="add-implication">Add</button>
                     </div>
-                    <ul class="compact-tags">
+                    <ul class="compact-list">
                         {% for (i, implication) in tag.implications.iter().flat_map(FormField::current) %}
                         {% let implication_name = implication.primary_name() %}
                         <li class="{{ implication.class() }}">
@@ -60,7 +60,7 @@
                             <input type="hidden" name="implications[current][{{ i }}][usages]"
                                 value="{{ implication.usages }}">
 
-                            <button class="remove-tag" data-pseudo-content="×" name="operation"
+                            <button class="remove" data-pseudo-content="×" name="operation"
                                 value="remove-implication-{{ i }}"
                                 onclick="if (this.form) { this.closest('li').remove(); return false; }"></button>
                             {#- -#}
@@ -70,7 +70,7 @@
                             {#- -#}
                             <a class="tag-{{ implication.category }}" href="{{ implication.search_url() }}">{{
                                 implication_name }}</a>
-                            <span class="tag-usages" data-pseudo-content="{{ implication.usages }}"></span>
+                            <span class="usages" data-pseudo-content="{{ implication.usages }}"></span>
                         </li>
                         {% endfor %}
                     </ul>
@@ -87,13 +87,13 @@
                 {% endfor %}
 
                 <label>Suggestions</label>
-                <div class="tag-input">
+                <div class="item-input">
                     <div class="main-control">
                         <input type="text" name="new-suggestions" placeholder="type to add…" {% if
                             focus==Focus::Suggestion %} autofocus {% endif %}>
                         <button name="operation" value="add-suggestion">Add</button>
                     </div>
-                    <ul class="compact-tags">
+                    <ul class="compact-list">
                         {% for (i, suggestion) in tag.suggestions.iter().flat_map(FormField::current) %}
                         {% let suggestion_name = suggestion.primary_name() %}
                         <li class="{{ suggestion.class() }}">
@@ -104,7 +104,7 @@
                             <input type="hidden" name="suggestions[current][{{ i }}][usages]"
                                 value="{{ suggestion.usages }}">
 
-                            <button class="remove-tag" data-pseudo-content="×" name="operation"
+                            <button class="remove" data-pseudo-content="×" name="operation"
                                 value="remove-suggestion-{{ i }}"
                                 onclick="if (this.form) { this.closest('li').remove(); return false; }"></button>
                             {#- -#}
@@ -114,7 +114,7 @@
                             {#- -#}
                             <a class="tag-{{ suggestion.category }}" href="{{ suggestion.search_url() }}">{{
                                 suggestion_name }}</a>
-                            <span class="tag-usages" data-pseudo-content="{{ suggestion.usages }}"></span>
+                            <span class="usages" data-pseudo-content="{{ suggestion.usages }}"></span>
                         </li>
                         {% endfor %}
                     </ul>

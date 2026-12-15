@@ -105,7 +105,7 @@
     <nav class="tags">
         <h1>Tags ({{ post.tags()?.len() }})</h1>
         {% if !post.tags()?.is_empty() %}
-        <ul class="compact-tags">
+        <ul class="compact-list">
             {% for tag in post.tags()? %}
             <li>
                 {%- if ctx.has_privilege(Action::TagView) -%}
@@ -119,7 +119,7 @@
                 {%- endif -%}
                 &#32;
                 {#- -#}
-                <span class="tag-usages" data-pseudo-content="{{ tag.usages }}"></span>
+                <span class="usages" data-pseudo-content="{{ tag.usages }}"></span>
             </li>
             {% endfor %}
         </ul>

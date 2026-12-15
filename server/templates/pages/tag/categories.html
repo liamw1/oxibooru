@@ -3,7 +3,7 @@
 {% block title %}{{ ctx.site_name() }} – Listing tags{% endblock %}
 
 {% block main %}
-<div class="content-wrapper tag-categories" id="tag-categories">
+<div class="content-wrapper categories" id="tag-categories">
     {% block categories %}
     <form method="post" action="tag-categories" hx-post="tag-categories" hx-target="#tag-categories"
         hx-swap="show:none">

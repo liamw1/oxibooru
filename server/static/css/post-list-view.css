@@ -71,14 +71,16 @@
     left: .5em;
 }
 
-.post-list ul li .edit-overlay .tag-flipper {
+.post-list ul li .edit-overlay .tag-flipper,
+.post-list ul li .edit-overlay .delete-flipper {
     display: inline-block;
     padding: .5em;
     box-sizing: border-box;
     border: 0;
 }
 
-.post-list ul li .edit-overlay .tag-flipper:after {
+.post-list ul li .edit-overlay .tag-flipper:after,
+.post-list ul li .edit-overlay .delete-flipper:after {
     display: inline-block;
     width: 1em;
     height: 1em;
@@ -150,22 +152,6 @@
 
 .post-list ul li .edit-overlay .safety-flipper a[data-disabled] {
     background: rgba(200, 200, 200, 0.7);
-}
-
-.post-list ul li .edit-overlay .delete-flipper {
-    display: inline-block;
-    padding: .5em;
-    box-sizing: border-box;
-    border: 0;
-}
-
-.post-list ul li .edit-overlay .delete-flipper:after {
-    display: inline-block;
-    width: 1em;
-    height: 1em;
-    text-align: center;
-    line-height: 1em;
-    font-size: 2.2em;
 }
 
 .post-list ul li .edit-overlay .delete-flipper.delete {
@@ -241,11 +227,9 @@
 
 .post-list-header {
     white-space: nowrap;
-    text-align: left;
 }
 
 .post-list-header form {
-    width: auto;
     margin-bottom: .75em;
 }
 
@@ -253,101 +237,22 @@
     vertical-align: top;
 }
 
-.post-list-header form>button {
-    margin-right: .25em;
-    margin-bottom: .25em;
-}
-
-@media (max-width:1000px) {
-    .post-list-header form {
-        display: block;
-    }
-
-    .post-list-header .bulk-edit-tags:not(.opened),
-    .post-list-header .bulk-edit-safety:not(.opened) {
-        float: left;
-        margin-right: 1em;
-    }
-}
-
+.post-list-header form>button,
 .post-list-header input {
-    margin-bottom: .25em;
     margin-right: .25em;
-}
-
-.post-list-header input[name=search-text] {
-    width: 25em;
-}
-
-@media (max-width:1000px) {
-    .post-list-header input[name=search-text] {
-        display: block;
-        width: 100%;
-        margin-bottom: .5em;
-    }
-}
-
-.post-list-header .append {
-    vertical-align: middle;
-    font-size: .95em;
-    color: var(--inactive-link-color);
-}
-
-@media (max-width:1000px) {
-    .post-list-header .bulk-edit-tags.opened .hint {
-        display: block;
-        margin-bottom: .5em;
-    }
+    margin-bottom: .25em;
 }
 
 .post-list-header .bulk-edit-tags input[name=tag] {
     width: 24em;
 }
 
-@media (max-width:1000px) {
-    .post-list-header .bulk-edit-tags input[name=tag] {
-        display: block;
-        width: 100%;
-        margin-bottom: .5em;
-    }
-}
-
-@media (max-width:1000px) {
-
-    .post-list-header .bulk-edit-tags .append.open,
-    .post-list-header .bulk-edit-tags .append.hint {
-        margin-left: 0;
-    }
-}
-
 .post-list-header .bulk-edit-tags .hint {
     margin-right: 1em;
 }
 
-@media (max-width:1000px) {
-    .post-list-header .bulk-edit-safety .append {
-        margin-left: 0;
-    }
-}
-
-@media (max-width:1000px) {
-    .post-list-header .bulk-edit-delete.opened .start {
-        margin-left: 0;
-    }
-}
-
-@media (max-width:1000px) {
-    .post-list-header .bulk-edit-delete .append.open {
-        margin-left: 0;
-    }
-}
-
 .post-list-header .bulk-edit-delete .start {
     margin-left: 1em;
-}
-
-.post-list-header .safety {
-    margin-right: .25em;
 }
 
 .post-list-header .safety.safety-safe {
@@ -396,4 +301,36 @@
 
 .post-list-header button.append:focus {
     outline: 2px solid var(--main-color);
+}
+
+@media (max-width:1000px) {
+    .post-list-header form {
+        display: block;
+    }
+
+    .post-list-header .bulk-edit-tags:not(.opened),
+    .post-list-header .bulk-edit-safety:not(.opened) {
+        float: left;
+        margin-right: 1em;
+    }
+
+    .post-list-header input[name=search-text],
+    .post-list-header .bulk-edit-tags input[name=tag] {
+        display: block;
+        width: 100%;
+        margin-bottom: .5em;
+    }
+
+    .post-list-header .bulk-edit-tags.opened .hint {
+        display: block;
+        margin-bottom: .5em;
+    }
+
+    .post-list-header .bulk-edit-tags .append.open,
+    .post-list-header .bulk-edit-tags .append.hint,
+    .post-list-header .bulk-edit-safety .append,
+    .post-list-header .bulk-edit-delete.opened .start,
+    .post-list-header .bulk-edit-delete .append.open {
+        margin-left: 0;
+    }
 }

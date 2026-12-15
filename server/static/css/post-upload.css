@@ -31,14 +31,8 @@
     border: 2px solid var(--text-color);
 }
 
-#post-upload .skip-duplicates {
-    margin-left: 1em;
-}
-
-#post-upload .upload-similar {
-    margin-left: 1em;
-}
-
+#post-upload .skip-duplicates,
+#post-upload .upload-similar,
 #post-upload .pause-on-error {
     margin-left: 1em;
 }
@@ -59,11 +53,7 @@
     padding-left: 13em;
 }
 
-#post-upload .uploadables-container .uploadable-container img {
-    width: 100%;
-    height: 100%;
-}
-
+#post-upload .uploadables-container .uploadable-container img,
 #post-upload .uploadables-container .uploadable-container video {
     width: 100%;
     height: 100%;
@@ -184,14 +174,10 @@
 }
 
 #post-upload .uploadables-container .uploadable-container .uploadable .body .similar-posts .controls {
-    float: right;
     display: inline-block;
 }
 
-#post-upload .uploadables-container .uploadable-container:first-child .move-up {
-    color: var(--inactive-link-color);
-}
-
+#post-upload .uploadables-container .uploadable-container:first-child .move-up,
 #post-upload .uploadables-container .uploadable-container:last-child .move-down {
     color: var(--inactive-link-color);
 }

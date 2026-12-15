@@ -1,7 +1,7 @@
 {% extends "pages/pool/base.html" %}
 
 {% block content %}
-<div class="content-wrapper pool-edit">
+<div class="content-wrapper edit">
     <form method="post" action="{{ pool.url()? }}/edit" hx-post="{{ pool.url()? }}/edit" hx-target="#pool"
         hx-swap="show:none">
         <input type="hidden" name="version" value="{{ pool.version }}">

@@ -9,7 +9,7 @@
     {% endfor %}
 </style>
 
-<div class="content-wrapper" id="tag">
+<div class="content-wrapper resource-view" id="tag">
     {% block tag %}
     <h1>{{ tag.primary_name()? }}</h1>
     <nav class="buttons" hx-target:inherited="#tag" hx-swap:inherited="show:none" hx-replace-url:inherited="true">

@@ -40,12 +40,8 @@ form.horizontal {
 form.horizontal .buttons {
     display: inline-block;
     vertical-align: top;
-    margin: 0;
+    margin: 0 .5em 0 0;
     padding: 0;
-}
-
-form.horizontal .buttons {
-    margin-right: .5em;
 }
 
 @media (max-width:1000px) {
@@ -56,9 +52,6 @@ form.horizontal .buttons {
     form.horizontal .buttons {
         display: block;
         margin-top: .5em;
-    }
-
-    form.horizontal .buttons {
         margin-right: 0;
     }
 }
@@ -79,11 +72,6 @@ input[type=checkbox] {
     padding-left: calc(20px + 0.5em) !important;
     vertical-align: middle;
     cursor: pointer;
-}
-
-.radio:hover:before,
-.checkbox:hover:before {
-    border-color: var(--main-color);
 }
 
 .radio:before {
@@ -135,8 +123,12 @@ input[type=checkbox] {
     transform: rotate(45deg);
 }
 
+.radio:hover:before,
+.checkbox:hover:before,
 input[type=radio]:checked+.radio:before,
-input[type=checkbox]:checked+.checkbox:before {
+input[type=checkbox]:checked+.checkbox:before,
+input[type=radio]:focus+.radio:before,
+input[type=checkbox]:focus+.checkbox:before {
     border-color: var(--main-color);
 }
 
@@ -156,11 +148,6 @@ input[type=checkbox]:disabled+.checkbox:after {
     border-color: var(--input-disabled-text-color);
 }
 
-input[type=radio]:focus+.radio:before,
-input[type=checkbox]:focus+.checkbox:before {
-    border-color: var(--main-color);
-}
-
 /* Date inputs */
 
 input[type=date] {
@@ -175,16 +162,6 @@ input[type=date] {
     /* :-moz-submit-invalid on FF */
     box-shadow: none;
     transition: border-color .1s linear, background-color .1s linear;
-}
-
-input[type=date]:disabled {
-    border: 2px solid var(--input-disabled-border-color);
-    background: light-dark(var(--input-disabled-background-color), hsl(from var(--input-disabled-background-color) h s calc(l * 0.25)));
-    color: var(--input-disabled-text-color);
-}
-
-input[type=date]:focus {
-    border-color: var(--main-color);
 }
 
 /* Regular inputs */
@@ -216,7 +193,14 @@ textarea:disabled,
 input[type=text]:disabled,
 input[type=email]:disabled,
 input[type=password]:disabled,
-input[type=number]:disabled {
+input[type=number]:disabled,
+input[type=date]:disabled,
+select[readonly],
+textarea[readonly],
+input[type=text][readonly],
+input[type=email][readonly],
+input[type=password][readonly],
+input[type=number][readonly] {
     border: 2px solid var(--input-disabled-border-color);
     background: light-dark(var(--input-disabled-background-color), hsl(from var(--input-disabled-background-color) h s calc(l * 0.25)));
     color: var(--input-disabled-text-color);
@@ -227,19 +211,9 @@ textarea:focus,
 input[type=text]:focus,
 input[type=email]:focus,
 input[type=password]:focus,
-input[type=number]:focus {
+input[type=number]:focus,
+input[type=date]:focus {
     border-color: var(--main-color) !important;
-}
-
-select[readonly],
-textarea[readonly],
-input[type=text][readonly],
-input[type=email][readonly],
-input[type=password][readonly],
-input[type=number][readonly] {
-    border: 2px solid var(--input-disabled-border-color);
-    background: light-dark(var(--input-disabled-background-color), hsl(from var(--input-disabled-background-color) h s calc(l * 0.25)));
-    color: var(--input-disabled-text-color);
 }
 
 input[readonly],

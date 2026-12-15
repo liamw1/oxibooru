@@ -1,0 +1,48 @@
+.content-wrapper.categories {
+    width: 100%;
+    max-width: 45em;
+}
+
+.content-wrapper.categories table {
+    border-spacing: 0;
+    width: 100%;
+}
+
+.content-wrapper.categories table tr.default td {
+    background: var(--default-category-background-color);
+}
+
+.content-wrapper.categories table td,
+.content-wrapper.categories table th {
+    padding: .4em;
+}
+
+.content-wrapper.categories table td.color input[type=text] {
+    width: 8em;
+}
+
+.content-wrapper.categories table td.usages,
+.content-wrapper.categories table th.usages {
+    text-align: center;
+}
+
+.content-wrapper.categories table td.remove,
+.content-wrapper.categories table td.set-default {
+    white-space: pre;
+}
+
+.content-wrapper.categories table th {
+    white-space: nowrap;
+}
+
+.content-wrapper.categories table th:first-child {
+    padding-left: 0;
+}
+
+.content-wrapper.categories table th:last-child {
+    padding-right: 0;
+}
+
+.content-wrapper.categories form {
+    width: auto;
+}

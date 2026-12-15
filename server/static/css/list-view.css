@@ -1,0 +1,102 @@
+.list-header {
+    text-align: left;
+}
+
+.list-header form {
+    width: auto;
+}
+
+.list-header input[name=search-text] {
+    width: 25em;
+}
+
+@media (max-width:1000px) {
+    .list-header input[name=search-text] {
+        width: 100%;
+    }
+}
+
+.list-header .append {
+    vertical-align: middle;
+    font-size: .95em;
+    color: var(--inactive-link-color);
+}
+
+.list-table table {
+    width: 100%;
+    border-spacing: 0;
+    text-align: left;
+    line-height: 1.3em;
+}
+
+.list-table table tr:hover td {
+    background: var(--top-navigation-color);
+}
+
+.list-table table th,
+.list-table table td {
+    padding: .1em .5em;
+}
+
+.list-table table th {
+    white-space: nowrap;
+    background: var(--top-navigation-color);
+}
+
+.list-table table .usages {
+    text-align: center;
+    width: 8%;
+}
+
+.list-table table .creation-time {
+    text-align: center;
+    width: 8%;
+    white-space: nowrap;
+}
+
+.list-table table ul {
+    list-style-type: none;
+    margin: 0;
+    padding: 0;
+    display: inline;
+}
+
+.list-table table ul li {
+    padding: 0;
+    display: inline;
+}
+
+.list-table table ul li:not(:last-child):after {
+    content: ', ';
+}
+
+.tag-list table .names,
+.tag-list table .implications,
+.tag-list table .suggestions {
+    width: 28%;
+}
+
+@media (max-width:800px) {
+
+    .tag-list table .implications,
+    .tag-list table .suggestions {
+        display: none;
+    }
+}
+
+.pool-list table .names {
+    width: 84%;
+}
+
+/* Spacing the original client got from template whitespace under white-space: pre */
+.pool-list table th.creation-time::before,
+.pool-list table th.creation-time::after {
+    content: '  ';
+    white-space: pre;
+}
+
+.pool-list table td.creation-time::before,
+.pool-list table td.creation-time::after {
+    content: ' ';
+    white-space: pre;
+}
