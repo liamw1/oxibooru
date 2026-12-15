@@ -16,8 +16,7 @@
         {% endmatch %}
     </div>
 
-    {# TODO: Post flow #}
-    <div class="post-list">
+    <div class="post-list{% if ctx.settings.post_flow %} post-flow{% endif %}">
         {% if !posts.is_empty() %}
         <ul>
             {% for post in posts %}
