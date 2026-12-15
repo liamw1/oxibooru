@@ -31,46 +31,46 @@
 
 .notes-overlay g {
     stroke-width: 1px;
-}
 
-.notes-overlay g polygon {
-    fill: var(--note-background-color);
-    stroke: var(--note-border-color);
-    pointer-events: auto;
-}
+    polygon {
+        fill: var(--note-background-color);
+        stroke: var(--note-border-color);
+        pointer-events: auto;
+    }
 
-.notes-overlay g ellipse {
-    display: none;
-}
+    ellipse {
+        display: none;
+    }
 
-.notes-overlay g[data-state=editing],
-.notes-overlay g[data-state=drawing] {
-    stroke-width: 2px;
-}
+    &[data-state=editing],
+    &[data-state=drawing] {
+        stroke-width: 2px;
+    }
 
-.notes-overlay g[data-state=editing] polygon,
-.notes-overlay g[data-state=drawing] polygon {
-    fill: var(--edited-note-background-color);
-    stroke: var(--edited-note-border-color);
-}
+    &[data-state=editing] polygon,
+    &[data-state=drawing] polygon {
+        fill: var(--edited-note-background-color);
+        stroke: var(--edited-note-border-color);
+    }
 
-.notes-overlay g[data-state=editing] ellipse,
-.notes-overlay g[data-state=drawing] ellipse {
-    fill: var(--edited-note-border-color);
-    display: block;
-}
+    &[data-state=editing] ellipse,
+    &[data-state=drawing] ellipse {
+        fill: var(--edited-note-border-color);
+        display: block;
+    }
 
-.notes-overlay g[data-state=editing] ellipse.nearby,
-.notes-overlay g[data-state=drawing] ellipse.nearby {
-    fill: var(--hovered-note-point-color);
-}
+    &[data-state=editing] ellipse.nearby,
+    &[data-state=drawing] ellipse.nearby {
+        fill: var(--hovered-note-point-color);
+    }
 
-.notes-overlay g[data-state=drawing] ellipse:first-of-type {
-    fill: var(--first-note-point-color);
-}
+    &[data-state=drawing] ellipse:first-of-type {
+        fill: var(--first-note-point-color);
 
-.notes-overlay g[data-state=drawing] ellipse:first-of-type.nearby {
-    fill: var(--hovered-first-note-point-color);
+        &.nearby {
+            fill: var(--hovered-first-note-point-color);
+        }
+    }
 }
 
 .note-anchor {
@@ -90,11 +90,9 @@
     width: max-content;
     max-width: 22.5em;
     display: none;
-}
 
-/* Anchoring a fixed element keeps the text from being clipped by the post container */
-@supports (anchor-name: --note) {
-    .note-text {
+    /* Anchoring a fixed element keeps the text from being clipped by the post container */
+    @supports (anchor-name: --note) {
         position: fixed;
         position-anchor: var(--anchor);
         left: anchor(center);
@@ -120,12 +118,12 @@
     border: 1px solid var(--note-text-border-color);
     color: var(--note-text-text-color);
     box-sizing: border-box;
-}
 
-.note-text>.wrapper p:last-of-type {
-    margin-bottom: 0;
-}
+    p:last-of-type {
+        margin-bottom: 0;
+    }
 
-.note-text>.wrapper p:first-of-type {
-    margin-top: 0;
+    p:first-of-type {
+        margin-top: 0;
+    }
 }

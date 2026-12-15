@@ -1,105 +1,104 @@
 #home {
     text-align: center !important;
     max-width: 100%;
-}
 
-#home header {
-    margin-bottom: 1em;
-}
+    header {
+        margin-bottom: 1em;
 
-#home header h1 {
-    line-height: initial;
-    font-size: 2.5em;
-    margin: 0;
-}
-
-#home .messages {
-    text-align: center;
-}
-
-#home .messages .message {
-    margin: 0 auto 2em auto;
-}
-
-#home form {
-    display: inline-block;
-    width: auto;
-    vertical-align: middle;
-    margin: 0 0 2em 0;
-    text-align: left;
-    white-space: nowrap;
-}
-
-#home form input {
-    width: auto;
-}
-
-#home form .sep {
-    margin: 0 .75em;
-}
-
-@media (max-width:500px) {
-
-    #home form .sep,
-    #home form a {
-        display: none;
-    }
-}
-
-#home .post-container {
-    margin-bottom: 2em;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-#home .post-container:empty {
-    margin-bottom: 0;
-}
-
-/* Fit within 80% of the viewport width and 70% of its height without upscaling */
-#home .post-container .post-content {
-    width: min(80vw, calc(70vh * var(--aspect-ratio)), var(--canvas-width));
-    max-width: none;
-}
-
-#home aside {
-    margin-bottom: .3em;
-    font-size: 90%;
-    white-space: nowrap;
-}
-
-#home footer {
-    line-height: 150%;
-    font-size: 80%;
-}
-
-#home footer ul {
-    padding: 0;
-    text-align: center;
-}
-
-#home footer ul li {
-    display: inline;
-    white-space: nowrap;
-}
-
-#home footer ul li + li::before {
-    content: "\00a0";
-    padding: 0 .55em;
-    background: radial-gradient(circle closest-side, currentColor 85%, transparent) no-repeat 50% 50% / 4px 4px;
-}
-
-@media (max-width:800px) {
-    #home footer ul li {
-        display: block;
+        h1 {
+            line-height: initial;
+            font-size: 2.5em;
+            margin: 0;
+        }
     }
 
-    #home footer ul li + li::before {
-        content: none;
-    }
-}
+    .messages {
+        text-align: center;
 
-#home .thumbnail {
-    margin-right: .4em
+        .message {
+            margin: 0 auto 2em auto;
+        }
+    }
+
+    form {
+        display: inline-block;
+        width: auto;
+        vertical-align: middle;
+        margin: 0 0 2em 0;
+        text-align: left;
+        white-space: nowrap;
+
+        input {
+            width: auto;
+        }
+
+        .sep {
+            margin: 0 .75em;
+        }
+
+        @media (max-width:500px) {
+            .sep,
+            a {
+                display: none;
+            }
+        }
+    }
+
+    .post-container {
+        margin-bottom: 2em;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        &:empty {
+            margin-bottom: 0;
+        }
+
+        /* Fit within 80% of the viewport width and 70% of its height without upscaling */
+        .post-content {
+            width: min(80vw, calc(70vh * var(--aspect-ratio)), var(--canvas-width));
+            max-width: none;
+        }
+    }
+
+    aside {
+        margin-bottom: .3em;
+        font-size: 90%;
+        white-space: nowrap;
+    }
+
+    footer {
+        line-height: 150%;
+        font-size: 80%;
+
+        ul {
+            padding: 0;
+            text-align: center;
+
+            li {
+                display: inline;
+                white-space: nowrap;
+            }
+
+            li + li::before {
+                content: "\00a0";
+                padding: 0 .55em;
+                background: radial-gradient(circle closest-side, currentColor 85%, transparent) no-repeat 50% 50% / 4px 4px;
+            }
+
+            @media (max-width:800px) {
+                li {
+                    display: block;
+                }
+
+                li + li::before {
+                    content: none;
+                }
+            }
+        }
+    }
+
+    .thumbnail {
+        margin-right: .4em;
+    }
 }

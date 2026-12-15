@@ -1,45 +1,47 @@
 .resource-view {
     width: 100%;
     max-width: 40em;
-}
 
-.resource-view h1 {
-    word-break: break-all;
-    line-height: 130%;
-    margin-top: 0;
-}
+    h1 {
+        word-break: break-all;
+        line-height: 130%;
+        margin-top: 0;
+    }
 
-.resource-view form {
-    width: 100%;
-}
+    form {
+        width: 100%;
+    }
 
-.resource-view .edit textarea {
-    height: 10em;
-}
+    .edit textarea {
+        height: 10em;
+    }
 
-.resource-view .summary section.description {
-    margin: 1.5em 0 0 0;
-}
+    .summary {
+        section.description {
+            margin: 1.5em 0 0 0;
+        }
 
-.resource-view .summary section.details {
-    vertical-align: top;
-    padding-right: .5em;
-}
+        section.details {
+            vertical-align: top;
+            padding-right: .5em;
 
-.resource-view .summary section.details ul {
-    margin: 0;
-    padding: 0;
-    list-style-type: none;
-}
+            ul {
+                margin: 0;
+                padding: 0;
+                list-style-type: none;
+            }
 
-.resource-view .summary section.details li {
-    display: inline;
-}
+            li {
+                display: inline;
 
-.resource-view .summary section.details li:not(:last-of-type):after {
-    content: ', ';
-}
+                &:not(:last-of-type):after {
+                    content: ', ';
+                }
+            }
 
-.resource-view .summary section.details section {
-    margin-bottom: 1em;
+            section {
+                margin-bottom: 1em;
+            }
+        }
+    }
 }

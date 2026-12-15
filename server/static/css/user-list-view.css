@@ -1,36 +1,38 @@
-.user-list ul {
-    list-style-type: none;
-    padding: 0;
-    display: flex;
-    align-content: flex-end;
-    flex-wrap: wrap;
-    margin: 0 -.5em;
-}
+.user-list {
+    ul {
+        list-style-type: none;
+        padding: 0;
+        display: flex;
+        align-content: flex-end;
+        flex-wrap: wrap;
+        margin: 0 -.5em;
 
-.user-list ul li {
-    flex-grow: 1;
-    width: 20em;
-    margin: 0 .5em 1em .5em;
-    padding: .75em;
-    vertical-align: top;
-    background: var(--top-navigation-color);
-    text-align: left;
-}
+        li {
+            flex-grow: 1;
+            width: 20em;
+            margin: 0 .5em 1em .5em;
+            padding: .75em;
+            vertical-align: top;
+            background: var(--top-navigation-color);
+            text-align: left;
+        }
+    }
 
-.user-list .wrapper {
-    display: flex;
-}
+    .wrapper {
+        display: flex;
+    }
 
-.user-list .details {
-    font-size: 90%;
-    line-height: 130%;
-}
+    .details {
+        font-size: 90%;
+        line-height: 130%;
+    }
 
-.user-list .image {
-    margin: .25em .6em .25em 0;
-}
+    .image {
+        margin: .25em .6em .25em 0;
+    }
 
-.user-list .thumbnail {
-    width: 3em;
-    height: 3em;
+    .thumbnail {
+        width: 3em;
+        height: 3em;
+    }
 }

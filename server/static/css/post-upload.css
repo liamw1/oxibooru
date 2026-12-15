@@ -1,181 +1,185 @@
-#post-upload form {
-    width: 100%;
-    max-width: 40em;
-    margin: 0 auto;
-    text-align: left;
-}
+#post-upload {
+    form {
+        width: 100%;
+        max-width: 40em;
+        margin: 0 auto;
+        text-align: left;
+    }
 
-#post-upload .dropper-container {
-    margin: 0 auto;
-}
+    .dropper-container {
+        margin: 0 auto;
 
-#post-upload .dropper-container .file-dropper {
-    font-size: 150%;
-    padding: 2em;
-}
+        .file-dropper {
+            font-size: 150%;
+            padding: 2em;
 
-#post-upload .dropper-container .file-dropper small {
-    font-size: 60%;
-}
+            small {
+                font-size: 60%;
+            }
+        }
+    }
 
-#post-upload .control-strip button {
-    margin-top: 1em;
-}
+    .control-strip {
+        button {
+            margin-top: 1em;
+        }
 
-#post-upload .control-strip .cancel {
-    background: var(--cancel-button-color);
-    border-color: var(--cancel-button-color);
-}
+        .cancel {
+            background: var(--cancel-button-color);
+            border-color: var(--cancel-button-color);
 
-#post-upload .control-strip .cancel:focus {
-    border: 2px solid var(--text-color);
-}
+            &:focus {
+                border: 2px solid var(--text-color);
+            }
+        }
+    }
 
-#post-upload .skip-duplicates,
-#post-upload .upload-similar,
-#post-upload .pause-on-error {
-    margin-left: 1em;
-}
+    .skip-duplicates,
+    .upload-similar,
+    .pause-on-error {
+        margin-left: 1em;
+    }
 
-#post-upload form>.messages {
-    margin-top: 1em;
-}
+    form>.messages {
+        margin-top: 1em;
+    }
 
-#post-upload .uploadables-container {
-    list-style-type: none;
-    margin: 0;
-    padding: 0;
-}
+    .uploadables-container {
+        list-style-type: none;
+        margin: 0;
+        padding: 0;
 
-#post-upload .uploadables-container .uploadable-container {
-    clear: both;
-    margin: 0 0 1.2em 0;
-    padding-left: 13em;
-}
+        .uploadable-container {
+            clear: both;
+            margin: 0 0 1.2em 0;
+            padding-left: 13em;
 
-#post-upload .uploadables-container .uploadable-container img,
-#post-upload .uploadables-container .uploadable-container video {
-    width: 100%;
-    height: 100%;
-}
+            img,
+            video {
+                width: 100%;
+                height: 100%;
+            }
 
-#post-upload .uploadables-container .uploadable-container>.thumbnail-wrapper {
-    float: left;
-    width: 12em;
-    height: 8em;
-    margin: 0 0 0 -13em;
-}
+            > .thumbnail-wrapper {
+                float: left;
+                width: 12em;
+                height: 8em;
+                margin: 0 0 0 -13em;
 
-#post-upload .uploadables-container .uploadable-container>.thumbnail-wrapper .thumbnail {
-    width: 100%;
-    height: 100%;
-}
+                .thumbnail {
+                    width: 100%;
+                    height: 100%;
+                }
+            }
 
-#post-upload .uploadables-container .uploadable-container .uploadable {
-    border: 1px solid light-dark(var(--upload-border-color), var(--top-navigation-color));
-    min-height: 8em;
-    box-sizing: border-box;
-}
+            .uploadable {
+                border: 1px solid light-dark(var(--upload-border-color), var(--top-navigation-color));
+                min-height: 8em;
+                box-sizing: border-box;
 
-#post-upload .uploadables-container .uploadable-container .uploadable header {
-    line-height: 1.5em;
-    padding: .25em 1em;
-    background: var(--top-navigation-color);
-    border-bottom: 1px solid light-dark(var(--upload-border-color), var(--top-navigation-color));
-}
+                header {
+                    line-height: 1.5em;
+                    padding: .25em 1em;
+                    background: var(--top-navigation-color);
+                    border-bottom: 1px solid light-dark(var(--upload-border-color), var(--top-navigation-color));
 
-#post-upload .uploadables-container .uploadable-container .uploadable header .move {
-    float: left;
-}
+                    .move {
+                        float: left;
 
-#post-upload .uploadables-container .uploadable-container .uploadable header .move button {
-    margin: 0 .5em 0 0;
-}
+                        button {
+                            margin: 0 .5em 0 0;
+                        }
+                    }
 
-#post-upload .uploadables-container .uploadable-container .uploadable header .remove {
-    float: right;
-    margin: 0 0 0 .5em;
-}
+                    .remove {
+                        float: right;
+                        margin: 0 0 0 .5em;
+                    }
 
-#post-upload .uploadables-container .uploadable-container .uploadable header button {
-    color: var(--main-color);
-    background-color: transparent;
-    padding: 0;
-    border: 0;
-    font: inherit;
-    line-height: inherit;
-}
+                    button {
+                        color: var(--main-color);
+                        background-color: transparent;
+                        padding: 0;
+                        border: 0;
+                        font: inherit;
+                        line-height: inherit;
+                    }
 
-#post-upload .uploadables-container .uploadable-container .uploadable header span.filename {
-    padding: 0 .5em;
-    display: block;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
+                    span.filename {
+                        padding: 0 .5em;
+                        display: block;
+                        overflow: hidden;
+                        white-space: nowrap;
+                        text-overflow: ellipsis;
+                    }
+                }
 
-#post-upload .uploadables-container .uploadable-container .uploadable .body {
-    margin: 1em;
-}
+                .body {
+                    margin: 1em;
 
-#post-upload .uploadables-container .uploadable-container .uploadable .body .safety {
-    margin: .3em 0;
-}
+                    .safety {
+                        margin: .3em 0;
 
-#post-upload .uploadables-container .uploadable-container .uploadable .body .safety label {
-    display: inline-block;
-    margin-right: 1em;
-}
+                        label {
+                            display: inline-block;
+                            margin-right: 1em;
+                        }
+                    }
 
-#post-upload .uploadables-container .uploadable-container .uploadable .body .options div {
-    display: inline-block;
-    margin: 0 1em 0 0;
-}
+                    .options div {
+                        display: inline-block;
+                        margin: 0 1em 0 0;
+                    }
 
-#post-upload .uploadables-container .uploadable-container .uploadable .body .messages {
-    margin-top: 1em;
-}
+                    .messages {
+                        margin-top: 1em;
 
-#post-upload .uploadables-container .uploadable-container .uploadable .body .messages .message:last-child {
-    margin-bottom: 0;
-}
+                        .message:last-child {
+                            margin-bottom: 0;
+                        }
+                    }
 
-#post-upload .uploadables-container .uploadable-container .uploadable .body .similar-posts {
-    list-style-type: none;
-    margin: 0;
-    padding: 0;
-}
+                    .similar-posts {
+                        list-style-type: none;
+                        margin: 0;
+                        padding: 0;
 
-#post-upload .uploadables-container .uploadable-container .uploadable .body .similar-posts li {
-    clear: both;
-    margin: 1em 0 0 0;
-    padding-left: 7em;
-    padding-bottom: 1em;
-    font-size: 90%;
-}
+                        li {
+                            clear: both;
+                            margin: 1em 0 0 0;
+                            padding-left: 7em;
+                            padding-bottom: 1em;
+                            font-size: 90%;
 
-#post-upload .uploadables-container .uploadable-container .uploadable .body .similar-posts li .thumbnail-wrapper {
-    float: left;
-    width: 6em;
-    height: 4em;
-    margin: 0 0 0 -7em;
-}
+                            .thumbnail-wrapper {
+                                float: left;
+                                width: 6em;
+                                height: 4em;
+                                margin: 0 0 0 -7em;
 
-#post-upload .uploadables-container .uploadable-container .uploadable .body .similar-posts li .thumbnail-wrapper .thumbnail {
-    width: 100%;
-    height: 100%;
-}
+                                .thumbnail {
+                                    width: 100%;
+                                    height: 100%;
+                                }
+                            }
+                        }
 
-#post-upload .uploadables-container .uploadable-container .uploadable .body .similar-posts .description {
-    margin-right: .5em;
-    display: inline-block;
-}
+                        .description {
+                            margin-right: .5em;
+                            display: inline-block;
+                        }
 
-#post-upload .uploadables-container .uploadable-container .uploadable .body .similar-posts .controls {
-    display: inline-block;
-}
+                        .controls {
+                            display: inline-block;
+                        }
+                    }
+                }
+            }
 
-#post-upload .uploadables-container .uploadable-container:first-child .move-up,
-#post-upload .uploadables-container .uploadable-container:last-child .move-down {
-    color: var(--inactive-link-color);
+            &:first-child .move-up,
+            &:last-child .move-down {
+                color: var(--inactive-link-color);
+            }
+        }
+    }
 }

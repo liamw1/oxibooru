@@ -4,254 +4,256 @@
 
 .comment-container {
     padding: 0 0 0 60px;
+
+    .avatar {
+        float: left;
+        margin-left: -60px;
+        vertical-align: top;
+
+        .thumbnail {
+            width: 40px;
+            height: 40px;
+        }
+
+        a {
+            outline: none;
+            display: inline-block;
+            position: relative;
+            top: -2px;
+            border: 2px solid transparent;
+
+            &:focus {
+                border: 2px solid var(--main-color);
+            }
+        }
+    }
+
+    .tab:not(.active) {
+        display: none;
+    }
+
+    .comment {
+        border: 1px solid light-dark(var(--comment-border-color), var(--comment-header-background-color));
+
+        header {
+            white-space: nowrap;
+            font-size: 95%;
+            vertical-align: middle;
+            position: relative;
+            background: var(--comment-header-background-color);
+            border-bottom: 1px solid light-dark(var(--comment-border-color), var(--comment-header-background-color));
+
+            nav.edit {
+                padding: .25em 1em 0 1em;
+                line-height: 2em;
+
+                ul {
+                    margin: -1px 0 -1px 0;
+
+                    li {
+                        display: inline-block;
+                        border: 1px solid transparent;
+
+                        button {
+                            padding: 0 1em;
+                            border: 0;
+                            background: none;
+                            color: var(--main-color);
+                            font: inherit;
+                            line-height: inherit;
+                            transition: color .1s linear;
+
+                            &:focus {
+                                outline: 2px solid var(--main-color);
+                            }
+                        }
+
+                        &.active {
+                            background: var(--window-color);
+                            border: 1px solid light-dark(var(--comment-border-color), var(--window-color));
+                            border-bottom: 1px solid var(--window-color);
+                        }
+                    }
+                }
+            }
+
+            nav.readonly {
+                padding: 0 1em;
+                line-height: 2.25em;
+
+                .date,
+                .score-container,
+                .edit {
+                    margin-right: 2em;
+                }
+            }
+
+            .score-container {
+                display: inline-block;
+            }
+
+            form.score-container {
+                width: auto;
+            }
+
+            &:before {
+                position: absolute;
+                content: ' ';
+                width: 0;
+                height: 0;
+                left: -1.5em;
+                top: calc(50% - 0.75em);
+                border: .75em solid transparent;
+                border-right: .75em solid light-dark(hsl(from var(--comment-border-color) h s calc(l * 0.9)), transparent);
+            }
+
+            &:after {
+                position: absolute;
+                content: ' ';
+                width: 0;
+                height: 0;
+                left: calc(-1.5em + 1px);
+                top: calc(50% - 0.75em);
+                border: .75em solid transparent;
+                border-right: .75em solid var(--comment-header-background-color);
+            }
+
+            .edit:not(.inactive),
+            .delete:not(.inactive) label,
+            .delete:not(.inactive) button,
+            .score-container button,
+            .nickname a:not(.inactive) {
+                color: color-mix(in srgb, var(--main-color), var(--inactive-link-color));
+            }
+
+            form.delete {
+                display: inline;
+                user-select: none;
+
+                label,
+                button {
+                    display: inline;
+                    margin: 0;
+                    border: 0;
+                    padding: 0;
+                    background: none;
+                    font: inherit;
+                    line-height: inherit;
+                    cursor: pointer;
+                }
+
+                input:focus-visible+label {
+                    outline: 2px solid var(--main-color);
+                }
+
+                .confirm {
+                    display: none;
+
+                    button {
+                        margin-left: 1em;
+                    }
+                }
+
+                input:checked~.prompt {
+                    display: none;
+                }
+
+                input:checked~.confirm {
+                    display: inline;
+                }
+
+                .confirm label.cancel {
+                    color: var(--button-disabled-text-color);
+                }
+            }
+
+            i {
+                margin-right: .3em;
+            }
+
+            .downvote i {
+                text-align: right;
+            }
+
+            .upvote i {
+                width: 1em;
+                margin: 0;
+                text-align: left;
+            }
+
+            .value {
+                text-align: center;
+                display: inline-block;
+                width: 2em;
+            }
+        }
+
+        .body {
+            width: auto;
+            margin: 1em;
+
+            .keep-height {
+                position: relative;
+                min-height: 150px;
+
+                textarea {
+                    position: absolute;
+                    width: 100%;
+                    height: 100%;
+                }
+
+                .tab.edit {
+                    min-height: 150px;
+                }
+            }
+        }
+
+        .messages {
+            margin: 1em 0;
+        }
+    }
 }
 
-.comment-container .avatar {
-    float: left;
-    margin-left: -60px;
-    vertical-align: top;
-}
+.comment-content {
+    p {
+        word-wrap: normal;
+        word-break: break-word;
+    }
 
-.comment-container .avatar .thumbnail {
-    width: 40px;
-    height: 40px;
-}
+    ul,
+    ol {
+        list-style-position: inside;
+        margin: 1em 0;
+        padding: 0 0 0 1.5em;
+    }
 
-.comment-container .avatar a {
-    outline: none;
-    display: inline-block;
-    position: relative;
-    top: -2px;
-    border: 2px solid transparent;
-}
+    blockquote {
+        border-left: 3px solid #eee;
+        margin-left: 0;
+        padding: .3em .3em .3em .7em;
+        background: #fafafa;
+        color: #444;
 
-.comment-container .avatar a:focus {
-    border: 2px solid var(--main-color);
-}
+        & :first-child {
+            margin-top: 0;
+        }
 
-.comment-container .tab:not(.active) {
-    display: none;
-}
-
-.comment-container .comment {
-    border: 1px solid light-dark(var(--comment-border-color), var(--comment-header-background-color));
-}
-
-.comment-container .comment header {
-    white-space: nowrap;
-    font-size: 95%;
-    vertical-align: middle;
-    position: relative;
-    background: var(--comment-header-background-color);
-    border-bottom: 1px solid light-dark(var(--comment-border-color), var(--comment-header-background-color));
-}
-
-.comment-container .comment header nav.edit {
-    padding: .25em 1em 0 1em;
-    line-height: 2em;
-}
-
-.comment-container .comment header nav.edit ul {
-    margin: -1px 0 -1px 0;
-}
-
-.comment-container .comment header nav.edit ul li {
-    display: inline-block;
-    border: 1px solid transparent;
-}
-
-.comment-container .comment header nav.edit ul li button {
-    padding: 0 1em;
-    border: 0;
-    background: none;
-    color: var(--main-color);
-    font: inherit;
-    line-height: inherit;
-    transition: color .1s linear;
-}
-
-.comment-container .comment header nav.edit ul li button:focus {
-    outline: 2px solid var(--main-color);
-}
-
-.comment-container .comment header nav.edit ul li.active {
-    background: var(--window-color);
-    border: 1px solid light-dark(var(--comment-border-color), var(--window-color));
-    border-bottom: 1px solid var(--window-color);
-}
-
-.comment-container .comment header nav.readonly {
-    padding: 0 1em;
-    line-height: 2.25em;
-}
-
-.comment-container .comment header nav.readonly .date,
-.comment-container .comment header nav.readonly .score-container,
-.comment-container .comment header nav.readonly .edit {
-    margin-right: 2em;
-}
-
-.comment-container .comment header .score-container {
-    display: inline-block;
-}
-
-.comment-container .comment header form.score-container {
-    width: auto;
-}
-
-.comment-container .comment header:before {
-    position: absolute;
-    content: ' ';
-    width: 0;
-    height: 0;
-    left: -1.5em;
-    top: calc(50% - 0.75em);
-    border: .75em solid transparent;
-    border-right: .75em solid light-dark(hsl(from var(--comment-border-color) h s calc(l * 0.9)), transparent);
-}
-
-.comment-container .comment header:after {
-    position: absolute;
-    content: ' ';
-    width: 0;
-    height: 0;
-    left: calc(-1.5em + 1px);
-    top: calc(50% - 0.75em);
-    border: .75em solid transparent;
-    border-right: .75em solid var(--comment-header-background-color);
-}
-
-.comment-container .comment header .edit:not(.inactive),
-.comment-container .comment header .delete:not(.inactive) label,
-.comment-container .comment header .delete:not(.inactive) button,
-.comment-container .comment header .score-container button,
-.comment-container .comment header .nickname a:not(.inactive) {
-    color: color-mix(in srgb, var(--main-color), var(--inactive-link-color));
-}
-
-.comment-container .comment header form.delete {
-    display: inline;
-    user-select: none;
-}
-
-.comment-container .comment header form.delete label,
-.comment-container .comment header form.delete button {
-    display: inline;
-    margin: 0;
-    border: 0;
-    padding: 0;
-    background: none;
-    font: inherit;
-    line-height: inherit;
-    cursor: pointer;
-}
-
-.comment-container .comment header form.delete input:focus-visible+label {
-    outline: 2px solid var(--main-color);
-}
-
-.comment-container .comment header form.delete .confirm {
-    display: none;
-}
-
-.comment-container .comment header form.delete .confirm button {
-    margin-left: 1em;
-}
-
-.comment-container .comment header form.delete input:checked~.prompt {
-    display: none;
-}
-
-.comment-container .comment header form.delete input:checked~.confirm {
-    display: inline;
-}
-
-.comment-container .comment header form.delete .confirm label.cancel {
-    color: var(--button-disabled-text-color);
-}
-
-.comment-container .comment header i {
-    margin-right: .3em;
-}
-
-.comment-container .comment header .downvote i {
-    text-align: right;
-}
-
-.comment-container .comment header .upvote i {
-    width: 1em;
-    margin: 0;
-    text-align: left;
-}
-
-.comment-container .comment header .value {
-    text-align: center;
-    display: inline-block;
-    width: 2em;
-}
-
-.comment-container .comment .body {
-    width: auto;
-    margin: 1em;
-}
-
-.comment-container .comment .body .keep-height {
-    position: relative;
-    min-height: 150px;
-}
-
-.comment-container .comment .body .keep-height textarea {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-}
-
-.comment-container .comment .body .keep-height .tab.edit {
-    min-height: 150px;
-}
-
-.comment-container .comment .messages {
-    margin: 1em 0;
-}
-
-.comment-content p {
-    word-wrap: normal;
-    word-break: break-word;
-}
-
-.comment-content ul,
-.comment-content ol {
-    list-style-position: inside;
-    margin: 1em 0;
-    padding: 0 0 0 1.5em;
-}
-
-.comment-content blockquote {
-    border-left: 3px solid #eee;
-    margin-left: 0;
-    padding: .3em .3em .3em .7em;
-    background: #fafafa;
-    color: #444;
-}
-
-.comment-content blockquote :first-child {
-    margin-top: 0;
-}
-
-.comment-content blockquote :last-child {
-    margin-bottom: 0;
+        & :last-child {
+            margin-bottom: 0;
+        }
+    }
 }
 
 .comments>ul {
     list-style-type: none;
     margin: 0;
     padding: 0;
-}
 
-.comments>ul>li {
-    margin-bottom: 1em;
-}
+    > li {
+        margin-bottom: 1em;
 
-.comments>ul>li:last-child {
-    margin-bottom: 0;
+        &:last-child {
+            margin-bottom: 0;
+        }
+    }
 }

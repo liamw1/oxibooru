@@ -1,60 +1,60 @@
 div.item-input {
     position: relative;
-}
 
-div.item-input .main-control {
-    display: flex;
-}
+    .main-control {
+        display: flex;
 
-div.item-input .main-control input {
-    flex: 5;
-}
+        input {
+            flex: 5;
+        }
 
-div.item-input .main-control button {
-    flex: 1;
-    margin: 0 0 0 .5em;
+        button {
+            flex: 1;
+            margin: 0 0 0 .5em;
+        }
+    }
 }
 
 ul.compact-list {
     width: 100%;
     margin: .5em 0 0 0;
     padding: 0;
-}
 
-ul.compact-list li {
-    margin: 0;
-    width: 100%;
-    line-height: 140%;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    --highlight: transparent;
-}
+    li {
+        margin: 0;
+        width: 100%;
+        line-height: 140%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        --highlight: transparent;
 
-ul.compact-list li a:focus {
-    outline: 0;
-    box-shadow: inset 0 0 0 2px var(--main-color);
-}
+        a:focus {
+            outline: 0;
+            box-shadow: inset 0 0 0 2px var(--main-color);
+        }
 
-ul.compact-list li.new {
-    color: var(--new-item-text-color);
-    --highlight: light-dark(var(--new-item-background-color), hsl(from var(--new-item-background-color) h s calc(l * 0.2)));
-}
+        &.new {
+            color: var(--new-item-text-color);
+            --highlight: light-dark(var(--new-item-background-color), hsl(from var(--new-item-background-color) h s calc(l * 0.2)));
+        }
 
-ul.compact-list li.duplicate {
-    color: var(--duplicate-item-text-color);
-    --highlight: light-dark(var(--duplicate-item-background-color), hsl(from var(--duplicate-item-background-color) h s calc(l * 0.2)));
-    animation: item-fade 2s ease-out forwards;
-}
+        &.duplicate {
+            color: var(--duplicate-item-text-color);
+            --highlight: light-dark(var(--duplicate-item-background-color), hsl(from var(--duplicate-item-background-color) h s calc(l * 0.2)));
+            animation: item-fade 2s ease-out forwards;
+        }
 
-ul.compact-list li.added,
-ul.compact-list li.new {
-    animation: item-added 1s ease forwards,
-        item-fade 2s ease forwards;
-}
+        &.added,
+        &.new {
+            animation: item-added 1s ease forwards,
+                item-fade 2s ease forwards;
+        }
+    }
 
-ul.compact-list i {
-    padding-right: .4em;
+    i {
+        padding-right: .4em;
+    }
 }
 
 div.item-input button.remove,

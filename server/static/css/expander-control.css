@@ -12,18 +12,18 @@
     color: color-mix(in srgb, var(--text-color), var(--inactive-link-color));
     font-size: 120%;
     list-style: none;
-}
 
-.expander summary::-webkit-details-marker {
-    display: none;
-}
+    &::-webkit-details-marker {
+        display: none;
+    }
 
-.expander summary i {
-    font-size: 1em;
-    color: var(--inactive-link-color);
-    float: right;
-    line-height: 2em;
-    transition: transform .1s linear;
+    i {
+        font-size: 1em;
+        color: var(--inactive-link-color);
+        float: right;
+        line-height: 2em;
+        transition: transform .1s linear;
+    }
 }
 
 .expander:not([open]) summary i {

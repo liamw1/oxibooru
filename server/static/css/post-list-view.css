@@ -5,331 +5,333 @@
     align-content: flex-end;
     flex-wrap: wrap;
     margin: 0 -.25em;
-}
 
-.post-list ul li {
-    position: relative;
-    flex-grow: 1;
-    margin: 0 .25em .5em .25em;
-    display: inline-block;
-    text-align: left;
-    min-width: 10em;
-    width: 12vw;
-}
+    li {
+        position: relative;
+        flex-grow: 1;
+        margin: 0 .25em .5em .25em;
+        display: inline-block;
+        text-align: left;
+        min-width: 10em;
+        width: 12vw;
 
-.post-list ul li:not(.flexbox-dummy) {
-    min-height: 7.5em;
-    height: 9vw;
-}
+        &:not(.flexbox-dummy) {
+            min-height: 7.5em;
+            height: 9vw;
+        }
 
-.post-list ul li .thumbnail-wrapper {
-    display: inline-block;
-    width: 100%;
-    height: 100%;
-    line-height: 80%;
-    font-size: 80%;
-    color: #fff;
-    outline-offset: -3px;
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2);
-}
+        .thumbnail-wrapper {
+            display: inline-block;
+            width: 100%;
+            height: 100%;
+            line-height: 80%;
+            font-size: 80%;
+            color: #fff;
+            outline-offset: -3px;
+            box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2);
 
-.post-list ul li .thumbnail-wrapper .type,
-.post-list ul li .thumbnail-wrapper .stats {
-    position: absolute;
-    bottom: .5em;
-    padding: .33em .5em;
-    background: rgba(0, 0, 0, 0.5);
-    height: 1em;
-}
+            .type,
+            .stats {
+                position: absolute;
+                bottom: .5em;
+                padding: .33em .5em;
+                background: rgba(0, 0, 0, 0.5);
+                height: 1em;
+            }
 
-.post-list ul li .thumbnail-wrapper .type {
-    float: left;
-    left: .5em;
-}
+            .type {
+                float: left;
+                left: .5em;
 
-.post-list ul li .thumbnail-wrapper .type[data-type=image] {
-    display: none;
-}
+                &[data-type=image] {
+                    display: none;
+                }
+            }
 
-.post-list ul li .thumbnail-wrapper .stats {
-    float: right;
-    right: .5em;
-    text-align: right;
-}
+            .stats {
+                float: right;
+                right: .5em;
+                text-align: right;
 
-.post-list ul li .thumbnail-wrapper .stats i {
-    margin-right: .25em;
-}
+                i {
+                    margin-right: .25em;
+                }
 
-.post-list ul li .thumbnail-wrapper .stats .icon:not(:first-of-type) {
-    margin-left: 1em;
-}
+                .icon:not(:first-of-type) {
+                    margin-left: 1em;
+                }
+            }
+        }
 
-.post-list ul li .edit-overlay {
-    position: absolute;
-    top: .5em;
-    left: .5em;
-}
+        .edit-overlay {
+            position: absolute;
+            top: .5em;
+            left: .5em;
 
-.post-list ul li .edit-overlay .tag-flipper,
-.post-list ul li .edit-overlay .delete-flipper {
-    display: inline-block;
-    padding: .5em;
-    box-sizing: border-box;
-}
+            .tag-flipper,
+            .delete-flipper {
+                display: inline-block;
+                padding: .5em;
+                box-sizing: border-box;
+            }
 
-.post-list ul li .edit-overlay .tag-flipper:after,
-.post-list ul li .edit-overlay .delete-flipper:after {
-    display: inline-block;
-    width: 1em;
-    height: 1em;
-    text-align: center;
-    line-height: 1em;
-    font-size: 2.2em;
-}
+            .tag-flipper:after,
+            .delete-flipper:after {
+                display: inline-block;
+                width: 1em;
+                height: 1em;
+                text-align: center;
+                line-height: 1em;
+                font-size: 2.2em;
+            }
 
-.post-list ul li .edit-overlay .tag-flipper.tagged {
-    background: rgba(0, 230, 0, 0.7);
-}
+            .tag-flipper.tagged {
+                background: rgba(0, 230, 0, 0.7);
 
-.post-list ul li .edit-overlay .tag-flipper.tagged:after {
-    color: #fff;
-    content: '-';
-}
+                &:after {
+                    color: #fff;
+                    content: '-';
+                }
+            }
 
-.post-list ul li .edit-overlay .tag-flipper:not(.tagged) {
-    background: rgba(255, 0, 0, 0.7);
-}
+            .tag-flipper:not(.tagged) {
+                background: rgba(255, 0, 0, 0.7);
 
-.post-list ul li .edit-overlay .tag-flipper:not(.tagged):after {
-    color: #fff;
-    content: '+';
-}
+                &:after {
+                    color: #fff;
+                    content: '+';
+                }
+            }
 
-.post-list ul li .edit-overlay .tag-flipper[data-disabled] {
-    background: rgba(200, 200, 200, 0.7);
-}
+            .tag-flipper[data-disabled] {
+                background: rgba(200, 200, 200, 0.7);
+            }
 
-.post-list ul li .edit-overlay .safety-flipper a {
-    display: inline-block;
-    margin: .1em;
-    box-sizing: border-box;
-    width: 1.2em;
-    height: 1.2em;
-    text-align: center;
-    line-height: 1em;
-    font-size: 1.6em;
-    border: 3px solid;
-}
+            .safety-flipper a {
+                display: inline-block;
+                margin: .1em;
+                box-sizing: border-box;
+                width: 1.2em;
+                height: 1.2em;
+                text-align: center;
+                line-height: 1em;
+                font-size: 1.6em;
+                border: 3px solid;
 
-.post-list ul li .edit-overlay .safety-flipper a.safety-safe {
-    background-color: hsl(from var(--safety-safe) h s calc(l * 0.95));
-    border-color: hsl(from var(--safety-safe) h s calc(l * 0.95));
-}
+                &.safety-safe {
+                    background-color: hsl(from var(--safety-safe) h s calc(l * 0.95));
+                    border-color: hsl(from var(--safety-safe) h s calc(l * 0.95));
 
-.post-list ul li .edit-overlay .safety-flipper a.safety-safe:not(.active) {
-    background-color: rgb(from var(--safety-safe) r g b / 30%);
-}
+                    &:not(.active) {
+                        background-color: rgb(from var(--safety-safe) r g b / 30%);
+                    }
+                }
 
-.post-list ul li .edit-overlay .safety-flipper a.safety-sketchy {
-    background-color: var(--safety-sketchy);
-    border-color: var(--safety-sketchy);
-}
+                &.safety-sketchy {
+                    background-color: var(--safety-sketchy);
+                    border-color: var(--safety-sketchy);
 
-.post-list ul li .edit-overlay .safety-flipper a.safety-sketchy:not(.active) {
-    background-color: rgb(from var(--safety-sketchy) r g b / 30%);
-}
+                    &:not(.active) {
+                        background-color: rgb(from var(--safety-sketchy) r g b / 30%);
+                    }
+                }
 
-.post-list ul li .edit-overlay .safety-flipper a.safety-unsafe {
-    background-color: var(--safety-unsafe);
-    border-color: var(--safety-unsafe);
-}
+                &.safety-unsafe {
+                    background-color: var(--safety-unsafe);
+                    border-color: var(--safety-unsafe);
 
-.post-list ul li .edit-overlay .safety-flipper a.safety-unsafe:not(.active) {
-    background-color: rgb(from var(--safety-unsafe) r g b / 30%);
-}
+                    &:not(.active) {
+                        background-color: rgb(from var(--safety-unsafe) r g b / 30%);
+                    }
+                }
 
-.post-list ul li .edit-overlay .safety-flipper a[data-disabled] {
-    background: rgba(200, 200, 200, 0.7);
-}
+                &[data-disabled] {
+                    background: rgba(200, 200, 200, 0.7);
+                }
+            }
 
-.post-list ul li .edit-overlay .delete-flipper.delete {
-    background: rgba(255, 0, 0, 0.7);
-}
+            .delete-flipper.delete {
+                background: rgba(255, 0, 0, 0.7);
 
-.post-list ul li .edit-overlay .delete-flipper.delete:after {
-    color: #fff;
-    font-family: FontAwesome;
-    /* fa-trash */
-    content: "\f1f8";
-}
+                &:after {
+                    color: #fff;
+                    font-family: FontAwesome;
+                    /* fa-trash */
+                    content: "\f1f8";
+                }
+            }
 
-.post-list ul li .edit-overlay .delete-flipper:not(.delete) {
-    background: rgba(200, 200, 200, 0.7);
-}
+            .delete-flipper:not(.delete) {
+                background: rgba(200, 200, 200, 0.7);
 
-.post-list ul li .edit-overlay .delete-flipper:not(.delete):after {
-    color: #fff;
-    content: '-';
-}
+                &:after {
+                    color: #fff;
+                    content: '-';
+                }
+            }
+        }
 
-.post-list ul li .thumbnail {
-    width: 100%;
-    height: 100%;
-    outline-offset: -3px;
-}
+        .thumbnail {
+            width: 100%;
+            height: 100%;
+            outline-offset: -3px;
 
-.post-list ul li .thumbnail:not(.empty) {
-    background-position: 50% 30%;
-}
+            &:not(.empty) {
+                background-position: 50% 30%;
+            }
+        }
 
-.post-list ul li .thumbnail-wrapper.no-tags .thumbnail {
-    outline: 4px solid var(--post-thumbnail-no-tags-border-color);
-}
+        .thumbnail-wrapper.no-tags .thumbnail {
+            outline: 4px solid var(--post-thumbnail-no-tags-border-color);
+        }
 
-.post-list ul li:hover {
-    background: var(--post-thumbnail-border-color);
-}
+        &:hover {
+            background: var(--post-thumbnail-border-color);
 
-.post-list ul li:hover .thumbnail {
-    opacity: .9;
-}
+            .thumbnail {
+                opacity: .9;
+            }
+        }
 
-.post-list ul li:hover a .thumbnail,
-.post-list ul li a:active .thumbnail,
-.post-list ul li a:focus .thumbnail {
-    outline: 4px solid var(--main-color) !important;
+        &:hover a .thumbnail,
+        a:active .thumbnail,
+        a:focus .thumbnail {
+            outline: 4px solid var(--main-color) !important;
+        }
+    }
 }
 
 .post-flow ul li {
     min-width: inherit;
     width: inherit;
-}
 
-.post-flow ul li:not(.flexbox-dummy) {
-    height: 14vw;
-}
+    &:not(.flexbox-dummy) {
+        height: 14vw;
+    }
 
-.post-flow ul li .thumbnail {
-    outline-offset: -1px;
-}
+    .thumbnail {
+        outline-offset: -1px;
+    }
 
-.post-flow ul li .thumbnail-wrapper.no-tags .thumbnail {
-    outline: 2px solid var(--post-thumbnail-no-tags-border-color);
-}
+    .thumbnail-wrapper.no-tags .thumbnail {
+        outline: 2px solid var(--post-thumbnail-no-tags-border-color);
+    }
 
-.post-flow ul li:hover a .thumbnail,
-.post-flow ul li a:active .thumbnail,
-.post-flow ul li a:focus .thumbnail {
-    outline: 2px solid var(--main-color) !important;
+    &:hover a .thumbnail,
+    a:active .thumbnail,
+    a:focus .thumbnail {
+        outline: 2px solid var(--main-color) !important;
+    }
 }
 
 .post-list-header {
     white-space: nowrap;
-}
 
-.post-list-header form {
-    margin-bottom: .75em;
-}
+    form {
+        margin-bottom: .75em;
 
-.post-list-header form * {
-    vertical-align: top;
-}
-
-.post-list-header form>button,
-.post-list-header input {
-    margin-right: .25em;
-    margin-bottom: .25em;
-}
-
-.post-list-header .bulk-edit-tags input[name=tag] {
-    width: 24em;
-}
-
-.post-list-header .bulk-edit-tags .hint {
-    margin-right: 1em;
-}
-
-.post-list-header .bulk-edit-delete .start {
-    margin-left: 1em;
-}
-
-.post-list-header .safety.safety-safe {
-    background-color: var(--safety-safe);
-    border-color: var(--safety-safe);
-}
-
-.post-list-header .safety.safety-safe.disabled {
-    background-color: rgb(from var(--safety-safe) r g b / 15%);
-}
-
-.post-list-header .safety.safety-sketchy {
-    background-color: var(--safety-sketchy);
-    border-color: var(--safety-sketchy);
-}
-
-.post-list-header .safety.safety-sketchy.disabled {
-    background-color: rgb(from var(--safety-sketchy) r g b / 15%);
-}
-
-.post-list-header .safety.safety-unsafe {
-    background-color: var(--safety-unsafe);
-    border-color: var(--safety-unsafe);
-}
-
-.post-list-header .safety.safety-unsafe.disabled {
-    background-color: rgb(from var(--safety-unsafe) r g b / 15%);
-}
-
-.post-list-header button.safety::before {
-    content: "\200B";
-}
-
-.post-list-header button.discourage:focus {
-    border-color: var(--main-color);
-}
-
-.post-list-header button.append {
-    margin-left: 1em;
-    padding: 0;
-    border: 0;
-    background: none;
-    font-family: inherit;
-    line-height: inherit;
-}
-
-.post-list-header button.append:focus {
-    outline: 2px solid var(--main-color);
-}
-
-@media (max-width:1000px) {
-    .post-list-header form {
-        display: block;
+        * {
+            vertical-align: top;
+        }
     }
 
-    .post-list-header .bulk-edit-tags:not(.opened),
-    .post-list-header .bulk-edit-safety:not(.opened) {
-        float: left;
-        margin-right: 1em;
+    form>button,
+    input {
+        margin-right: .25em;
+        margin-bottom: .25em;
     }
 
-    .post-list-header input[name=search-text],
-    .post-list-header .bulk-edit-tags input[name=tag] {
-        display: block;
-        width: 100%;
-        margin-bottom: .5em;
+    .bulk-edit-tags {
+        input[name=tag] {
+            width: 24em;
+        }
+
+        .hint {
+            margin-right: 1em;
+        }
     }
 
-    .post-list-header .bulk-edit-tags.opened .hint {
-        display: block;
-        margin-bottom: .5em;
+    .bulk-edit-delete .start {
+        margin-left: 1em;
     }
 
-    .post-list-header .bulk-edit-tags .append.open,
-    .post-list-header .bulk-edit-tags .append.hint,
-    .post-list-header .bulk-edit-safety .append,
-    .post-list-header .bulk-edit-delete.opened .start,
-    .post-list-header .bulk-edit-delete .append.open {
-        margin-left: 0;
+    .safety.safety-safe {
+        background-color: var(--safety-safe);
+        border-color: var(--safety-safe);
+
+        &.disabled {
+            background-color: rgb(from var(--safety-safe) r g b / 15%);
+        }
+    }
+
+    .safety.safety-sketchy {
+        background-color: var(--safety-sketchy);
+        border-color: var(--safety-sketchy);
+
+        &.disabled {
+            background-color: rgb(from var(--safety-sketchy) r g b / 15%);
+        }
+    }
+
+    .safety.safety-unsafe {
+        background-color: var(--safety-unsafe);
+        border-color: var(--safety-unsafe);
+
+        &.disabled {
+            background-color: rgb(from var(--safety-unsafe) r g b / 15%);
+        }
+    }
+
+    button.safety::before {
+        content: "\200B";
+    }
+
+    button.discourage:focus {
+        border-color: var(--main-color);
+    }
+
+    button.append {
+        margin-left: 1em;
+        padding: 0;
+        border: 0;
+        background: none;
+        font-family: inherit;
+        line-height: inherit;
+
+        &:focus {
+            outline: 2px solid var(--main-color);
+        }
+    }
+
+    @media (max-width:1000px) {
+        form {
+            display: block;
+        }
+
+        .bulk-edit-tags:not(.opened),
+        .bulk-edit-safety:not(.opened) {
+            float: left;
+            margin-right: 1em;
+        }
+
+        input[name=search-text],
+        .bulk-edit-tags input[name=tag] {
+            display: block;
+            width: 100%;
+            margin-bottom: .5em;
+        }
+
+        .bulk-edit-tags.opened .hint {
+            display: block;
+            margin-bottom: .5em;
+        }
+
+        .bulk-edit-tags .append.open,
+        .bulk-edit-tags .append.hint,
+        .bulk-edit-safety .append,
+        .bulk-edit-delete.opened .start,
+        .bulk-edit-delete .append.open {
+            margin-left: 0;
+        }
     }
 }

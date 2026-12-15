@@ -1,56 +1,54 @@
 form {
     width: 20em;
-}
 
-form .input {
-    list-style-type: none;
-    margin: 0 0 2em 0;
-    padding: 0;
-}
+    .input {
+        list-style-type: none;
+        margin: 0 0 2em 0;
+        padding: 0;
 
-form .input li {
-    margin-top: 1.2em;
-}
+        li {
+            margin-top: 1.2em;
+        }
 
-form .input label {
-    display: block;
-    padding: .3em 0;
-}
+        label {
+            display: block;
+            padding: .3em 0;
+        }
 
-form .input li:first-child label:not(.radio):not(.checkbox):not(.file-dropper),
-form .input li:first-child {
-    padding-top: 0;
-    margin-top: 0;
-}
-
-form:not(.horizontal) .hint {
-    margin-top: .2em;
-    margin-bottom: 0;
-    color: var(--inactive-link-color);
-    font-size: 80%;
-    line-height: 120%;
-}
-
-form.horizontal {
-    display: inline-block;
-    margin-bottom: 1em;
-}
-
-form.horizontal .buttons {
-    display: inline-block;
-    vertical-align: top;
-    margin: 0 .5em 0 0;
-}
-
-@media (max-width:1000px) {
-    form.horizontal {
-        display: block;
+        li:first-child label:not(.radio):not(.checkbox):not(.file-dropper),
+        li:first-child {
+            padding-top: 0;
+            margin-top: 0;
+        }
     }
 
-    form.horizontal .buttons {
-        display: block;
-        margin-top: .5em;
-        margin-right: 0;
+    &:not(.horizontal) .hint {
+        margin-top: .2em;
+        margin-bottom: 0;
+        color: var(--inactive-link-color);
+        font-size: 80%;
+        line-height: 120%;
+    }
+
+    &.horizontal {
+        display: inline-block;
+        margin-bottom: 1em;
+
+        .buttons {
+            display: inline-block;
+            vertical-align: top;
+            margin: 0 .5em 0 0;
+        }
+
+        @media (max-width:1000px) {
+            display: block;
+
+            .buttons {
+                display: block;
+                margin-top: .5em;
+                margin-right: 0;
+            }
+        }
     }
 }
 
@@ -224,31 +222,31 @@ label.color {
     white-space: nowrap;
     position: relative;
     display: flex;
-}
 
-label.color input[type=text] {
-    margin-right: .25em;
-    width: auto;
-}
+    input[type=text] {
+        margin-right: .25em;
+        width: auto;
+    }
 
-label.color .preview {
-    display: inline-block;
-    text-align: center;
-    padding: 0 .5em;
-    border: 2px solid #000;
-}
+    .preview {
+        display: inline-block;
+        text-align: center;
+        padding: 0 .5em;
+        border: 2px solid #000;
 
-label.color .preview:after {
-    content: 'A';
-}
+        &:after {
+            content: 'A';
+        }
+    }
 
-label.color .background-preview {
-    border-right: 0;
-    color: transparent;
-}
+    .background-preview {
+        border-right: 0;
+        color: transparent;
+    }
 
-label.color .text-preview {
-    border-left: 0;
+    .text-preview {
+        border-left: 0;
+    }
 }
 
 /* Buttons */
@@ -301,15 +299,15 @@ button.link {
     background: none;
     font: inherit;
     color: var(--main-color);
-}
 
-button.link:disabled {
-    color: var(--inactive-link-color);
-    cursor: default;
-}
+    &:disabled {
+        color: var(--inactive-link-color);
+        cursor: default;
+    }
 
-button.link:focus-visible {
-    outline: 2px solid var(--main-color);
+    &:focus-visible {
+        outline: 2px solid var(--main-color);
+    }
 }
 
 /* File dropper */
@@ -332,67 +330,69 @@ input[type=file]:not(.file-dropper-holder input) {
     min-width: 0;
     overflow: hidden;
     pointer-events: none;
+
+    &::file-selector-button {
+        pointer-events: auto;
+        cursor: pointer;
+    }
 }
 
-input[type=file]:not(.file-dropper-holder input)::file-selector-button {
-    pointer-events: auto;
-    cursor: pointer;
-}
+.file-dropper-holder {
+    /* The file input is stretched invisibly over the dropper so that clicks and dropped files go to it */
+    .file-dropper-wrapper {
+        position: relative;
 
-/* The file input is stretched invisibly over the dropper so that clicks and dropped files go to it */
-.file-dropper-holder .file-dropper-wrapper {
-    position: relative;
-}
+        input[type=file] {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+    }
 
-.file-dropper-holder .file-dropper-wrapper input[type=file] {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    cursor: pointer;
-}
-
-.file-dropper-holder .file-dropper .selected {
-    display: none;
-}
-
-/* A required file input is only valid once it has files, which lets the dropper show that without scripting.
-   With scripting the form is submitted as soon as files are selected, so there is nothing to show. */
-@media (scripting: none) {
-    .file-dropper-holder input[type=file]:valid+.file-dropper .prompt {
+    .file-dropper .selected {
         display: none;
     }
 
-    .file-dropper-holder input[type=file]:valid+.file-dropper .selected {
-        display: inline;
+    /* A required file input is only valid once it has files, which lets the dropper show that without scripting.
+       With scripting the form is submitted as soon as files are selected, so there is nothing to show. */
+    @media (scripting: none) {
+        input[type=file]:valid+.file-dropper {
+            border-color: var(--main-color);
+
+            .prompt {
+                display: none;
+            }
+
+            .selected {
+                display: inline;
+            }
+        }
     }
 
-    .file-dropper-holder input[type=file]:valid+.file-dropper {
-        border-color: var(--main-color);
+    .url-holder {
+        display: flex;
+        margin-top: .5em;
+
+        input,
+        button {
+            /* firefox being sassy */
+            min-width: 0;
+            /* don't inherit anything weird */
+            width: auto !important;
+        }
+
+        input {
+            flex: 1;
+        }
+
+        button {
+            margin-left: .5em;
+        }
     }
-}
-
-.file-dropper-holder .url-holder {
-    display: flex;
-    margin-top: .5em;
-}
-
-.file-dropper-holder .url-holder input,
-.file-dropper-holder .url-holder button {
-    /* firefox being sassy */
-    min-width: 0;
-    /* don't inherit anything weird */
-    width: auto !important;
-}
-
-.file-dropper-holder .url-holder input {
-    flex: 1;
-}
-
-.file-dropper-holder .url-holder button {
-    margin-left: .5em;
 }
 
 input[type=file]:active+.file-dropper,
@@ -407,37 +407,37 @@ input[type=file]:focus+.file-dropper {
     border: 2px solid var(--main-color);
     display: none;
     font-size: .95em;
-}
 
-.autocomplete ul {
-    list-style-type: none;
-    margin: 0;
-    padding: 0;
-}
+    ul {
+        list-style-type: none;
+        margin: 0;
+        padding: 0;
 
-.autocomplete ul li {
-    margin: 0;
-}
+        li {
+            margin: 0;
 
-.autocomplete ul li a {
-    display: block;
-    padding: .1em .5em;
-    transition: none;
-}
+            a {
+                display: block;
+                padding: .1em .5em;
+                transition: none;
+            }
 
-.autocomplete ul li.active a,
-.autocomplete ul li a:hover {
-    background: var(--button-enabled-background-color);
-    color: var(--button-enabled-text-color);
-}
+            &.active a,
+            a:hover {
+                background: var(--button-enabled-background-color);
+                color: var(--button-enabled-text-color);
+            }
 
-.autocomplete ul li.active a span,
-.autocomplete ul li a:hover span {
-    color: var(--button-enabled-text-color);
-}
+            &.active a span,
+            a:hover span {
+                color: var(--button-enabled-text-color);
+            }
 
-.autocomplete ul li .disabled {
-    color: var(--inactive-link-color);
+            .disabled {
+                color: var(--inactive-link-color);
+            }
+        }
+    }
 }
 
 .visually-hidden {

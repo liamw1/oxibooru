@@ -3,87 +3,87 @@ div.item-input .tag-suggestions {
     z-index: 5;
     top: 0;
     left: 100%;
-}
 
-div.item-input .tag-suggestions:not(.shown) {
-    display: none;
-}
+    &:not(.shown) {
+        display: none;
+    }
 
-div.item-input .tag-suggestions.translucent {
-    opacity: .5;
-}
+    &.translucent {
+        opacity: .5;
+    }
 
-div.item-input .tag-suggestions:before {
-    margin-left: .5em;
-    margin-top: .5em;
-    position: absolute;
-    background: var(--tag-suggestions-header-color);
-    border-left: 1px solid var(--tag-suggestions-border-color);
-    border-bottom: 1px solid var(--tag-suggestions-border-color);
-    width: .707107em;
-    height: .707107em;
-    content: ' ';
-    transform: rotate(45deg);
-    transform-origin: 0 0%;
-}
+    &:before {
+        margin-left: .5em;
+        margin-top: .5em;
+        position: absolute;
+        background: var(--tag-suggestions-header-color);
+        border-left: 1px solid var(--tag-suggestions-border-color);
+        border-bottom: 1px solid var(--tag-suggestions-border-color);
+        width: .707107em;
+        height: .707107em;
+        content: ' ';
+        transform: rotate(45deg);
+        transform-origin: 0 0%;
+    }
 
-div.item-input .tag-suggestions .buttons {
-    float: right;
-}
+    .buttons {
+        float: right;
 
-div.item-input .tag-suggestions .buttons a {
-    margin-left: 1em;
-    color: var(--inactive-link-color);
-}
+        a {
+            margin-left: 1em;
+            color: var(--inactive-link-color);
+        }
+    }
 
-div.item-input .tag-suggestions .wrapper {
-    margin-left: .5em;
-    background: var(--window-color);
-    border: 1px solid var(--tag-suggestions-border-color);
-    width: 15em;
-    word-break: break-all;
-}
+    .wrapper {
+        margin-left: .5em;
+        background: var(--window-color);
+        border: 1px solid var(--tag-suggestions-border-color);
+        width: 15em;
+        word-break: break-all;
 
-div.item-input .tag-suggestions .wrapper p {
-    background: light-dark(var(--tag-suggestions-header-color), hsl(from var(--tag-suggestions-header-color) h s calc(l * 0.2)));
-    padding: .2em 1em;
-    margin: 0;
-}
+        p {
+            background: light-dark(var(--tag-suggestions-header-color), hsl(from var(--tag-suggestions-header-color) h s calc(l * 0.2)));
+            padding: .2em 1em;
+            margin: 0;
+        }
 
-div.item-input .tag-suggestions .wrapper ul {
-    list-style-type: none;
-    margin: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    max-height: 20em;
-    padding: .5em 1em 0 1em;
-}
+        ul {
+            list-style-type: none;
+            margin: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            max-height: 20em;
+            padding: .5em 1em 0 1em;
 
-div.item-input .tag-suggestions .wrapper ul li:last-child {
-    border-bottom: .5em solid transparent;
-}
+            li:last-child {
+                border-bottom: .5em solid transparent;
+            }
 
-div.item-input .tag-suggestions .wrapper ul li {
-    margin: 0;
-    font-size: 90%;
-    line-height: 1.3;
-}
+            li {
+                margin: 0;
+                font-size: 90%;
+                line-height: 1.3;
 
-div.item-input .tag-suggestions .wrapper ul li a,
-div.item-input .tag-suggestions .wrapper ul li span {
-    display: inline-block;
-    vertical-align: bottom;
-}
+                a,
+                span {
+                    display: inline-block;
+                    vertical-align: bottom;
+                }
 
-div.item-input .tag-suggestions .wrapper ul li .add-tag {
-    white-space: nowrap;
-    overflow: hidden;
-    max-width: 10em;
-    text-overflow: ellipsis;
-}
+                .add-tag {
+                    white-space: nowrap;
+                    overflow: hidden;
+                    max-width: 10em;
+                    text-overflow: ellipsis;
+                }
 
-div.item-input .tag-suggestions .wrapper ul li .tag-weight {
-    margin: 0 1em 0 0;
+                .tag-weight {
+                    margin: 0 1em 0 0;
+                }
+            }
+        }
+    }
 }
 
 ul.compact-list li.implication {

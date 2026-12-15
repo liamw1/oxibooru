@@ -2,284 +2,298 @@
     width: 100%;
     display: flex !important;
     flex-direction: row;
-}
 
-.post-view>.sidebar {
-    margin-right: 1em;
-    min-width: 21em;
-    max-width: 21em;
-    line-height: 160%;
-}
+    > .sidebar {
+        margin-right: 1em;
+        min-width: 21em;
+        max-width: 21em;
+        line-height: 160%;
 
-.post-view>.sidebar a:active {
-    outline: 0;
-}
+        a:active {
+            outline: 0;
+        }
 
-.post-view>.sidebar>nav.buttons {
-    margin-top: 0;
-    display: flex;
-    flex-wrap: wrap;
-}
+        > nav.buttons {
+            margin-top: 0;
+            display: flex;
+            flex-wrap: wrap;
 
-.post-view>.sidebar>nav.buttons article {
-    flex: 1 0 33%;
-    text-align: center;
-}
+            article {
+                flex: 1 0 33%;
+                text-align: center;
 
-.post-view>.sidebar>nav.buttons article a {
-    display: inline-block;
-    width: 100%;
-    padding: .3em 0;
-    text-align: center;
-    vertical-align: middle;
-    transition: background .2s linear, box-shadow .2s linear;
-}
+                a {
+                    display: inline-block;
+                    width: 100%;
+                    padding: .3em 0;
+                    text-align: center;
+                    vertical-align: middle;
+                    transition: background .2s linear, box-shadow .2s linear;
 
-.post-view>.sidebar>nav.buttons article a:not(.inactive):hover {
-    background: light-dark(color-mix(in oklch, var(--main-color), white 90%), transparent);
-    box-shadow: inset 0 0 0 .3em light-dark(transparent, var(--main-color));
-}
+                    &:not(.inactive):hover {
+                        background: light-dark(color-mix(in oklch, var(--main-color), white 90%), transparent);
+                        box-shadow: inset 0 0 0 .3em light-dark(transparent, var(--main-color));
+                    }
+                }
 
-.post-view>.sidebar>nav.buttons article a:focus:not(:focus-visible),
-.post-view .edit-sidebar .management a:focus:not(:focus-visible) {
-    outline: 0;
-}
-
-.post-view>.sidebar>nav.buttons article i {
-    font-size: 140%;
-}
-
-.post-view>.content {
-    width: 100%;
-}
-
-.post-view .post-container {
-    margin-bottom: .6em;
-    overflow-x: auto;
-}
-
-.post-view .post-container .post-content {
-    background-size: cover;
-    background-repeat: no-repeat;
-}
-
-.post-view .description-container {
-    background: var(--top-navigation-color);
-    padding: .6em;
-}
-
-.post-view .after-mobile-controls {
-    width: 100%;
-}
-
-@media (max-width:800px) {
-    .post-view {
-        flex-wrap: wrap;
+                i {
+                    font-size: 140%;
+                }
+            }
+        }
     }
 
-    .post-view>.sidebar {
-        order: 2;
-        min-width: 100%;
-        max-width: 0;
-        margin-right: 0;
+    > .sidebar>nav.buttons article a:focus:not(:focus-visible),
+    .edit-sidebar .management a:focus:not(:focus-visible) {
+        outline: 0;
     }
 
-    .post-view>.sidebar>nav.buttons {
-        margin-top: .6em;
+    > .content {
+        width: 100%;
+    }
+
+    .post-container {
         margin-bottom: .6em;
+        overflow-x: auto;
+
+        .post-content {
+            background-size: cover;
+            background-repeat: no-repeat;
+        }
     }
 
-    .post-view>.content {
-        order: 1;
+    .description-container {
+        background: var(--top-navigation-color);
+        padding: .6em;
     }
-}
 
-.post-view .readonly-sidebar .details i {
-    margin-right: .6em;
-    width: 1em;
-    text-align: center;
-}
+    .after-mobile-controls {
+        width: 100%;
+    }
 
-.post-view .readonly-sidebar .details .safety-safe {
-    color: var(--safety-safe);
-}
+    @media (max-width:800px) {
+        flex-wrap: wrap;
 
-.post-view .readonly-sidebar .details .safety-sketchy {
-    color: var(--safety-sketchy);
-}
+        > .sidebar {
+            order: 2;
+            min-width: 100%;
+            max-width: 0;
+            margin-right: 0;
 
-.post-view .readonly-sidebar .details .safety-unsafe {
-    color: var(--safety-unsafe);
-}
+            > nav.buttons {
+                margin-top: .6em;
+                margin-bottom: .6em;
+            }
+        }
 
-.post-view .readonly-sidebar .details .upload-info .thumbnail {
-    width: 1em;
-    height: 1em;
-    margin: -.1em .6em 0 0;
-}
+        > .content {
+            order: 1;
+        }
+    }
 
-.post-view .readonly-sidebar .details .zoom button {
-    color: var(--main-color);
-    background-color: transparent;
-    padding: 0;
-    margin: 0;
-    border: 0;
-    font: inherit;
-    line-height: inherit;
-}
+    .readonly-sidebar {
+        .details {
+            i {
+                margin-right: .6em;
+                width: 1em;
+                text-align: center;
+            }
 
-.post-view .readonly-sidebar .details .zoom .active {
-    text-decoration: underline;
-}
+            .safety-safe {
+                color: var(--safety-safe);
+            }
 
-.post-view .readonly-sidebar .details .social {
-    margin-top: 1em;
-}
+            .safety-sketchy {
+                color: var(--safety-sketchy);
+            }
 
-.post-view .readonly-sidebar .details .social .score-container {
-    float: left;
-    margin-right: 3em;
-}
+            .safety-unsafe {
+                color: var(--safety-unsafe);
+            }
 
-.post-view .readonly-sidebar .details .social .score-container .downvote i {
-    text-align: right;
-}
+            .upload-info .thumbnail {
+                width: 1em;
+                height: 1em;
+                margin: -.1em .6em 0 0;
+            }
 
-.post-view .readonly-sidebar .details .social i {
-    text-align: left;
-    margin: 0;
-}
+            .zoom {
+                button {
+                    color: var(--main-color);
+                    background-color: transparent;
+                    padding: 0;
+                    margin: 0;
+                    border: 0;
+                    font: inherit;
+                    line-height: inherit;
+                }
 
-.post-view .readonly-sidebar .details .social .value {
-    text-align: center;
-    display: inline-block;
-    width: 2em;
-}
+                .active {
+                    text-decoration: underline;
+                }
+            }
 
-.post-view .readonly-sidebar .relations,
-.post-view .readonly-sidebar .tags {
-    margin-top: 2em;
-}
+            .social {
+                margin-top: 1em;
 
-.post-view .readonly-sidebar .relations h1,
-.post-view .readonly-sidebar .tags h1 {
-    margin-bottom: .5em;
-}
+                .score-container {
+                    float: left;
+                    margin-right: 3em;
 
-.post-view .readonly-sidebar .relations .thumbnail {
-    width: 4em;
-    height: 3em;
-    background-position: 50% 30%;
-}
+                    .downvote i {
+                        text-align: right;
+                    }
+                }
 
-.post-view .readonly-sidebar .relations li {
-    margin: 0 .3em .3em 0;
-    display: inline-block;
-}
+                i {
+                    text-align: left;
+                    margin: 0;
+                }
 
-.post-view .edit-sidebar .expander-content section:not(:last-child) {
-    margin-bottom: 1em;
-}
+                .value {
+                    text-align: center;
+                    display: inline-block;
+                    width: 2em;
+                }
+            }
+        }
 
-.post-view .edit-sidebar .safety>label {
-    width: 100%;
-}
+        .relations,
+        .tags {
+            margin-top: 2em;
+        }
 
-.post-view .edit-sidebar .safety .radio-wrapper {
-    display: flex;
-    flex-wrap: wrap;
-}
+        .relations h1,
+        .tags h1 {
+            margin-bottom: .5em;
+        }
 
-.post-view .edit-sidebar .safety .radio-wrapper label {
-    flex-grow: 1;
-    display: inline-block;
-}
+        .relations {
+            .thumbnail {
+                width: 4em;
+                height: 3em;
+                background-position: 50% 30%;
+            }
 
-.post-view .edit-sidebar .management ul {
-    list-style-type: none;
-    margin: 0;
-    padding: 0;
-}
+            li {
+                margin: 0 .3em .3em 0;
+                display: inline-block;
+            }
+        }
+    }
 
-.post-view .edit-sidebar .management .confirmable {
-    display: grid;
-    align-items: center;
-    justify-items: start;
-    user-select: none;
-}
+    .edit-sidebar {
+        .expander-content section:not(:last-child) {
+            margin-bottom: 1em;
+        }
 
-.post-view .edit-sidebar .management .confirmable .prompt,
-.post-view .edit-sidebar .management .confirmable .confirm {
-    grid-area: 1 / 1;
-}
+        .safety {
+            > label {
+                width: 100%;
+            }
 
-.post-view .edit-sidebar .management .confirmable label {
-    display: inline;
-    margin: 0;
-    cursor: pointer;
-    color: var(--main-color);
-    transition: color .1s linear;
-}
+            .radio-wrapper {
+                display: flex;
+                flex-wrap: wrap;
 
-.post-view .edit-sidebar .management .confirmable input:focus-visible+label {
-    outline: 2px solid var(--main-color);
-}
+                label {
+                    flex-grow: 1;
+                    display: inline-block;
+                }
+            }
+        }
 
-.post-view .edit-sidebar .management .confirmable .confirm {
-    display: flex;
-    visibility: hidden;
-    align-items: center;
-    gap: 1em;
-}
+        .management {
+            ul {
+                list-style-type: none;
+                margin: 0;
+                padding: 0;
+            }
 
-.post-view .edit-sidebar .management .confirmable input:checked~.prompt {
-    visibility: hidden;
-}
+            .confirmable {
+                display: grid;
+                align-items: center;
+                justify-items: start;
+                user-select: none;
 
-.post-view .edit-sidebar .management .confirmable input:checked~.confirm {
-    visibility: visible;
-}
+                .prompt,
+                .confirm {
+                    grid-area: 1 / 1;
+                }
 
-.post-view .edit-sidebar .post-source textarea {
-    white-space: pre;
-    overflow-wrap: normal;
-    overflow-x: scroll;
-}
+                label {
+                    display: inline;
+                    margin: 0;
+                    cursor: pointer;
+                    color: var(--main-color);
+                    transition: color .1s linear;
+                }
 
-.post-view .edit-sidebar .post-description textarea {
-    resize: vertical;
-    min-height: 200px;
-}
+                input:focus-visible+label {
+                    outline: 2px solid var(--main-color);
+                }
 
-.post-view .edit-sidebar form {
-    width: auto;
-}
+                .confirm {
+                    display: flex;
+                    visibility: hidden;
+                    align-items: center;
+                    gap: 1em;
+                }
 
-.post-view .edit-sidebar .post-content input[type=file],
-.post-view .edit-sidebar .post-thumbnail input[type=file] {
-    display: block;
-    width: 100%;
-    margin-bottom: .4em;
-}
+                input:checked~.prompt {
+                    visibility: hidden;
+                }
 
-.post-view .edit-sidebar .post-thumbnail input[type=text],
-.post-view .edit-sidebar .post-thumbnail .hint {
-    margin-bottom: .6em;
-}
+                input:checked~.confirm {
+                    visibility: visible;
+                }
+            }
+        }
 
-.post-view .edit-sidebar label:not(.file-dropper) {
-    margin-bottom: .3em;
-    display: block;
-}
+        .post-source textarea {
+            white-space: pre;
+            overflow-wrap: normal;
+            overflow-x: scroll;
+        }
 
-.post-view .edit-sidebar form>button:not(.visually-hidden) {
-    width: 100%;
-}
+        .post-description textarea {
+            resize: vertical;
+            min-height: 200px;
+        }
 
-.post-view .edit-sidebar form>button:focus {
-    border: 2px solid var(--text-color) !important;
-}
+        form {
+            width: auto;
+        }
 
-.post-view .edit-sidebar .messages {
-    margin-top: 1em;
+        .post-content input[type=file],
+        .post-thumbnail input[type=file] {
+            display: block;
+            width: 100%;
+            margin-bottom: .4em;
+        }
+
+        .post-thumbnail input[type=text],
+        .post-thumbnail .hint {
+            margin-bottom: .6em;
+        }
+
+        label:not(.file-dropper) {
+            margin-bottom: .3em;
+            display: block;
+        }
+
+        form {
+            > button:not(.visually-hidden) {
+                width: 100%;
+            }
+
+            > button:focus {
+                border: 2px solid var(--text-color) !important;
+            }
+        }
+
+        .messages {
+            margin-top: 1em;
+        }
+    }
 }
