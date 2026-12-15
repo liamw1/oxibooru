@@ -27,8 +27,6 @@
     }
 }
 
-/* TODO: Apply upscale-small-posts setting */
-
 /* Fit modes */
 .post-container.fit-original .post-content {
     max-width: none;
@@ -45,4 +43,8 @@
 
 .post-container.fit-both .post-content {
     width: min(100%, calc(var(--fit-height) * var(--aspect-ratio)));
+}
+
+.post-container:is(.fit-width, .fit-height, .fit-both) .post-content:not(.upscale) {
+    max-width: var(--canvas-width);
 }

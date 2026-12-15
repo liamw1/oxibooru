@@ -1,5 +1,5 @@
-<div class="post-content{% if ctx.settings.transparency_grid && matches!(post.type_()?, PostType::Image | PostType::Animation) %} transparency-grid{% endif %}"
-    style="--aspect-ratio: {{ post.canvas_width()? }} / {{ post.canvas_height()? }}; --canvas-width: {{ post.canvas_width()? }}px;
+<div class="post-content{% if ctx.settings.transparency_grid && matches!(post.type_()?, PostType::Image | PostType::Animation) %} transparency-grid{% endif %}
+    {%- if ctx.settings.upscale_small_posts || post.type_()? == PostType::Document %} upscale{% endif %}" style="--aspect-ratio: {{ post.canvas_width()? }} / {{ post.canvas_height()? }}; --canvas-width: {{ post.canvas_width()? }}px;
         {%- if post.type_()?==PostType::Flash %} background-image: url({{ post.thumbnail_url()? }});{% endif %}">
 
     {% match post.type_()? %}

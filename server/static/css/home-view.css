@@ -54,10 +54,14 @@
             margin-bottom: 0;
         }
 
-        /* Fit within 80% of the viewport width and 70% of its height without upscaling */
+        /* Fit within 80% of the viewport width and 70% of its height */
         .post-content {
             width: min(80vw, calc(70vh * var(--aspect-ratio)), var(--canvas-width));
             max-width: none;
+
+            &.upscale {
+                width: min(80vw, calc(70vh * var(--aspect-ratio)));
+            }
         }
     }
 
