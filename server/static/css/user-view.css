@@ -57,13 +57,13 @@
             input[type=file] {
                 width: 100%;
             }
-        }
 
-        .avatar:after {
-            content: ' ';
-            display: block;
-            height: 1px;
-            clear: both;
+            &:after {
+                content: ' ';
+                display: block;
+                height: 1px;
+                clear: both;
+            }
         }
     }
 

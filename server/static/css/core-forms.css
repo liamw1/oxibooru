@@ -68,51 +68,50 @@ input[type=checkbox] {
     padding-left: calc(20px + 0.5em) !important;
     vertical-align: middle;
     cursor: pointer;
+
+    &:before {
+        transition: border-color .1s linear;
+        position: absolute;
+        left: 0;
+        top: .15em;
+        width: 16px;
+        height: 16px;
+        background: var(--input-enabled-background-color);
+        border: 2px solid var(--input-enabled-border-color);
+        content: '';
+    }
+
+    &:after {
+        transition: opacity .1s linear;
+        position: absolute;
+        top: .15em;
+        content: '';
+        opacity: 0;
+    }
 }
 
-.radio:before {
-    border-radius: 100%;
-}
+.radio {
+    &:before {
+        border-radius: 100%;
+    }
 
-.radio:before,
-.checkbox:before {
-    transition: border-color .1s linear;
-    position: absolute;
-    left: 0;
-    top: .15em;
-    width: 16px;
-    height: 16px;
-    background: var(--input-enabled-background-color);
-    border: 2px solid var(--input-enabled-border-color);
-    content: '';
-}
-
-.radio:after {
-    background: var(--main-color);
-    transition: opacity .1s linear;
-    position: absolute;
-    left: 5px;
-    top: .15em;
-    margin-top: 5px;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    content: '';
-    opacity: 0;
+    &:after {
+        background: var(--main-color);
+        left: 5px;
+        margin-top: 5px;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+    }
 }
 
 .checkbox:after {
-    transition: opacity .1s linear;
-    position: absolute;
-    top: .15em;
     left: 6px;
     margin-top: 3px;
     width: 5px;
     height: 9px;
     border-right: 3px solid var(--main-color);
     border-bottom: 3px solid var(--main-color);
-    content: '';
-    opacity: 0;
     transform: rotate(45deg);
 }
 
@@ -310,20 +309,6 @@ button.link {
     }
 }
 
-/* File dropper */
-
-.file-dropper-holder .file-dropper {
-    display: block;
-    background: var(--window-color);
-    border: 3px dashed #eee;
-    padding: .3em .5em;
-    line-height: 140%;
-    text-align: center;
-    cursor: pointer;
-    overflow: hidden;
-    word-wrap: break-word;
-}
-
 /* Only the button opens the file picker, not the filename beside it. The file dropper is excluded as its
    invisible input has to catch clicks and drops over the whole dropper. */
 input[type=file]:not(.file-dropper-holder input) {
@@ -337,7 +322,25 @@ input[type=file]:not(.file-dropper-holder input) {
     }
 }
 
+/* File dropper */
+
 .file-dropper-holder {
+    .file-dropper {
+        display: block;
+        background: var(--window-color);
+        border: 3px dashed #eee;
+        padding: .3em .5em;
+        line-height: 140%;
+        text-align: center;
+        cursor: pointer;
+        overflow: hidden;
+        word-wrap: break-word;
+
+        .selected {
+            display: none;
+        }
+    }
+
     /* The file input is stretched invisibly over the dropper so that clicks and dropped files go to it */
     .file-dropper-wrapper {
         position: relative;
@@ -351,10 +354,6 @@ input[type=file]:not(.file-dropper-holder input) {
             opacity: 0;
             cursor: pointer;
         }
-    }
-
-    .file-dropper .selected {
-        display: none;
     }
 
     /* A required file input is only valid once it has files, which lets the dropper show that without scripting.

@@ -26,7 +26,6 @@
                     display: inline-block;
                     width: 100%;
                     padding: .3em 0;
-                    text-align: center;
                     vertical-align: middle;
                     transition: background .2s linear, box-shadow .2s linear;
 
@@ -99,16 +98,8 @@
                 text-align: center;
             }
 
-            .safety-safe {
-                color: var(--safety-safe);
-            }
-
-            .safety-sketchy {
-                color: var(--safety-sketchy);
-            }
-
-            .safety-unsafe {
-                color: var(--safety-unsafe);
+            .safety i {
+                color: var(--safety);
             }
 
             .upload-info .thumbnail {
@@ -125,7 +116,6 @@
                     margin: 0;
                     border: 0;
                     font: inherit;
-                    line-height: inherit;
                 }
 
                 .active {
@@ -161,11 +151,10 @@
         .relations,
         .tags {
             margin-top: 2em;
-        }
 
-        .relations h1,
-        .tags h1 {
-            margin-bottom: .5em;
+            h1 {
+                margin-bottom: .5em;
+            }
         }
 
         .relations {
@@ -198,7 +187,6 @@
 
                 label {
                     flex-grow: 1;
-                    display: inline-block;
                 }
             }
         }
@@ -261,10 +249,6 @@
             min-height: 200px;
         }
 
-        form {
-            width: auto;
-        }
-
         .post-content input[type=file],
         .post-thumbnail input[type=file] {
             display: block;
@@ -283,6 +267,8 @@
         }
 
         form {
+            width: auto;
+
             > button:not(.visually-hidden) {
                 width: 100%;
             }

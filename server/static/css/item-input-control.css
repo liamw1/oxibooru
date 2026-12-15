@@ -55,24 +55,22 @@ ul.compact-list {
     i {
         padding-right: .4em;
     }
-}
 
-div.item-input button.remove,
-ul.compact-list button.remove {
-    background: none;
-    border: none;
-    padding: 0;
-    font: inherit;
-    color: var(--inactive-link-color);
-    cursor: pointer;
-    margin-right: .5em;
-}
+    button.remove {
+        background: none;
+        border: none;
+        padding: 0;
+        font: inherit;
+        color: var(--inactive-link-color);
+        cursor: pointer;
+        margin-right: .5em;
+    }
 
-div.item-input .usages,
-ul.compact-list .usages {
-    color: var(--inactive-link-color);
-    font-size: 90%;
-    margin-left: .7em;
+    .usages {
+        color: var(--inactive-link-color);
+        font-size: 90%;
+        margin-left: .7em;
+    }
 }
 
 @keyframes item-added {

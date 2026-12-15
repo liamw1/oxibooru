@@ -8,8 +8,8 @@
         {% if !snapshots.is_empty() %}
         <ul>
             {% for snapshot in snapshots %}
-            <li>
-                <div class="header operation-{{ snapshot.operation()? | lowercase }}">
+            <li class="operation-{{ snapshot.operation()? | lowercase }}">
+                <div class="header">
                     <span class="time">
                         {% let time = snapshot.time()? %}
                         <time datetime="{{ time }}" title="{{ time }}">{{ time::since(time) }}</time>

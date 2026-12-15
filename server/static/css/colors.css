@@ -62,3 +62,15 @@
     --comment-header-background-color: var(--top-navigation-color);
     --upload-border-color: #DDD;
 }
+
+.safety-safe {
+    --safety: var(--safety-safe);
+}
+
+.safety-sketchy {
+    --safety: var(--safety-sketchy);
+}
+
+.safety-unsafe {
+    --safety: var(--safety-unsafe);
+}

@@ -10,7 +10,6 @@
         position: relative;
         flex-grow: 1;
         margin: 0 .25em .5em .25em;
-        display: inline-block;
         text-align: left;
         min-width: 10em;
         width: 12vw;
@@ -40,7 +39,6 @@
             }
 
             .type {
-                float: left;
                 left: .5em;
 
                 &[data-type=image] {
@@ -49,7 +47,6 @@
             }
 
             .stats {
-                float: right;
                 right: .5em;
                 text-align: right;
 
@@ -73,38 +70,38 @@
                 display: inline-block;
                 padding: .5em;
                 box-sizing: border-box;
-            }
-
-            .tag-flipper:after,
-            .delete-flipper:after {
-                display: inline-block;
-                width: 1em;
-                height: 1em;
-                text-align: center;
-                line-height: 1em;
-                font-size: 2.2em;
-            }
-
-            .tag-flipper.tagged {
-                background: rgba(0, 230, 0, 0.7);
 
                 &:after {
+                    display: inline-block;
+                    width: 1em;
+                    height: 1em;
+                    text-align: center;
+                    line-height: 1em;
+                    font-size: 2.2em;
                     color: #fff;
-                    content: '-';
                 }
             }
 
-            .tag-flipper:not(.tagged) {
-                background: rgba(255, 0, 0, 0.7);
+            .tag-flipper {
+                &.tagged {
+                    background: rgba(0, 230, 0, 0.7);
 
-                &:after {
-                    color: #fff;
-                    content: '+';
+                    &:after {
+                        content: '-';
+                    }
                 }
-            }
 
-            .tag-flipper[data-disabled] {
-                background: rgba(200, 200, 200, 0.7);
+                &:not(.tagged) {
+                    background: rgba(255, 0, 0, 0.7);
+
+                    &:after {
+                        content: '+';
+                    }
+                }
+
+                &[data-disabled] {
+                    background: rgba(200, 200, 200, 0.7);
+                }
             }
 
             .safety-flipper a {
@@ -116,57 +113,40 @@
                 text-align: center;
                 line-height: 1em;
                 font-size: 1.6em;
-                border: 3px solid;
+                border: 3px solid var(--safety);
+                background-color: var(--safety);
 
                 &.safety-safe {
-                    background-color: hsl(from var(--safety-safe) h s calc(l * 0.95));
-                    border-color: hsl(from var(--safety-safe) h s calc(l * 0.95));
-
-                    &:not(.active) {
-                        background-color: rgb(from var(--safety-safe) r g b / 30%);
-                    }
-                }
-
-                &.safety-sketchy {
-                    background-color: var(--safety-sketchy);
-                    border-color: var(--safety-sketchy);
-
-                    &:not(.active) {
-                        background-color: rgb(from var(--safety-sketchy) r g b / 30%);
-                    }
-                }
-
-                &.safety-unsafe {
-                    background-color: var(--safety-unsafe);
-                    border-color: var(--safety-unsafe);
-
-                    &:not(.active) {
-                        background-color: rgb(from var(--safety-unsafe) r g b / 30%);
-                    }
+                    background-color: hsl(from var(--safety) h s calc(l * 0.95));
+                    border-color: hsl(from var(--safety) h s calc(l * 0.95));
                 }
 
                 &[data-disabled] {
                     background: rgba(200, 200, 200, 0.7);
                 }
-            }
 
-            .delete-flipper.delete {
-                background: rgba(255, 0, 0, 0.7);
-
-                &:after {
-                    color: #fff;
-                    font-family: FontAwesome;
-                    /* fa-trash */
-                    content: "\f1f8";
+                &:not(.active) {
+                    background-color: rgb(from var(--safety) r g b / 30%);
                 }
             }
 
-            .delete-flipper:not(.delete) {
-                background: rgba(200, 200, 200, 0.7);
+            .delete-flipper {
+                &.delete {
+                    background: rgba(255, 0, 0, 0.7);
 
-                &:after {
-                    color: #fff;
-                    content: '-';
+                    &:after {
+                        font-family: FontAwesome;
+                        /* fa-trash */
+                        content: "\f1f8";
+                    }
+                }
+
+                &:not(.delete) {
+                    background: rgba(200, 200, 200, 0.7);
+
+                    &:after {
+                        content: '-';
+                    }
                 }
             }
         }
@@ -255,30 +235,12 @@
         margin-left: 1em;
     }
 
-    .safety.safety-safe {
-        background-color: var(--safety-safe);
-        border-color: var(--safety-safe);
+    .safety {
+        background-color: var(--safety);
+        border-color: var(--safety);
 
         &.disabled {
-            background-color: rgb(from var(--safety-safe) r g b / 15%);
-        }
-    }
-
-    .safety.safety-sketchy {
-        background-color: var(--safety-sketchy);
-        border-color: var(--safety-sketchy);
-
-        &.disabled {
-            background-color: rgb(from var(--safety-sketchy) r g b / 15%);
-        }
-    }
-
-    .safety.safety-unsafe {
-        background-color: var(--safety-unsafe);
-        border-color: var(--safety-unsafe);
-
-        &.disabled {
-            background-color: rgb(from var(--safety-unsafe) r g b / 15%);
+            background-color: rgb(from var(--safety) r g b / 15%);
         }
     }
 

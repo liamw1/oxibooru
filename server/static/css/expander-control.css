@@ -1,39 +1,41 @@
-.expander:not([open]) {
-    margin-bottom: 1em;
-}
-
-.expander summary {
-    background: var(--active-tab-background-color);
-    line-height: calc(2em / 1.2);
-    padding: 0 .5em;
-    display: block;
-    cursor: pointer;
-    user-select: none;
-    color: color-mix(in srgb, var(--text-color), var(--inactive-link-color));
-    font-size: 120%;
-    list-style: none;
-
-    &::-webkit-details-marker {
-        display: none;
+.expander {
+    &:not([open]) {
+        margin-bottom: 1em;
     }
 
-    i {
-        font-size: 1em;
-        color: var(--inactive-link-color);
-        float: right;
-        line-height: 2em;
-        transition: transform .1s linear;
+    summary {
+        background: var(--active-tab-background-color);
+        line-height: calc(2em / 1.2);
+        padding: 0 .5em;
+        display: block;
+        cursor: pointer;
+        user-select: none;
+        color: color-mix(in srgb, var(--text-color), var(--inactive-link-color));
+        font-size: 120%;
+        list-style: none;
+
+        &::-webkit-details-marker {
+            display: none;
+        }
+
+        i {
+            font-size: 1em;
+            color: var(--inactive-link-color);
+            float: right;
+            line-height: 2em;
+            transition: transform .1s linear;
+        }
     }
-}
 
-.expander:not([open]) summary i {
-    transform: rotate(-90deg);
-}
+    &:not([open]) summary i {
+        transform: rotate(-90deg);
+    }
 
-.expander.restoring summary i {
-    transition: none;
-}
+    &.restoring summary i {
+        transition: none;
+    }
 
-.expander .expander-content {
-    padding: .5em .5em 2em .5em;
+    .expander-content {
+        padding: .5em .5em 2em .5em;
+    }
 }

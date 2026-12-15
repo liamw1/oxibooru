@@ -8,7 +8,6 @@
     .avatar {
         float: left;
         margin-left: -60px;
-        vertical-align: top;
 
         .thumbnail {
             width: 40px;
@@ -38,7 +37,6 @@
         header {
             white-space: nowrap;
             font-size: 95%;
-            vertical-align: middle;
             position: relative;
             background: var(--comment-header-background-color);
             border-bottom: 1px solid light-dark(var(--comment-border-color), var(--comment-header-background-color));
@@ -60,7 +58,6 @@
                             background: none;
                             color: var(--main-color);
                             font: inherit;
-                            line-height: inherit;
                             transition: color .1s linear;
 
                             &:focus {
@@ -96,25 +93,23 @@
                 width: auto;
             }
 
-            &:before {
-                position: absolute;
-                content: ' ';
-                width: 0;
-                height: 0;
-                left: -1.5em;
-                top: calc(50% - 0.75em);
-                border: .75em solid transparent;
-                border-right: .75em solid light-dark(hsl(from var(--comment-border-color) h s calc(l * 0.9)), transparent);
-            }
-
+            &:before,
             &:after {
                 position: absolute;
                 content: ' ';
                 width: 0;
                 height: 0;
-                left: calc(-1.5em + 1px);
                 top: calc(50% - 0.75em);
                 border: .75em solid transparent;
+            }
+
+            &:before {
+                left: -1.5em;
+                border-right: .75em solid light-dark(hsl(from var(--comment-border-color) h s calc(l * 0.9)), transparent);
+            }
+
+            &:after {
+                left: calc(-1.5em + 1px);
                 border-right: .75em solid var(--comment-header-background-color);
             }
 
@@ -138,7 +133,6 @@
                     padding: 0;
                     background: none;
                     font: inherit;
-                    line-height: inherit;
                     cursor: pointer;
                 }
 
