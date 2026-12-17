@@ -11,7 +11,7 @@ use crate::resource::user::MicroUser;
 use axum::RequestPartsExt;
 use axum::extract::{Extension, FromRef, FromRequestParts, State};
 use axum::http::request::Parts;
-use std::borrow::Borrow;
+use std::borrow::{Borrow, Cow};
 use std::ops::Deref;
 use strum::IntoEnumIterator;
 
@@ -30,6 +30,14 @@ impl Context {
 
     pub fn site_name(&self) -> &str {
         &self.config.public_info.name
+    }
+
+    pub fn display_name<'a>(&self, name: &'a str) -> Cow<'a, str> {
+        if self.settings.underscores_as_spaces {
+            Cow::Owned(name.replace('_', " "))
+        } else {
+            Cow::Borrowed(name)
+        }
     }
 
     pub fn safety_enabled(&self) -> bool {

@@ -112,10 +112,13 @@
                 <a class="tag-{{ tag.category }}" href="{{ tag.url() }}"><i class="fa fa-tag"></i></a>
                 {%- endif -%}
                 {%- if ctx.has_privilege(Action::PostList) -%}
-                <a class="tag-{{ tag.category }}" href="{{ tag.search_url() }}">{{
-                    tag.primary_name() }}</a>
+                <a class="tag-{{ tag.category }}" href="{{ tag.search_url() }}">
+                    {{- ctx.display_name(tag.primary_name()) -}}
+                </a>
                 {%- else -%}
-                <span class="tag-{{ tag.category }}">{{ tag.primary_name() }}</span>
+                <span class="tag-{{ tag.category }}">
+                    {{- ctx.display_name(tag.primary_name()) -}}
+                </span>
                 {%- endif -%}
                 &#32;
                 {#- -#}

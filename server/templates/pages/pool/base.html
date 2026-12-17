@@ -11,7 +11,7 @@
 
 <div class="content-wrapper resource-view" id="pool">
     {% block pool %}
-    <h1>{{ pool.primary_name()? }}</h1>
+    <h1>{{ ctx.display_name(pool.primary_name()?) }}</h1>
     <nav class="buttons">
         <ul>
             <li data-name="summary" {% if active_pool_tab==PoolTab::Summary %} class="active" {% endif %}>

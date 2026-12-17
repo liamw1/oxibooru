@@ -53,8 +53,13 @@
                     <td class="names">
                         <ul>
                             {% for name in pool.names()? %}
-                            <li><a class="pool-{{ pool.category()? }}" href="{{ pool.url()? }}">{{ name
-                                    }}</a></li>
+                            <li>
+                                {#- -#}
+                                <a class="pool-{{ pool.category()? }}" href="{{ pool.url()? }}">
+                                    {{- ctx.display_name(name) -}}
+                                </a>
+                                {#- -#}
+                            </li>
                             {% endfor %}
                         </ul>
                     </td>

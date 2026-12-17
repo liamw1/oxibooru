@@ -11,7 +11,7 @@
 
 <div class="content-wrapper resource-view" id="tag">
     {% block tag %}
-    <h1>{{ tag.primary_name()? }}</h1>
+    <h1>{{ ctx.display_name(tag.primary_name()?) }}</h1>
     <nav class="buttons" hx-target:inherited="#tag" hx-swap:inherited="show:none" hx-replace-url:inherited="true">
         <ul>
             <li data-name="summary" {% if active_tag_tab==TagTab::Summary %} class="active" {% endif %}>

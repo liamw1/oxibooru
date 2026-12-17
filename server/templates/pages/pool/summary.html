@@ -16,7 +16,13 @@
                 (none)
                 {% else %}
                 {% for alias in names.iter().skip(1) %}
-                <li><a class="pool-{{ pool.category()? }}" href="{{ pool.url()? }}">{{ alias }}</a></li>
+                <li>
+                    {#- -#}
+                    <a class="pool-{{ pool.category()? }}" href="{{ pool.url()? }}">
+                        {{- ctx.display_name(alias) -}}
+                    </a>
+                    {#- -#}
+                </li>
                 {% endfor %}
                 {% endif %}
             </ul>
