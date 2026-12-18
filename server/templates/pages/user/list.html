@@ -14,40 +14,50 @@
         {% endmatch %}
     </div>
 
-    <div class="user-list">
-        <ul>
-            {% for user in users %}
-            <li>
-                <div class="wrapper">
-                    <a class="image" {% if ctx.has_privilege(Action::UserView) %} href="user/{{ user.name()? }}" {%
-                        endif %}>
-                        <span class="thumbnail" style="background-image: url('{{ user.avatar_url()? }}')">
-                            <img alt="thumbnail" src="{{ user.avatar_url()? }}">
-                        </span>
-                    </a>
-                    <div class="details">
-                        <a {% if ctx.has_privilege(Action::UserView) %} href="user/{{ user.name()? }}" {% endif %}>
-                            {{ user.name()? }}
-                        </a>
-                        <br>
-                        {% let creation_time = user.creation_time()? %}
-                        Registered: <time datetime="{{ creation_time }}" title="{{ creation_time }}">{{
-                            time::since(creation_time) }}</time>
-                        <br>
-                        {% let last_login_time = user.last_login_time()? %}
-                        Last seen: <time datetime="{{ last_login_time }}" title="{{ last_login_time }}">{{
-                            time::since(last_login_time) }}</time>
-                    </div>
-                </div>
-            </li>
-            {% endfor %}
+    {% block page %}
+    {% include "partials/endless_pager/previous.html" %}
 
-            {% for _ in 0..20 %}
-            <li class="flexbox-dummy"></li>
-            {% endfor %}
-        </ul>
+    <div class="page" {% if pager.endless %} data-url="{{ pager.current_url()? }}" {% endif %}>
+        {% include "partials/endless_pager/header.html" %}
+
+        <div class="user-list">
+            <ul>
+                {% for user in users %}
+                <li>
+                    <div class="wrapper">
+                        <a class="image" {% if ctx.has_privilege(Action::UserView) %} href="user/{{ user.name()? }}" {%
+                            endif %}>
+                            <span class="thumbnail" style="background-image: url('{{ user.avatar_url()? }}')">
+                                <img alt="thumbnail" src="{{ user.avatar_url()? }}">
+                            </span>
+                        </a>
+                        <div class="details">
+                            <a {% if ctx.has_privilege(Action::UserView) %} href="user/{{ user.name()? }}" {% endif %}>
+                                {{ user.name()? }}
+                            </a>
+                            <br>
+                            {% let creation_time = user.creation_time()? %}
+                            Registered: <time datetime="{{ creation_time }}" title="{{ creation_time }}">{{
+                                time::since(creation_time) }}</time>
+                            <br>
+                            {% let last_login_time = user.last_login_time()? %}
+                            Last seen: <time datetime="{{ last_login_time }}" title="{{ last_login_time }}">{{
+                                time::since(last_login_time) }}</time>
+                        </div>
+                    </div>
+                </li>
+                {% endfor %}
+
+                {% for _ in 0..20 %}
+                <li class="flexbox-dummy"></li>
+                {% endfor %}
+            </ul>
+        </div>
     </div>
 
-    {% include "partials/manual_pager.html" %}
+    {% include "partials/endless_pager/next.html" %}
+    {% endblock %}
+
+    {% include "partials/pager.html" %}
 </div>
 {% endblock %}

@@ -1,0 +1,7 @@
+{% if pager.endless %}
+<noscript>
+    {% include "partials/manual_pager.html" %}
+</noscript>
+{% else %}
+{% include "partials/manual_pager.html" %}
+{% endif %}

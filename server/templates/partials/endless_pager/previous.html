@@ -1,0 +1,4 @@
+{% if let Some(url) = pager.load_previous_url()? %}
+<div class="load-previous" hx-get="{{ url }}" hx-vals='{"scroll": "previous"}'
+    hx-trigger="intersect once rootMargin:100%" hx-swap="outerHTML"></div>
+{% endif %}

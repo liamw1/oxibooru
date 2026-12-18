@@ -220,6 +220,10 @@ impl IntoResponse for Html {
     }
 }
 
+fn is_zero(value: impl Borrow<u64>) -> bool {
+    *value.borrow() == 0
+}
+
 fn url<T: Serialize>(base: &str, params: &T) -> Result<String, UrlSerializeError> {
     serde_urlencoded::to_string(params).map(|query_string| {
         if query_string.is_empty() {

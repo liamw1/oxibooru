@@ -4,30 +4,40 @@
 
 {% block main %}
 <div class="pager">
-    <div class="snapshot-list">
-        {% if !snapshots.is_empty() %}
-        <ul>
-            {% for snapshot in snapshots %}
-            <li class="operation-{{ snapshot.operation()? | lowercase }}">
-                <div class="header">
-                    <span class="time">
-                        {% let time = snapshot.time()? %}
-                        <time datetime="{{ time }}" title="{{ time }}">{{ time::since(time) }}</time>
-                    </span>
-                    {% let user = snapshot.user()? %}
-                    {% include "partials/user_link.html"%}
-                    {{ snapshot.operation()? }}
-                    {# TODO: Resource link #}
-                </div>
-                <div class="details">
-                    {# TODO: Details #}
-                </div>
-            </li>
-            {% endfor %}
-        </ul>
-        {% endif %}
+    {% block page %}
+    {% include "partials/endless_pager/previous.html" %}
+
+    <div class="page" {% if pager.endless %} data-url="{{ pager.current_url()? }}" {% endif %}>
+        {% include "partials/endless_pager/header.html" %}
+
+        <div class="snapshot-list">
+            {% if !snapshots.is_empty() %}
+            <ul>
+                {% for snapshot in snapshots %}
+                <li class="operation-{{ snapshot.operation()? | lowercase }}">
+                    <div class="header">
+                        <span class="time">
+                            {% let time = snapshot.time()? %}
+                            <time datetime="{{ time }}" title="{{ time }}">{{ time::since(time) }}</time>
+                        </span>
+                        {% let user = snapshot.user()? %}
+                        {% include "partials/user_link.html"%}
+                        {{ snapshot.operation()? }}
+                        {# TODO: Resource link #}
+                    </div>
+                    <div class="details">
+                        {# TODO: Details #}
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        </div>
     </div>
 
-    {% include "partials/manual_pager.html" %}
+    {% include "partials/endless_pager/next.html" %}
+    {% endblock %}
+
+    {% include "partials/pager.html" %}
 </div>
 {% endblock %}

@@ -1,0 +1,4 @@
+{% if let Some(url) = pager.load_more_url()? %}
+<div class="load-more" hx-get="{{ url }}" hx-vals='{"scroll": "next"}' hx-trigger="intersect once rootMargin:100%"
+    hx-swap="outerHTML"></div>
+{% endif %}

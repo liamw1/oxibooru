@@ -18,7 +18,7 @@ use crate::web::form::post::{
     SocialForm, SocialOperation,
 };
 use crate::web::form::{self, FormField, MultipartForm};
-use crate::web::pager::{Page, Pager};
+use crate::web::pager::{Page, Pager, ScrollParams};
 use crate::web::{Html, IntoHtmlExt, Message, Tab, WebResult, markdown};
 use crate::{api, time, unit, web};
 use askama::Template;
@@ -209,9 +209,7 @@ impl From<SafetyToggleForm> for ListParams {
     }
 }
 
-#[derive(Template)]
-#[template(path = "pages/post/gallery.html")]
-struct GalleryTemplate<'a> {
+struct Gallery<'a> {
     ctx: Context,
     active_tab: Tab,
     posts: Vec<PostInfo>,
@@ -221,10 +219,19 @@ struct GalleryTemplate<'a> {
     message: Message,
 }
 
+#[derive(Deref, Template)]
+#[template(path = "pages/post/gallery.html")]
+struct GalleryTemplate<'a>(Gallery<'a>);
+
+#[derive(Deref, Template)]
+#[template(path = "pages/post/gallery.html", block = "page")]
+struct GalleryFragmentTemplate<'a>(Gallery<'a>);
+
 async fn gallery(
     ctx: Context,
     Query(params): Query<ListParams>,
     Query(offset): Query<Offset>,
+    Query(ScrollParams { scroll }): Query<ScrollParams>,
     jar: CookieJar,
 ) -> WebResult<Response> {
     let fields = [
@@ -246,9 +253,12 @@ async fn gallery(
     let Json(response) = api::post::list(ctx.to_api(), resource_params, page_params).await?;
 
     let params = params.simplify();
-    let pager = Pager::build("posts", &params, page_params, response.total);
-    let (jar, message) = web::redirect_message(jar);
-    GalleryTemplate {
+    let pager = Pager::build("posts", &params, page_params, response.total, ctx.settings.endless_scroll, scroll);
+    let (jar, message) = match scroll {
+        Some(_) => (jar, Message::None),
+        None => web::redirect_message(jar),
+    };
+    let gallery = Gallery {
         ctx,
         active_tab: Tab::Post,
         posts: response.results,
@@ -256,8 +266,11 @@ async fn gallery(
         params: &params,
         safety,
         message,
+    };
+    match scroll {
+        Some(_) => GalleryFragmentTemplate(gallery).into_response(),
+        None => GalleryTemplate(gallery).into_response_with_jar(jar),
     }
-    .into_response_with_jar(jar)
 }
 
 async fn toggle_safety(

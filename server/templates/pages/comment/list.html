@@ -4,35 +4,45 @@
 
 {% block main %}
 <div class="pager">
-    <div class="global-comment-list">
-        {% if !posts.is_empty() %}
-        <ul>
-            {% for post in posts %}
-            <li>
-                <div class="post-thumbnail">
-                    <a {% if ctx.has_privilege(Action::PostView) %} href="post/{{ post.id()? }}" {% endif %}>
-                        <span class="thumbnail" style="background-image: url({{ post.thumbnail_url()? }})">
-                            <img alt="thumbnail" src="{{ post.thumbnail_url()? }}">
-                        </span>
-                    </a>
-                </div>
-                <div class="comments-container">
-                    <div class="comments">
-                        <ul>
-                            {% for comment in post.comments()? %}
-                            <li>
-                                {% include "partials/comment.html" %}
-                            </li>
-                            {% endfor %}
-                        </ul>
+    {% block page %}
+    {% include "partials/endless_pager/previous.html" %}
+
+    <div class="page" {% if pager.endless %} data-url="{{ pager.current_url()? }}" {% endif %}>
+        {% include "partials/endless_pager/header.html" %}
+
+        <div class="global-comment-list">
+            {% if !posts.is_empty() %}
+            <ul>
+                {% for post in posts %}
+                <li>
+                    <div class="post-thumbnail">
+                        <a {% if ctx.has_privilege(Action::PostView) %} href="post/{{ post.id()? }}" {% endif %}>
+                            <span class="thumbnail" style="background-image: url({{ post.thumbnail_url()? }})">
+                                <img alt="thumbnail" src="{{ post.thumbnail_url()? }}">
+                            </span>
+                        </a>
                     </div>
-                </div>
-            </li>
-            {% endfor %}
-        </ul>
-        {% endif %}
+                    <div class="comments-container">
+                        <div class="comments">
+                            <ul>
+                                {% for comment in post.comments()? %}
+                                <li>
+                                    {% include "partials/comment.html" %}
+                                </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        </div>
     </div>
 
-    {% include "partials/manual_pager.html" %}
+    {% include "partials/endless_pager/next.html" %}
+    {% endblock %}
+
+    {% include "partials/pager.html" %}
 </div>
 {% endblock %}

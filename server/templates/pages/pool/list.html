@@ -20,65 +20,75 @@
         {% endmatch %}
     </div>
 
-    <div class="pool-list list-table table-wrap">
-        {% if !pools.is_empty() %}
-        <table>
-            <thead>
-                {# TODO: Maybe just have these element replace sort(s) in query instead of replacing whole query #}
-                <th class="names">
-                    {% if params.search_text() == "sort:name" || params.search_text().is_empty() %}
-                    <a href="pools?search-text=-sort:name">Pool name(s)</a>
-                    {% else %}
-                    <a href="pools?search-text=sort:name">Pool name(s)</a>
-                    {% endif %}
-                </th>
-                <th class="usages">
-                    {% if params.search_text() == "sort:post-count" %}
-                    <a href="pools?search-text=-sort:post-count">Post count</a>
-                    {% else %}
-                    <a href="pools?search-text=sort:post-count">Post count</a>
-                    {% endif %}
-                </th>
-                <th class="creation-time">
-                    {%- if params.search_text() == "sort:creation-time" -%}
-                    <a href="pools?search-text=-sort:creation-time">Created on</a>
-                    {%- else -%}
-                    <a href="pools?search-text=sort:creation-time">Created on</a>
-                    {%- endif -%}
-                </th>
-            </thead>
-            <tbody>
-                {% for pool in pools %}
-                <tr>
-                    <td class="names">
-                        <ul>
-                            {% for name in pool.names()? %}
-                            <li>
-                                {#- -#}
-                                <a class="pool-{{ pool.category()? }}" href="{{ pool.url()? }}">
-                                    {{- ctx.display_name(name) -}}
-                                </a>
-                                {#- -#}
-                            </li>
-                            {% endfor %}
-                        </ul>
-                    </td>
-                    <td class="usages">
-                        <a href="{{ pool.search_url()? }}">{{ pool.post_count()? }}</a>
-                    </td>
-                    <td class="creation-time">
-                        {%- let creation_time = pool.creation_time()? -%}
-                        <time datetime="{{ creation_time }}" title="{{ creation_time }}">{{ time::since(creation_time)
-                            }}</time>
-                        {#- -#}
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-        {% endif %}
+    {% block page %}
+    {% include "partials/endless_pager/previous.html" %}
+
+    <div class="page" {% if pager.endless %} data-url="{{ pager.current_url()? }}" {% endif %}>
+        {% include "partials/endless_pager/header.html" %}
+
+        <div class="pool-list list-table table-wrap">
+            {% if !pools.is_empty() %}
+            <table>
+                <thead>
+                    {# TODO: Maybe just have these element replace sort(s) in query instead of replacing whole query #}
+                    <th class="names">
+                        {% if params.search_text() == "sort:name" || params.search_text().is_empty() %}
+                        <a href="pools?search-text=-sort:name">Pool name(s)</a>
+                        {% else %}
+                        <a href="pools?search-text=sort:name">Pool name(s)</a>
+                        {% endif %}
+                    </th>
+                    <th class="usages">
+                        {% if params.search_text() == "sort:post-count" %}
+                        <a href="pools?search-text=-sort:post-count">Post count</a>
+                        {% else %}
+                        <a href="pools?search-text=sort:post-count">Post count</a>
+                        {% endif %}
+                    </th>
+                    <th class="creation-time">
+                        {%- if params.search_text() == "sort:creation-time" -%}
+                        <a href="pools?search-text=-sort:creation-time">Created on</a>
+                        {%- else -%}
+                        <a href="pools?search-text=sort:creation-time">Created on</a>
+                        {%- endif -%}
+                    </th>
+                </thead>
+                <tbody>
+                    {% for pool in pools %}
+                    <tr>
+                        <td class="names">
+                            <ul>
+                                {% for name in pool.names()? %}
+                                <li>
+                                    {#- -#}
+                                    <a class="pool-{{ pool.category()? }}" href="{{ pool.url()? }}">
+                                        {{- ctx.display_name(name) -}}
+                                    </a>
+                                    {#- -#}
+                                </li>
+                                {% endfor %}
+                            </ul>
+                        </td>
+                        <td class="usages">
+                            <a href="{{ pool.search_url()? }}">{{ pool.post_count()? }}</a>
+                        </td>
+                        <td class="creation-time">
+                            {%- let creation_time = pool.creation_time()? -%}
+                            <time datetime="{{ creation_time }}" title="{{ creation_time }}">{{ time::since(creation_time)
+                                }}</time>
+                            {#- -#}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% endif %}
+        </div>
     </div>
 
-    {% include "partials/manual_pager.html" %}
+    {% include "partials/endless_pager/next.html" %}
+    {% endblock %}
+
+    {% include "partials/pager.html" %}
 </div>
 {% endblock %}

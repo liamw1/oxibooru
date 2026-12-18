@@ -12,7 +12,7 @@ use crate::time::DateTime;
 use crate::web::context::Context;
 use crate::web::form::FormField;
 use crate::web::form::tag::{DeletePathForm, EditPathForm, Focus, MergePathForm, Operation};
-use crate::web::pager::{Page, Pager};
+use crate::web::pager::{Page, Pager, ScrollParams};
 use crate::web::{Html, IntoHtmlExt, Message, Tab, WebResult, markdown};
 use crate::{api, time, web};
 use askama::Template;
@@ -118,9 +118,7 @@ impl Params {
     }
 }
 
-#[derive(Template)]
-#[template(path = "pages/tag/list.html")]
-struct ListTemplate<'a> {
+struct ListPage<'a> {
     ctx: Context,
     active_tab: Tab,
     tags: Vec<TagInfo>,
@@ -130,11 +128,20 @@ struct ListTemplate<'a> {
     message: Message,
 }
 
+#[derive(Deref, Template)]
+#[template(path = "pages/tag/list.html")]
+struct ListTemplate<'a>(ListPage<'a>);
+
+#[derive(Deref, Template)]
+#[template(path = "pages/tag/list.html", block = "page")]
+struct ListFragmentTemplate<'a>(ListPage<'a>);
+
 async fn list(
     ctx: Context,
     jar: CookieJar,
     Query(params): Query<Params>,
     Query(offset): Query<Offset>,
+    Query(ScrollParams { scroll }): Query<ScrollParams>,
 ) -> WebResult<Response> {
     let fields = [
         Field::CreationTime,
@@ -153,10 +160,13 @@ async fn list(
     let categories = web::tag_category::get_categories(ctx.clone()).await?;
 
     let params = params.simplify();
-    let pager = Pager::build("tags", &params, page_params, response.total);
+    let pager = Pager::build("tags", &params, page_params, response.total, ctx.settings.endless_scroll, scroll);
 
-    let (jar, message) = web::redirect_message(jar);
-    ListTemplate {
+    let (jar, message) = match scroll {
+        Some(_) => (jar, Message::None),
+        None => web::redirect_message(jar),
+    };
+    let page = ListPage {
         ctx,
         active_tab: Tab::Tag,
         tags: response.results,
@@ -164,8 +174,11 @@ async fn list(
         pager,
         params: &params,
         message,
+    };
+    match scroll {
+        Some(_) => ListFragmentTemplate(page).into_response(),
+        None => ListTemplate(page).into_response_with_jar(jar),
     }
-    .into_response_with_jar(jar)
 }
 
 #[derive(PartialEq, Eq)]

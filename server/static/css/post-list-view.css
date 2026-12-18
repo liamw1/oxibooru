@@ -297,3 +297,8 @@
         }
     }
 }
+
+/* Cancels the last row's bottom margin so page separators sit midway between pages */
+.pager .page .post-list ul {
+    margin-bottom: -.5em;
+}

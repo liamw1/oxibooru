@@ -9,7 +9,7 @@ use crate::resource::post::{Field, Mode, PostInfo};
 use crate::time::DateTime;
 use crate::web::context::Context;
 use crate::web::form::comment::{CreateForm, EditForm, Operation, ScoreForm};
-use crate::web::pager::{Page, Pager};
+use crate::web::pager::{Page, Pager, Scroll, ScrollParams};
 use crate::web::post::MainParams;
 use crate::web::{Html, IntoHtmlExt, Message, Tab, WebError, WebResult, markdown};
 use crate::{api, time, web};
@@ -18,6 +18,7 @@ use axum::response::{IntoResponse, Response};
 use axum::{Router, routing};
 use axum_extra::extract::CookieJar;
 use serde::{Deserialize, Serialize, Serializer};
+use server_macros::Deref;
 use std::borrow::Borrow;
 use std::num::NonZeroU64;
 
@@ -99,7 +100,7 @@ pub fn new_draft(state: Option<&CommentState>) -> Option<&NewDraft> {
 #[serde(from = "LocationParams")]
 pub enum Location {
     Post { mode: Mode, params: MainParams },
-    Comments { offset: Option<u64> },
+    Comments { offset: u64 },
 }
 
 impl Location {
@@ -121,8 +122,8 @@ impl Location {
                 .map_err(WebError::from)
             }
             &Self::Comments { offset } => Ok(match offset {
-                Some(0) | None => String::from("comments"),
-                Some(offset) => format!("comments?offset={offset}"),
+                0 => String::from("comments"),
+                offset => format!("comments?offset={offset}"),
             }),
         }
     }
@@ -139,7 +140,7 @@ impl Location {
             Self::Post { mode, params } => {
                 web::post::render_with_comment_state(ctx, post_id, mode, params, state).await
             }
-            Self::Comments { offset } => render_list(ctx, Offset::new(offset), Some(state)).await,
+            Self::Comments { offset } => render_list(ctx, Offset::new(Some(offset)), None, Some(state)).await,
         }
     }
 }
@@ -166,11 +167,11 @@ impl Serialize for Location {
             Self::Post {
                 mode: Mode::View,
                 params,
-            } => (LocationKind::Post, None, Some(params)),
+            } => (LocationKind::Post, 0, Some(params)),
             Self::Post {
                 mode: Mode::Edit,
                 params,
-            } => (LocationKind::PostEdit, None, Some(params)),
+            } => (LocationKind::PostEdit, 0, Some(params)),
             &Self::Comments { offset } => (LocationKind::Comments, offset, None),
         };
 
@@ -222,15 +223,13 @@ enum LocationKind {
 struct LocationParams {
     #[serde(default)]
     on: LocationKind,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    offset: Option<u64>,
+    #[serde(default, skip_serializing_if = "web::is_zero")]
+    offset: u64,
     #[serde(flatten)]
     params: MainParams,
 }
 
-#[derive(Template)]
-#[template(path = "pages/comment/list.html")]
-struct ListTemplate<'a> {
+struct ListPage<'a> {
     ctx: Context,
     active_tab: Tab,
     posts: Vec<PostInfo>,
@@ -239,7 +238,20 @@ struct ListTemplate<'a> {
     comment_state: Option<CommentState>,
 }
 
-async fn render_list(ctx: Context, offset: Offset, comment_state: Option<CommentState>) -> WebResult<Html> {
+#[derive(Deref, Template)]
+#[template(path = "pages/comment/list.html")]
+struct ListTemplate<'a>(ListPage<'a>);
+
+#[derive(Deref, Template)]
+#[template(path = "pages/comment/list.html", block = "page")]
+struct ListFragmentTemplate<'a>(ListPage<'a>);
+
+async fn render_list(
+    ctx: Context,
+    offset: Offset,
+    scroll: Option<Scroll>,
+    comment_state: Option<CommentState>,
+) -> WebResult<Html> {
     const BASE_QUERY: &str = "sort:comment-date comment-count:1..";
     const FIELDS: [Field; 3] = [Field::Id, Field::ThumbnailUrl, Field::Comments];
 
@@ -263,22 +275,29 @@ async fn render_list(ctx: Context, offset: Offset, comment_state: Option<Comment
         posts.push(post);
     }
 
-    let pager = Pager::build("comments", &(), page_params, response.total);
-    ListTemplate {
+    let pager = Pager::build("comments", &(), page_params, response.total, ctx.settings.endless_scroll, scroll);
+    let page = ListPage {
         ctx,
         active_tab: Tab::Comment,
         posts,
         pager,
         location: Location::Comments {
-            offset: page_params.offset.filter(|&offset| offset > 0),
+            offset: page_params.offset.unwrap_or(0),
         },
         comment_state,
+    };
+    match scroll {
+        Some(_) => ListFragmentTemplate(page).into_html(),
+        None => ListTemplate(page).into_html(),
     }
-    .into_html()
 }
 
-async fn list(ctx: Context, Query(offset): Query<Offset>) -> WebResult<Html> {
-    render_list(ctx, offset, None).await
+async fn list(
+    ctx: Context,
+    Query(offset): Query<Offset>,
+    Query(ScrollParams { scroll }): Query<ScrollParams>,
+) -> WebResult<Html> {
+    render_list(ctx, offset, scroll, None).await
 }
 
 #[derive(Template)]

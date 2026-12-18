@@ -14,7 +14,7 @@ use crate::web::form::user::{
     DeletePathForm, EditPathForm, TokenCreateForm, TokenCreatePathForm, TokenList, TokenRevokePathForm,
 };
 use crate::web::form::{self, MultipartForm};
-use crate::web::pager::{Page, Pager};
+use crate::web::pager::{Page, Pager, ScrollParams};
 use crate::web::{Html, IntoHtmlExt, Message, PathForm, Tab, WebResult};
 use crate::{api, string, time, web};
 use askama::Template;
@@ -115,9 +115,7 @@ fn post_search_url(filter: impl Borrow<PostFilter>, name: &str) -> String {
     format!("posts?search-text={encoded_search_text}")
 }
 
-#[derive(Template)]
-#[template(path = "pages/user/list.html")]
-struct ListTemplate<'a> {
+struct ListPage<'a> {
     ctx: Context,
     active_tab: Tab,
     users: Vec<UserInfo>,
@@ -126,10 +124,19 @@ struct ListTemplate<'a> {
     message: Message,
 }
 
+#[derive(Deref, Template)]
+#[template(path = "pages/user/list.html")]
+struct ListTemplate<'a>(ListPage<'a>);
+
+#[derive(Deref, Template)]
+#[template(path = "pages/user/list.html", block = "page")]
+struct ListFragmentTemplate<'a>(ListPage<'a>);
+
 async fn list(
     ctx: Context,
     Query(params): Query<Params>,
     Query(offset): Query<Offset>,
+    Query(ScrollParams { scroll }): Query<ScrollParams>,
     jar: CookieJar,
 ) -> WebResult<Response> {
     let fields = [Field::Name, Field::LastLoginTime, Field::CreationTime, Field::AvatarUrl].into();
@@ -140,17 +147,23 @@ async fn list(
     let Json(response) = api::user::list(ctx.to_api(), resource_params, page_params).await?;
 
     let params = params.simplify();
-    let pager = Pager::build("users", &params, page_params, response.total);
-    let (jar, message) = web::redirect_message(jar);
-    ListTemplate {
+    let pager = Pager::build("users", &params, page_params, response.total, ctx.settings.endless_scroll, scroll);
+    let (jar, message) = match scroll {
+        Some(_) => (jar, Message::None),
+        None => web::redirect_message(jar),
+    };
+    let page = ListPage {
         ctx,
         active_tab: Tab::User,
         users: response.results,
         pager,
         params: &params,
         message,
+    };
+    match scroll {
+        Some(_) => ListFragmentTemplate(page).into_response(),
+        None => ListTemplate(page).into_response_with_jar(jar),
     }
-    .into_response_with_jar(jar)
 }
 
 struct UserPage<T> {
