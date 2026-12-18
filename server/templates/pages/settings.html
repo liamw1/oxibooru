@@ -7,6 +7,8 @@
     {% block form %}
     {% if oob_swap %}
     <meta id="color-scheme" name="color-scheme" content="{{ ctx.settings.theme.color_scheme() }}" hx-swap-oob="true">
+    <meta id="keyboard-shortcuts-state" name="keyboard-shortcuts"
+        content="{% if ctx.settings.keyboard_shortcuts %}on{% else %}off{% endif %}" hx-swap-oob="true">
     {% endif %}
 
     <form method="post" action="settings" hx-post="settings" hx-target="#settings" hx-swap="show:none">
@@ -123,7 +125,7 @@
         </div>
 
         <div class="buttons">
-            <input type="submit" value="Save settings">
+            <input type="submit" value="Save settings" data-shortcut="Mod+s">
         </div>
     </form>
     {% endblock %}

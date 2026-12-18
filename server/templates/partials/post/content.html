@@ -27,10 +27,10 @@
     {# Videos and flash are excluded so that the overlay doesn't cover their controls #}
     {% if !post.notes()?.is_empty() && !matches!(post.type_()?, PostType::Video | PostType::Flash) %}
     <div class="post-overlay" data-state="read-only">
-        {% for (i, note) in post.notes()?.iter().enumerate() %}
+        {% for note in post.notes()? %}
         {% let (x, y) = note.centroid() %}
         {# Hovering the polygon reveals the text, which is anchored to the polygon's centroid #}
-        <div class="note" style="--anchor: --note-{{ i }}; --x: {{ x * 100.0 }}%; --y: {{ y * 100.0 }}%;">
+        <div class="note" style="--anchor: --note-{{ loop.index0 }}; --x: {{ x * 100.0 }}%; --y: {{ y * 100.0 }}%;">
             <svg class="notes-overlay" viewBox="0 0 1 1" preserveAspectRatio="none">
                 <g>
                     <polygon vector-effect="non-scaling-stroke" points="{{ note.points_string() }}"></polygon>

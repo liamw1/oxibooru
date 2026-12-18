@@ -14,14 +14,14 @@
         <input type="hidden" name="content-url" value="{{ post.content_url()? }}">
         <input type="hidden" name="thumbnail-url" value="{{ post.thumbnail_url()? }}">
         <input type="hidden" name="has-custom-thumbnail" value="{{ post.has_custom_thumbnail }}">
-        {% for (i, flag) in post.original_flags.iter().enumerate() %}
-        <input type="hidden" name="original-flags[{{ i }}]" value="{{ flag }}">
+        {% for flag in post.original_flags %}
+        <input type="hidden" name="original-flags[{{ loop.index0 }}]" value="{{ flag }}">
         {% endfor %}
 
         {# Invisible button at top of form for when user presses Enter #}
         <button class="visually-hidden" name="operation" value="auto" tabindex="-1" aria-hidden="true"></button>
 
-        <button name="operation" value="save">Save</button>
+        <button name="operation" value="save" data-shortcut="Mod+s">Save</button>
 
         <div class="messages">
             {% match message %}
@@ -68,14 +68,14 @@
                 {% if let Some(flags) = post.flags && ctx.has_privilege(Action::PostEditFlag) && post.type_()? ==
                 PostType::Video %}
                 <section class="flags">
-                    {% for (i, flag) in flags.original().iter().enumerate() %}
-                    <input type="hidden" name="flags[original][{{ i }}]" value="{{ flag }}">
+                    {% for flag in flags.original() %}
+                    <input type="hidden" name="flags[original][{{ loop.index0 }}]" value="{{ flag }}">
                     {% endfor %}
 
                     <label>Miscellaneous</label>
-                    {% for (i, flag) in PostFlag::iter().enumerate() %}
+                    {% for flag in PostFlag::iter() %}
                     <label>
-                        <input type="checkbox" name="flags[current][{{ i }}]" value="{{ flag }}" {% if
+                        <input type="checkbox" name="flags[current][{{ loop.index0 }}]" value="{{ flag }}" {% if
                             flags.current().contains(flag) %} checked {% endif %}>
                         <span class="checkbox">{{ flag | capitalize }}</span>
                     </label>
@@ -117,7 +117,7 @@
                     <div class="item-input">
                         <div class="main-control">
                             <input type="text" name="new-tags" placeholder="type to add…" {% if focus==Focus::Tag %}
-                                autofocus {% endif %}>
+                                autofocus {% endif %} data-shortcut="t">
                             <button name="operation" value="add-tag">Add</button>
                         </div>
                         <ul class="compact-list">
@@ -276,7 +276,7 @@
                         {% endif %}
                         {% if ctx.has_privilege(Action::PostDelete) %}
                         <li class="confirmable">
-                            <input type="checkbox" id="delete-post-toggle">
+                            <input type="checkbox" id="delete-post-toggle" data-shortcut="Delete">
                             <label for="delete-post-toggle" class="prompt">Delete</label>
                             <div class="confirm">
                                 <label for="delete-post-toggle">Cancel</label>

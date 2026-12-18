@@ -31,23 +31,21 @@
                 {% if let Some(query) = params.query.as_deref() %}
                 <input type="hidden" name="query" value="{{ query }}">
                 {% endif %}
-                <button {% if ctx.settings.fit_mode==Fit::Original %} class="active" {% endif %} name="fit"
-                    value="original">Original zoom</button> ·
-                <button {% if ctx.settings.fit_mode==Fit::Width %} class="active" {% endif %} name="fit"
-                    value="width">fit
-                    width</button> ·
-                <button {% if ctx.settings.fit_mode==Fit::Height %} class="active" {% endif %} name="fit"
-                    value="height">height</button> ·
-                <button {% if ctx.settings.fit_mode==Fit::Both %} class="active" {% endif %} name="fit"
-                    value="both">both</button>
+                {% for fit in Fit::iter() %}
+                <button name="fit" value="{{ fit }}" {% if fit==ctx.settings.fit_mode %} class="active" {% endif %}{% if
+                    fit==ctx.settings.fit_mode.next_mode() %} data-shortcut="f" {% endif %}>
+                    {{ fit.get_message().unwrap_or_default() }}
+                </button>
+                {%- if !loop.last %} ·{% endif %}
+                {% endfor %}
             </form>
         </section>
 
         {% if !post.source()?.is_empty() %}
         <section class="source">
             Source:
-            {% for (i, source) in post.sources()?.enumerate() %}
-            {% if i != 0 %}·{% endif %}
+            {% for source in post.sources()? %}
+            {% if !loop.first %}·{% endif %}
             <a href="{{ source.text() }}" title="{{ source.text() }}">{{ source.domain() }}</a>
             {% endfor %}
         </section>

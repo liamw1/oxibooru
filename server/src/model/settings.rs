@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::num::NonZeroU64;
 use std::ops::{Deref, DerefMut};
-use strum::{Display, EnumIter, EnumMessage};
+use strum::{Display, EnumIter, EnumMessage, IntoEnumIterator};
 use thiserror::Error;
 use tracing::warn;
 
@@ -114,15 +114,28 @@ impl Theme {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Display, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Display, EnumIter, EnumMessage, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 #[strum(serialize_all = "kebab-case")]
 pub enum Fit {
+    #[strum(message = "Original zoom")]
     Original,
+    #[strum(message = "fit width")]
     Width,
+    #[strum(message = "height")]
     Height,
     #[default]
+    #[strum(message = "both")]
     Both,
+}
+
+impl Fit {
+    pub fn next_mode(self) -> Self {
+        Self::iter()
+            .cycle()
+            .nth(self as usize + 1)
+            .expect("A cyclic iterator never ends")
+    }
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]

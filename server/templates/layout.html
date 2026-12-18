@@ -7,6 +7,7 @@
     <meta name="theme-color" content="#24aadd">
     <meta name="mobile-web-app-capable" content="yes">
     <meta id="color-scheme" name="color-scheme" content="{{ ctx.settings.theme.color_scheme() }}">
+    <meta id="keyboard-shortcuts-state" name="keyboard-shortcuts" content="{% if ctx.settings.keyboard_shortcuts %}on{% else %}off{% endif %}">
 
     {# TEMP: Fixes HTMX clobbering focused input #}
     <meta name="htmx-config" content='{"defaultSettleDelay": 0}'>
@@ -53,6 +54,7 @@
     <script src="static/js/post-mode.js"></script>
     <script src="static/js/avatar-preview.js"></script>
     <script src="static/js/endless-scroll.js"></script>
+    <script src="static/js/keyboard-shortcuts.js"></script>
 
     <title>{% block title %}{{ ctx.site_name() }}{% endblock %}</title>
 </head>

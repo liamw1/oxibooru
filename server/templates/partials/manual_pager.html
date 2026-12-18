@@ -5,7 +5,7 @@
         {% when Page::Prev { offset, disabled } %}
         <li>
             <a {% if disabled %} class="prev disabled" hx-boost="false" {% else %} class="prev"
-                href="{{ pager.url(page)? }}" {% endif %}>
+                href="{{ pager.url(page)? }}" {% endif %} data-shortcut="a ArrowLeft">
                 <i class="fa fa-chevron-left"></i>
             </a>
         </li>
@@ -13,7 +13,7 @@
         {% when Page::Next { offset, disabled } %}
         <li>
             <a {% if disabled %} class="next disabled" hx-boost="false" {% else %} class="next"
-                href="{{ pager.url(page)? }}" {% endif %}>
+                href="{{ pager.url(page)? }}" {% endif %} data-shortcut="d ArrowRight">
                 <i class="fa fa-chevron-right"></i>
             </a>
         </li>

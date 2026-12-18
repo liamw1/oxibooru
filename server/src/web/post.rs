@@ -29,7 +29,7 @@ use axum_extra::extract::CookieJar;
 use serde::{Deserialize, Serialize};
 use server_macros::Deref;
 use std::borrow::Borrow;
-use strum::IntoEnumIterator;
+use strum::{EnumMessage, IntoEnumIterator};
 use tokio::{join, try_join};
 
 #[derive(Clone, Default, Serialize, Deserialize)]

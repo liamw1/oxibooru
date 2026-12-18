@@ -83,7 +83,7 @@
         </div>
 
         <ul class="uploadables-container">
-            {% for (i, uploadable) in form.uploads.iter() %}
+            {% for (i, uploadable) in form.uploads %}
             <li class="uploadable-container">
                 <input type="hidden" name="uploads[{{ i }}][name]" value="{{ uploadable.name }}">
                 {% match uploadable.content %}
@@ -197,8 +197,9 @@
 
                         {% if !uploadable.similar_posts.is_empty() %}
                         <ul class="similar-posts">
-                            {% for (j, similar_post) in uploadable.similar_posts.iter().enumerate() %}
+                            {% for similar_post in uploadable.similar_posts %}
                             <li>
+                                {% let j = loop.index0 %}
                                 <input type="hidden" name="uploads[{{ i }}][similar-posts][{{ j }}][post-id]"
                                     value="{{ similar_post.post_id }}">
                                 <input type="hidden" name="uploads[{{ i }}][similar-posts][{{ j }}][thumbnail-url]"
