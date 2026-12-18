@@ -13,35 +13,43 @@
 </style>
 
 <div class="content-wrapper transparent-container post-view">
-    <aside class="sidebar" hx-on:htmx:after:swap="syncPostMode(this, ctx)">
+    <aside class="sidebar">
         <nav class="buttons">
             <article class="previous-post">
-                <a {% if let Some(post)=prev_post %} href="{{ post.url(mode, params)? }}" {% else %} class="inactive"
-                    hx-boost="false" {% endif %} data-shortcut="a ArrowLeft">
+                {% if let Some(post) = prev_post %}
+                <a class="view-mode" href="{{ post.url(Mode::View, params)? }}" data-shortcut="a ArrowLeft">
                     <i class="fa fa-chevron-left"></i>
                 </a>
+                <a class="edit-mode" href="{{ post.url(Mode::Edit, params)? }}" data-shortcut="a ArrowLeft">
+                    <i class="fa fa-chevron-left"></i>
+                </a>
+                {% else %}
+                <a class="inactive" hx-boost="false"><i class="fa fa-chevron-left"></i></a>
+                {% endif %}
             </article>
             <article class="next-post">
-                <a {% if let Some(post)=next_post %} href="{{ post.url(mode, params)? }}" {% else %} class="inactive"
-                    hx-boost="false" {% endif %} data-shortcut="d ArrowRight">
+                {% if let Some(post) = next_post %}
+                <a class="view-mode" href="{{ post.url(Mode::View, params)? }}" data-shortcut="d ArrowRight">
                     <i class="fa fa-chevron-right"></i>
                 </a>
+                <a class="edit-mode" href="{{ post.url(Mode::Edit, params)? }}" data-shortcut="d ArrowRight">
+                    <i class="fa fa-chevron-right"></i>
+                </a>
+                {% else %}
+                <a class="inactive" hx-boost="false"><i class="fa fa-chevron-right"></i></a>
+                {% endif %}
             </article>
 
             {% if ctx.can_edit_posts() || ctx.has_privilege(Action::PostDelete) ||
             ctx.has_privilege(Action::PostFeature) %}
             <article id="edit-toggle" hx-target:inherited="#sidebar-content" hx-swap:inherited="outerHTML"
                 hx-replace-url:inherited="true">
-                {% match mode %}
-                {% when Mode::View %}
-                <a href="{{ post.url(Mode::Edit, params)? }}" data-shortcut="e">
+                <a class="view-mode" href="{{ post.url(Mode::Edit, params)? }}" data-shortcut="e">
                     <i class="fa fa-pencil"></i>
                 </a>
-                {% when Mode::Edit %}
-                <a href="{{ post.url(Mode::View, params)? }}" data-shortcut="e">
+                <a class="edit-mode" href="{{ post.url(Mode::View, params)? }}" data-shortcut="e">
                     <i class="fa fa-reply"></i>
                 </a>
-                {% endmatch %}
             </article>
             {% endif %}
         </nav>

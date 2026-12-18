@@ -40,6 +40,11 @@
                 }
             }
         }
+
+        &:has(.readonly-sidebar) a.edit-mode,
+        &:has(.edit-sidebar) a.view-mode {
+            display: none;
+        }
     }
 
     > .sidebar>nav.buttons article a:focus:not(:focus-visible),

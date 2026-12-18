@@ -15,7 +15,8 @@
 
     function isActive(element) {
         return !element.disabled
-            && !element.matches('a:not([href]), .inactive, .disabled');
+            && !element.matches('a:not([href]), .inactive, .disabled')
+            && getComputedStyle(element).display !== 'none';
     }
 
     document.addEventListener('keydown', event => {
