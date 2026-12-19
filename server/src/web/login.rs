@@ -31,7 +31,7 @@ pub fn routes() -> Router<AppState> {
 }
 
 #[derive(Template)]
-#[template(path = "pages/registration.html")]
+#[template(path = "pages/account/registration.html")]
 struct RegistrationTemplate {
     ctx: Context,
     active_tab: Tab,
@@ -104,7 +104,7 @@ async fn register_submit(
 }
 
 #[derive(Template)]
-#[template(path = "pages/login.html")]
+#[template(path = "pages/account/login.html")]
 struct LoginTemplate {
     ctx: Context,
     active_tab: Tab,

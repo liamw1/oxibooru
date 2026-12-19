@@ -34,11 +34,11 @@ struct SettingsPage {
 }
 
 #[derive(Deref, Template)]
-#[template(path = "pages/settings.html")]
+#[template(path = "pages/account/settings.html")]
 struct SettingsPageTemplate(SettingsPage);
 
 #[derive(Deref, Template)]
-#[template(path = "pages/settings.html", block = "form")]
+#[template(path = "pages/account/settings.html", block = "form")]
 struct SettingsFormTemplate(SettingsPage);
 
 const SAVED_MESSAGE: &str = "Settings saved.";

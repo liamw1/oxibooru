@@ -34,7 +34,7 @@ const EMAIL_SENT_MESSAGE: &str =
 const PASSWORD_CHANGED_MESSAGE: &str = "Password changed";
 
 #[derive(Template)]
-#[template(path = "pages/password_reset.html")]
+#[template(path = "pages/account/password_reset.html")]
 struct RequestTemplate {
     ctx: Context,
     active_tab: Tab,
@@ -74,7 +74,7 @@ async fn request_submit(ctx: Context, Form(form): Form<RequestForm>) -> WebResul
 }
 
 #[derive(Template)]
-#[template(path = "pages/password_reset_confirm.html")]
+#[template(path = "pages/account/password_reset_confirm.html")]
 struct ResetTemplate {
     ctx: Context,
     active_tab: Tab,
