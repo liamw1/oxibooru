@@ -4,13 +4,7 @@
 
 {% block main %}
 <div class="content-wrapper transparent-container" id="home">
-    <div class="messages">
-        {% match message %}
-        {% when Message::Success(msg) %}
-        <div class="message success">{{ msg }}</div>
-        {% when Message::None | Message::Attention | Message::Error(_) %}
-        {% endmatch %}
-    </div>
+    {% include "partials/message.html" %}
 
     <header>
         <h1>{{ ctx.site_name() }}</h1>

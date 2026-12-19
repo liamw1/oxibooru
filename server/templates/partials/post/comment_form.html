@@ -50,17 +50,10 @@
                 </div>
 
                 <nav class="edit">
-                    <div class="messages">
-                        {% if let Some(draft) = draft %}
-                        {% match draft.message %}
-                        {% when Message::Error(err) %}
-                        <div class="message error">{{ err }}</div>
-                        {% when Message::Success(msg) %}
-                        <div class="message success">{{ msg }}</div>
-                        {% when Message::None | Message::Attention %}
-                        {% endmatch %}
-                        {% endif %}
-                    </div>
+                    {% if let Some(draft) = draft %}
+                    {% let message = draft.message %}
+                    {% include "partials/message.html" %}
+                    {% endif %}
 
                     <button name="operation" value="save">Save</button>
                 </nav>

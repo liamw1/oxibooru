@@ -127,15 +127,8 @@
             </div>
 
             <nav class="edit">
-                <div class="messages">
-                    {% match draft.message %}
-                    {% when Message::Error(err) %}
-                    <div class="message error">{{ err }}</div>
-                    {% when Message::Success(msg) %}
-                    <div class="message success">{{ msg }}</div>
-                    {% when Message::None | Message::Attention %}
-                    {% endmatch %}
-                </div>
+                {% let message = draft.message %}
+                {% include "partials/message.html" %}
 
                 <button name="operation" value="save">Save</button>
                 <button class="discourage" name="operation" value="cancel" formnovalidate>Cancel</button>

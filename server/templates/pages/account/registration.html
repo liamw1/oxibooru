@@ -27,13 +27,7 @@
             </li>
         </ul>
 
-        <div class="messages">
-            {% match message %}
-            {% when Message::Error(err) %}
-            <div class="message error">{{ err }}</div>
-            {% when Message::None | Message::Success(_) | Message::Attention %}
-            {% endmatch %}
-        </div>
+        {% include "partials/message.html" %}
 
         <div class="buttons">
             <input type="submit" value="Create an account">

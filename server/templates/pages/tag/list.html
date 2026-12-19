@@ -12,13 +12,7 @@
 
     {% include "partials/tags_header.html" %}
 
-    <div class="messages">
-        {% match message %}
-        {% when Message::Success(msg) %}
-        <div class="message success">{{ msg }}</div>
-        {% when Message::None | Message::Attention | Message::Error(_) %}
-        {% endmatch %}
-    </div>
+    {% include "partials/message.html" %}
 
     {% block page %}
     {% include "partials/endless_pager/previous.html" %}
