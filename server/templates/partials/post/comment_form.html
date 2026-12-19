@@ -30,7 +30,8 @@
 
             {% let form_url = web::comment_create_url(post_id, location)? %}
             <form class="body" id="new-comment-form" method="post" action="{{ form_url }}#new-comment"
-                hx-post="{{ form_url }}" hx-target="#new-comment" hx-swap="outerHTML">
+                hx-post="{{ form_url }}" hx-target="#new-comment" hx-swap="outerHTML" data-unsaved-guard {% if
+                draft.is_some_and(NewDraft::has_text) %} data-dirty {% endif %}>
                 <div class="keep-height">
                     <div class="tab preview{% if draft.is_some_and(NewDraft::is_preview) %} active{% endif %}">
                         {% if let Some(draft) = draft && draft.is_preview() %}

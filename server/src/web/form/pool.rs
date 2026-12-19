@@ -185,6 +185,13 @@ impl EditPathForm {
         Ok(Self { path, form })
     }
 
+    pub fn is_dirty(&self) -> bool {
+        self.names.as_ref().is_some_and(FormField::is_modified)
+            || self.category.as_ref().is_some_and(SelectField::is_modified)
+            || self.description.as_ref().is_some_and(FormField::is_modified)
+            || self.post_ids.as_ref().is_some_and(FormField::is_modified)
+    }
+
     pub fn primary_name(&self) -> Result<&str, !> {
         Ok(&self.path)
     }

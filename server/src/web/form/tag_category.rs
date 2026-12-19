@@ -58,6 +58,15 @@ pub struct Row {
 }
 
 impl Row {
+    pub fn is_dirty(&self) -> bool {
+        self.version.is_none()
+            || self.deleted
+            || self.name.is_modified()
+            || self.color.is_modified()
+            || self.order.is_modified()
+            || self.default.is_modified()
+    }
+
     fn new() -> Self {
         const DEFAULT_COLOR: &str = "#000000";
         Self {

@@ -105,7 +105,8 @@
         {%- let form_url = web::comment_edit_url(comment_id, location)? %}
         <form class="body" id="comment-form-{{ comment_id }}" method="post"
             action="{{ form_url }}#comment-{{ comment_id }}" hx-post="{{ form_url }}"
-            hx-target="#comment-{{ comment_id }}" hx-swap="outerHTML">
+            hx-target="#comment-{{ comment_id }}" hx-swap="outerHTML" data-unsaved-guard {% if
+            draft.differs_from(comment.text()?) %} data-dirty {% endif %}>
             <input type="hidden" name="version" value="{{ draft.version }}">
 
             <div class="keep-height">

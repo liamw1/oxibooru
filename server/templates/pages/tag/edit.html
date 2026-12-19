@@ -3,7 +3,7 @@
 {% block content %}
 <div class="content-wrapper edit">
     <form method="post" action="{{ tag.url()? }}/edit" hx-post="{{ tag.url()? }}/edit" hx-target="#tag"
-        hx-swap="show:none">
+        hx-swap="show:none" data-unsaved-guard {% if tag.is_dirty() %} data-dirty {% endif %}>
         <input type="hidden" name="version" value="{{ tag.version }}">
 
         {# Invisible button at top of form for when user presses Enter #}

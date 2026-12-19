@@ -177,6 +177,21 @@ impl EditPathForm {
         Ok(Self { path, form })
     }
 
+    pub fn is_dirty(&self) -> bool {
+        self.content_token.is_some()
+            || self.thumbnail_token.is_some()
+            || !self.new_content_url.is_empty()
+            || !self.new_thumbnail_url.is_empty()
+            || self.remove_thumbnail
+            || self.safety.as_ref().is_some_and(SelectField::is_modified)
+            || self.relations.as_ref().is_some_and(FormField::is_modified)
+            || self.flags.as_ref().is_some_and(FormField::is_modified)
+            || self.source.as_ref().is_some_and(FormField::is_modified)
+            || self.description.as_ref().is_some_and(FormField::is_modified)
+            || self.tags.as_ref().is_some_and(FormField::is_modified)
+            || self.pools.as_ref().is_some_and(FormField::is_modified)
+    }
+
     pub fn id(&self) -> Result<i64, !> {
         Ok(self.path)
     }

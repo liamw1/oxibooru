@@ -6,7 +6,8 @@
 <div id="post-upload">
     {# Requests replace each other so that cancelling stops an upload that's in progress. #}
     <form id="upload-form" method="post" action="upload" enctype="multipart/form-data" novalidate
-        hx-sync:inherited="#upload-form:replace" hx-swap="innerHTML show:none">
+        hx-sync:inherited="#upload-form:replace" hx-swap="innerHTML show:none" data-unsaved-guard {% if
+        !form.uploads.is_empty() %} data-dirty {% endif %}>
         <div class="dropper-container">
             <div class="file-dropper-holder">
                 <div class="file-dropper-wrapper">

@@ -50,6 +50,14 @@ impl EditPathForm {
         Ok(Self { path, form })
     }
 
+    pub fn is_dirty(&self) -> bool {
+        self.avatar_token.is_some()
+            || self.name.as_ref().is_some_and(FormField::is_modified)
+            || self.email.as_ref().is_some_and(FormField::is_modified)
+            || self.rank.as_ref().is_some_and(SelectField::is_modified)
+            || self.avatar_style.as_ref().is_some_and(SelectField::is_modified)
+    }
+
     pub fn name(&self) -> Result<&str, !> {
         Ok(&self.path)
     }

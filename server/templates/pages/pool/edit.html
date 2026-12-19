@@ -3,7 +3,7 @@
 {% block content %}
 <div class="content-wrapper edit">
     <form method="post" action="{{ pool.url()? }}/edit" hx-post="{{ pool.url()? }}/edit" hx-target="#pool"
-        hx-swap="show:none">
+        hx-swap="show:none" data-unsaved-guard {% if pool.is_dirty() %} data-dirty {% endif %}>
         <input type="hidden" name="version" value="{{ pool.version }}">
 
         <ul class="input">

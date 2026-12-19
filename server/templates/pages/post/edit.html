@@ -3,7 +3,8 @@
 {% block sidebar_content %}
 <div id="sidebar-content" class="edit-sidebar">
     <form method="post" action="{{ post.url(Mode::Edit, params)? }}" hx-post="{{ post.url(Mode::Edit, params)? }}"
-        hx-target="#sidebar-content" enctype="multipart/form-data">
+        hx-target="#sidebar-content" enctype="multipart/form-data" data-unsaved-guard {% if post.is_dirty() %}
+        data-dirty {% endif %}>
         <input type="hidden" name="version" value="{{ post.version }}">
 
         {# Extra fields needed for re-render #}

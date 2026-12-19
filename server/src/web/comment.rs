@@ -43,6 +43,10 @@ impl NewDraft {
     pub fn is_preview(&self) -> bool {
         self.tab == EditTab::Preview
     }
+
+    pub fn has_text(&self) -> bool {
+        !self.text.is_empty()
+    }
 }
 
 pub struct Draft {
@@ -64,6 +68,10 @@ impl Draft {
             tab: EditTab::Write,
             message: Message::None,
         })
+    }
+
+    pub fn differs_from(&self, original_text: &str) -> bool {
+        self.text != original_text
     }
 }
 

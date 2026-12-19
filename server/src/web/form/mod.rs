@@ -56,6 +56,10 @@ impl<T> FormField<T> {
 }
 
 impl<T: Eq> FormField<T> {
+    pub fn is_modified(&self) -> bool {
+        self.original.as_ref().is_some_and(|original| self.current != *original)
+    }
+
     pub fn form_value(&self) -> Option<&T> {
         self.original
             .as_ref()
@@ -116,6 +120,12 @@ impl<T> SelectField<T> {
 
     pub fn original(&self) -> &T {
         self.original.as_ref().unwrap_or(&self.current)
+    }
+}
+
+impl<T: Eq> SelectField<T> {
+    pub fn is_modified(&self) -> bool {
+        self.original.as_ref().is_some_and(|original| self.current != *original)
     }
 }
 

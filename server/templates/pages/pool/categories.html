@@ -6,7 +6,7 @@
 <div class="content-wrapper categories" id="pool-categories">
     {% block categories %}
     <form method="post" action="pool-categories" hx-post="pool-categories" hx-target="#pool-categories"
-        hx-swap="show:none">
+        hx-swap="show:none" data-unsaved-guard {% if categories.values().any(Row::is_dirty) %} data-dirty {% endif %}>
         {# Invisible button at top of form for when user presses Enter #}
         <button class="visually-hidden" name="operation" value="save" tabindex="-1" aria-hidden="true"></button>
 
