@@ -41,7 +41,8 @@ form {
 
         /* The native button font makes buttons taller than the inputs in Firefox, with lower text. The line height
            is left as normal, which Firefox rounds to device pixels, so what follows stays on the pixel grid. */
-        button:not(.append) {
+        button:not(.append),
+        .button {
             font-family: 'Droid Sans', sans-serif;
         }
 
@@ -257,9 +258,13 @@ label.color {
 
 button,
 input[type=button],
-input[type=submit] {
+input[type=submit],
+.button {
+    display: inline-block;
     cursor: pointer;
     font-size: 100%;
+    line-height: normal;
+    text-align: center;
     padding: .2em .7em;
     border-radius: 0;
     border: 2px solid var(--button-enabled-background-color);

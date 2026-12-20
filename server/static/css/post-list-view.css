@@ -250,7 +250,6 @@
     .bulk-edit-delete {
         user-select: none;
 
-        /* The label is laid over a real button, which gives the prompt its look and keeps its space while confirming */
         .toggle {
             display: inline-grid;
             margin-left: 1em;
@@ -258,51 +257,32 @@
             >* {
                 grid-area: 1 / 1;
             }
-
-            button {
-                pointer-events: none;
-            }
-
-            label {
-                font-size: .95em;
-                color: var(--inactive-link-color);
-                cursor: pointer;
-            }
         }
 
-        /* Names the checkbox for screen readers without taking up room over the button */
-        .prompt {
-            position: absolute;
-            width: 1px;
-            height: 1px;
-            overflow: hidden;
-            clip-path: inset(50%);
-            white-space: nowrap;
+        .cancel {
+            justify-self: end;
+            align-self: baseline;
+            font-size: .95em;
+            color: var(--inactive-link-color);
+            cursor: pointer;
         }
 
-        /* Cancel and the confirm button shift over by the button's width, so a double-click can't land on the confirm
-           button */
         .confirm {
             margin-left: 1em;
         }
 
         &:not(:has(input:checked)) :is(.cancel, .confirm),
-        &:has(input:checked) :is(.close, .prompt) {
+        &:has(input:checked) .close {
             display: none;
         }
 
-        &:has(input:checked) .toggle {
-            button {
-                visibility: hidden;
-            }
-
-            label {
-                justify-self: end;
-                align-self: baseline;
-            }
+        /* The delete button keeps its space, with Cancel laid over its end, so Cancel and the confirm button shift over
+           by its width and a double-click can't land on the confirm button */
+        &:has(input:checked) .button {
+            visibility: hidden;
         }
 
-        &:has(input:focus-visible) .toggle button {
+        &:has(input:focus-visible) .button {
             border-color: var(--text-color);
         }
 

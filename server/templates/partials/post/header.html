@@ -50,11 +50,8 @@
             {%- if params.edit == Some(EditMode::Delete) -%}
             <input type="checkbox" id="bulk-delete-toggle">
             <span class="toggle">
-                <button type="button" tabindex="-1" aria-hidden="true">Delete selected</button>
-                <label for="bulk-delete-toggle">
-                    <span class="prompt">Delete selected</span>
-                    <span class="cancel">Cancel</span>
-                </label>
+                <label class="button" for="bulk-delete-toggle">Delete selected</label>
+                <label class="cancel" for="bulk-delete-toggle">Cancel</label>
             </span>
             <button class="confirm" form="bulk-delete">Yes, delete selected posts</button>
             <a class="append close" href="{{ stop_editing_url()? }}">Stop deleting</a>
