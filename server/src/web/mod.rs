@@ -24,6 +24,7 @@ mod comment;
 mod context;
 mod cookie;
 mod form;
+mod gallery;
 mod help;
 mod home;
 mod login;
@@ -101,6 +102,10 @@ pub fn post_edit_url<T: Serialize>(post_id: i64, params: &T) -> Result<String, U
     url(&base, params)
 }
 
+pub fn post_bulk_url<T: Serialize>(post_id: impl Borrow<i64>, params: &T) -> Result<String, UrlSerializeError> {
+    url(&format!("post/{}/bulk", post_id.borrow()), params)
+}
+
 pub fn post_social_url<T: Serialize>(post_id: impl Borrow<i64>, params: &T) -> Result<String, UrlSerializeError> {
     url(&format!("post/{}/social", post_id.borrow()), params)
 }
@@ -143,6 +148,7 @@ pub fn routes(state: AppState) -> Router {
 
     help::routes()
         .merge(comment::routes())
+        .merge(gallery::routes())
         .merge(home::routes())
         .merge(login::routes())
         .merge(password_reset::routes())

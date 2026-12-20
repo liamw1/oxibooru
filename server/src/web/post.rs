@@ -2,9 +2,9 @@ use crate::api::error::ApiResult;
 use crate::api::post::PostNeighbors;
 use crate::app::AppState;
 use crate::config::Action;
-use crate::extract::{Form, HxRequest, Json, JsonOrMultipart, Offset, Path, Query, RatingBody, ResourceParams};
+use crate::extract::{Form, HxRequest, Json, JsonOrMultipart, Path, Query, RatingBody, ResourceParams};
 use crate::model::enums::{PostFlag, PostSafety, PostType, Rating};
-use crate::model::settings::{Fit, SafetyFilter};
+use crate::model::settings::Fit;
 use crate::resource::comment::CommentInfo;
 use crate::resource::field::Mask;
 use crate::resource::pool_category::PoolCategoryInfo;
@@ -14,11 +14,9 @@ use crate::string::LargeString;
 use crate::web::comment::{CommentState, EditTab, Location, NewDraft};
 use crate::web::context::Context;
 use crate::web::form::post::{
-    EditMode, EditPathForm, FitPathForm, Focus, MergePathForm, MergeSearchPathForm, Operation, SafetyToggleForm, Side,
-    SocialForm, SocialOperation,
+    EditPathForm, FitPathForm, Focus, MergePathForm, MergeSearchPathForm, Operation, Side, SocialForm, SocialOperation,
 };
 use crate::web::form::{self, FormField, MultipartForm};
-use crate::web::pager::{Page, Pager, ScrollParams};
 use crate::web::{Html, IntoHtmlExt, Message, Tab, WebResult, markdown};
 use crate::{api, time, unit, web};
 use askama::Template;
@@ -28,14 +26,13 @@ use axum::{Router, routing};
 use axum_extra::extract::CookieJar;
 use serde::{Deserialize, Serialize};
 use server_macros::Deref;
-use std::borrow::Borrow;
 use strum::{EnumMessage, IntoEnumIterator};
 use tokio::{join, try_join};
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct MainParams {
-    query: Option<String>,
+    pub query: Option<String>,
 }
 
 pub fn routes(upload_limit: DefaultBodyLimit) -> Router<AppState> {
@@ -43,8 +40,6 @@ pub fn routes(upload_limit: DefaultBodyLimit) -> Router<AppState> {
         .route("/post/{post_id}/edit", routing::post(edit_submit))
         .route_layer(upload_limit);
     Router::new()
-        .route("/posts", routing::get(gallery))
-        .route("/posts/safety", routing::post(toggle_safety))
         .route("/post/{post_id}", routing::get(view))
         .route("/post/{post_id}/edit", routing::get(edit))
         .route("/post/{post_id}/fit", routing::post(set_fit))
@@ -163,128 +158,6 @@ async fn get_posts_and_categories(
     let neighbors_and_categories_future = get_neighbors_and_categories(ctx, path, params, fields);
     try_join!(post_future, neighbors_and_categories_future)
         .map(|(post, (neighbors, tag_categories, pool_categories))| (post, neighbors, tag_categories, pool_categories))
-}
-
-#[derive(Clone, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-struct ListParams {
-    edit: Option<EditMode>,
-    search_text: Option<String>,
-}
-
-impl ListParams {
-    fn search_text(&self) -> &str {
-        self.search_text.as_deref().unwrap_or("")
-    }
-
-    fn query(&self, safety: SafetyFilter) -> Option<String> {
-        match (self.search_text.clone(), safety.query_filter()) {
-            (Some(text), Some(filter)) => Some(format!("{text} {filter}")),
-            (None, filter) => filter.map(str::to_owned),
-            (text, None) => text,
-        }
-    }
-
-    fn simplify(mut self) -> Self {
-        if self.search_text.as_ref().is_some_and(String::is_empty) {
-            self.search_text = None;
-        }
-        self
-    }
-
-    fn to_main_params(&self, safety: impl Borrow<SafetyFilter>) -> MainParams {
-        MainParams {
-            query: self.query(*safety.borrow()),
-        }
-    }
-}
-
-impl From<SafetyToggleForm> for ListParams {
-    fn from(value: SafetyToggleForm) -> Self {
-        Self {
-            edit: value.edit,
-            search_text: value.search_text,
-        }
-        .simplify()
-    }
-}
-
-struct Gallery<'a> {
-    ctx: Context,
-    active_tab: Tab,
-    posts: Vec<PostInfo>,
-    pager: Pager<'a, ListParams>,
-    params: &'a ListParams,
-    safety: SafetyFilter,
-    message: Message,
-}
-
-#[derive(Deref, Template)]
-#[template(path = "pages/post/gallery.html")]
-struct GalleryTemplate<'a>(Gallery<'a>);
-
-#[derive(Deref, Template)]
-#[template(path = "pages/post/gallery.html", block = "page")]
-struct GalleryFragmentTemplate<'a>(Gallery<'a>);
-
-async fn gallery(
-    ctx: Context,
-    Query(params): Query<ListParams>,
-    Query(offset): Query<Offset>,
-    Query(ScrollParams { scroll }): Query<ScrollParams>,
-    jar: CookieJar,
-) -> WebResult<Response> {
-    let fields = [
-        Field::Id,
-        Field::Tags,
-        Field::ThumbnailUrl,
-        Field::Type,
-        Field::Safety,
-        Field::Score,
-        Field::FavoriteCount,
-        Field::CommentCount,
-    ]
-    .into();
-
-    let safety = ctx.settings.safety_filter;
-    let query = params.query(safety);
-    let resource_params = Query(ResourceParams { query, fields });
-    let page_params = Query(offset.to_page_params(ctx.settings.posts_per_page.into()));
-    let Json(response) = api::post::list(ctx.to_api(), resource_params, page_params).await?;
-
-    let params = params.simplify();
-    let pager = Pager::build("posts", &params, page_params, response.total, ctx.settings.endless_scroll, scroll);
-    let (jar, message) = match scroll {
-        Some(_) => (jar, Message::None),
-        None => web::redirect_message(jar),
-    };
-    let gallery = Gallery {
-        ctx,
-        active_tab: Tab::Post,
-        posts: response.results,
-        pager,
-        params: &params,
-        safety,
-        message,
-    };
-    match scroll {
-        Some(_) => GalleryFragmentTemplate(gallery).into_response(),
-        None => GalleryTemplate(gallery).into_response_with_jar(jar),
-    }
-}
-
-async fn toggle_safety(
-    ctx: Context,
-    hx: HxRequest,
-    jar: CookieJar,
-    Form(form): Form<SafetyToggleForm>,
-) -> WebResult<Response> {
-    let mut settings = ctx.settings;
-    settings.safety_filter.toggle(form.toggle);
-    let jar = web::settings::save(&ctx, jar, settings).await?;
-
-    let url = web::url("/posts", &ListParams::from(form))?;
-    Ok(web::redirect(&url, hx, jar))
 }
 
 async fn set_fit(ctx: Context, hx: HxRequest, jar: CookieJar, form: FitPathForm) -> WebResult<Response> {

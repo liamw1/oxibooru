@@ -36,8 +36,13 @@ form {
 
         .buttons {
             display: inline-block;
-            vertical-align: top;
             margin: 0 .5em 0 0;
+        }
+
+        /* The native button font makes buttons taller than the inputs in Firefox, with lower text. The line height
+           is left as normal, which Firefox rounds to device pixels, so what follows stays on the pixel grid. */
+        button:not(.append) {
+            font-family: 'Droid Sans', sans-serif;
         }
 
         @media (max-width:1000px) {

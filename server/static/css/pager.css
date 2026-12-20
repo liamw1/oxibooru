@@ -7,7 +7,7 @@
         position: relative;
 
         .page-header {
-            margin: 1em 0;
+            margin: .5em 0;
             position: relative;
 
             &:before {
@@ -17,7 +17,6 @@
                 top: 50%;
                 right: 0;
                 height: 3px;
-                transform: translateY(-50%);
                 background: var(--top-navigation-color);
                 z-index: 1;
             }

@@ -1,0 +1,75 @@
+{%- let post_id = post.id()? -%}
+<li id="post-{{ post_id }}" data-post-id="{{ post_id }}">
+    <a class="thumbnail-wrapper {% if post.tags()?.is_empty() %}no-tags{% else %}tags{% endif %}"
+        title="{{ post.title()? }}" {% if ctx.has_privilege(Action::PostView) %}
+        href="{{ post.url(Mode::View, &params.to_main_params(safety))? }}" {% endif %} data-shortcut="p"
+        data-shortcut-focus>
+        <span class="thumbnail" style="background-image: url({{ post.thumbnail_url()? }})">
+            <img alt="thumbnail" src="{{ post.thumbnail_url()? }}">
+        </span>
+
+        {% let post_type = post.type_()? %}
+        <span class="type" data-type="{{ post_type }}">
+            {% match post_type %}
+            {% when PostType::Video | PostType::Flash | PostType::Animation %}
+            <span class="icon"><i class="fa fa-film"></i></span>
+            {% when PostType::Image | PostType::Document %}
+            {% endmatch %}
+
+            {{ post_type }}
+        </span>
+
+        {% if post.score()? != 0 || post.favorite_count()? > 0 || post.comment_count()? > 0 %}
+        <span class="stats">
+            {% if post.score()? != 0 %}
+            <span class="icon">
+                <i class="fa fa-thumbs-up"></i>
+                <span style="display: none">score:</span>
+                {{ post.score()? }}
+            </span>
+            {% endif %}
+
+            {% if post.favorite_count()? > 0 %}
+            <span class="icon">
+                <i class="fa fa-heart"></i>
+                <span style="display: none">favorites:</span>
+                {{ post.favorite_count()? }}
+            </span>
+            {% endif %}
+
+            {% if post.comment_count()? > 0 %}
+            <span class="icon">
+                <i class="fa fa-commenting"></i>
+                <span style="display: none">comments:</span>
+                {{ post.comment_count()? }}
+            </span>
+            {% endif %}
+        </span>
+        {% endif %}
+    </a>
+
+    <div class="edit-overlay">
+        {% if ctx.has_privilege(Action::PostBulkEditTag) && params.edit == Some(EditMode::Tag) &&
+        params.bulk_tag.is_some()
+        %}
+        {% let bulk_url = params.bulk_url(post_id, offset)? %}
+        {% let post_tags = post.tags()? %}
+        {% let tagged = existing_tags.overlaps_with(post_tags) %}
+        <form method="post" action="{{ bulk_url }}" hx-post="{{ bulk_url }}" hx-target="closest li" hx-swap="outerHTML">
+            <button class="tag-flipper{% if tagged %} tagged{% endif %}" name="operation"
+                value="{% if tagged %}untag{% else %}tag{% endif %}"></button>
+        </form>
+        {% endif %}
+
+        {% if ctx.safety_enabled() && ctx.has_privilege(Action::PostBulkEditSafety) && params.edit ==
+        Some(EditMode::Safety) %}
+        {% include "partials/post/safety_flipper.html" %}
+        {% endif %}
+
+        {% if ctx.has_privilege(Action::PostBulkEditDelete) && params.edit == Some(EditMode::Delete) %}
+        <label class="delete-flipper">
+            <input type="checkbox" name="post" value="{{ post_id }}" form="bulk-delete">
+        </label>
+        {% endif %}
+    </div>
+</li>

@@ -65,18 +65,43 @@
             top: .5em;
             left: .5em;
 
+            /* Covers the thumbnail so clicking it doesn't open the post */
+            &:has(form, label) {
+                inset: 0;
+                padding: .5em;
+            }
+
+            form {
+                display: contents;
+            }
+
+            button {
+                padding: 0;
+                border: 0;
+                font: inherit;
+            }
+
             .tag-flipper,
             .delete-flipper {
                 display: inline-block;
                 padding: .5em;
                 box-sizing: border-box;
+                cursor: pointer;
 
+                /* Stretches the control over the whole thumbnail */
+                &:before {
+                    content: '';
+                    position: absolute;
+                    inset: 0;
+                }
+
+                /* Open Sans draws + and − a little below the middle of the line */
                 &:after {
-                    display: inline-block;
+                    display: block;
                     width: 1em;
                     height: 1em;
                     text-align: center;
-                    line-height: 1em;
+                    line-height: .93em;
                     font-size: 2.2em;
                     color: #fff;
                 }
@@ -87,7 +112,7 @@
                     background: rgba(0, 230, 0, 0.7);
 
                     &:after {
-                        content: '-';
+                        content: '\2212';
                     }
                 }
 
@@ -98,13 +123,9 @@
                         content: '+';
                     }
                 }
-
-                &[data-disabled] {
-                    background: rgba(200, 200, 200, 0.7);
-                }
             }
 
-            .safety-flipper a {
+            .safety-flipper button {
                 display: inline-block;
                 margin: .1em;
                 box-sizing: border-box;
@@ -121,32 +142,31 @@
                     border-color: hsl(from var(--safety) h s calc(l * 0.95));
                 }
 
-                &[data-disabled] {
-                    background: rgba(200, 200, 200, 0.7);
-                }
-
                 &:not(.active) {
                     background-color: rgb(from var(--safety) r g b / 30%);
                 }
             }
 
             .delete-flipper {
-                &.delete {
+                background: rgba(200, 200, 200, 0.7);
+
+                &:after {
+                    content: '\2212';
+                }
+
+                &:has(:checked) {
                     background: rgba(255, 0, 0, 0.7);
 
                     &:after {
                         font-family: FontAwesome;
+                        line-height: 1em;
                         /* fa-trash */
                         content: "\f1f8";
                     }
                 }
 
-                &:not(.delete) {
-                    background: rgba(200, 200, 200, 0.7);
-
-                    &:after {
-                        content: '-';
-                    }
+                &:has(:focus-visible) {
+                    outline: 2px solid var(--main-color);
                 }
             }
         }
@@ -207,12 +227,8 @@
 .post-list-header {
     white-space: nowrap;
 
-    form {
+    .search {
         margin-bottom: .75em;
-
-        * {
-            vertical-align: top;
-        }
     }
 
     form>button,
@@ -222,7 +238,7 @@
     }
 
     .bulk-edit-tags {
-        input[name=tag] {
+        input[name=bulk-tag] {
             width: 24em;
         }
 
@@ -231,8 +247,68 @@
         }
     }
 
-    .bulk-edit-delete .start {
-        margin-left: 1em;
+    .bulk-edit-delete {
+        user-select: none;
+
+        /* The label is laid over a real button, which gives the prompt its look and keeps its space while confirming */
+        .toggle {
+            display: inline-grid;
+            margin-left: 1em;
+
+            >* {
+                grid-area: 1 / 1;
+            }
+
+            button {
+                pointer-events: none;
+            }
+
+            label {
+                font-size: .95em;
+                color: var(--inactive-link-color);
+                cursor: pointer;
+            }
+        }
+
+        /* Names the checkbox for screen readers without taking up room over the button */
+        .prompt {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+
+        /* Cancel and the confirm button shift over by the button's width, so a double-click can't land on the confirm
+           button */
+        .confirm {
+            margin-left: 1em;
+        }
+
+        &:not(:has(input:checked)) :is(.cancel, .confirm),
+        &:has(input:checked) :is(.close, .prompt) {
+            display: none;
+        }
+
+        &:has(input:checked) .toggle {
+            button {
+                visibility: hidden;
+            }
+
+            label {
+                justify-self: end;
+                align-self: baseline;
+            }
+        }
+
+        &:has(input:focus-visible) .toggle button {
+            border-color: var(--text-color);
+        }
+
+        &:has(input:focus-visible:checked) .cancel {
+            outline: 2px solid var(--main-color);
+        }
     }
 
     .safety {
@@ -266,18 +342,8 @@
     }
 
     @media (max-width:1000px) {
-        form {
-            display: block;
-        }
-
-        .bulk-edit-tags:not(.opened),
-        .bulk-edit-safety:not(.opened) {
-            float: left;
-            margin-right: 1em;
-        }
-
         input[name=search-text],
-        .bulk-edit-tags input[name=tag] {
+        .bulk-edit-tags input[name=bulk-tag] {
             display: block;
             width: 100%;
             margin-bottom: .5em;
@@ -288,11 +354,7 @@
             margin-bottom: .5em;
         }
 
-        .bulk-edit-tags .append.open,
-        .bulk-edit-tags .append.hint,
-        .bulk-edit-safety .append,
-        .bulk-edit-delete.opened .start,
-        .bulk-edit-delete .append.open {
+        .bulk-edit-tags .append.hint {
             margin-left: 0;
         }
     }
@@ -301,4 +363,9 @@
 /* Cancels the last row's bottom margin so page separators sit midway between pages */
 .pager .page .post-list ul {
     margin-bottom: -.5em;
+}
+
+/* The cancelled margin collapses into the separator's, so this leaves .25em of space above it */
+.pager .page:has(.post-list) + .page .page-header {
+    margin-top: .75em;
 }

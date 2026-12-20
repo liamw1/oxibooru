@@ -1,0 +1,9 @@
+{%- let bulk_url = params.bulk_url(post.id()?, offset)? -%}
+{%- let post_safety = post.safety()? -%}
+<form class="safety-flipper" method="post" action="{{ bulk_url }}" hx-post="{{ bulk_url }}" hx-target="this"
+    hx-swap="outerHTML">
+    {% for level in PostSafety::iter() %}
+    <button class="safety-{{ level }}{% if level == post_safety %} active{% endif %}" name="operation"
+        value="{{ level }}" title="{{ level }}"></button>
+    {% endfor %}
+</form>

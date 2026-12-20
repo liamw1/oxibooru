@@ -14,6 +14,7 @@ use time::Date;
 use url::form_urlencoded;
 
 pub mod comment;
+pub mod gallery;
 pub mod login;
 pub mod password_reset;
 pub mod pool;

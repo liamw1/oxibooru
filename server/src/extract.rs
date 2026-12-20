@@ -213,7 +213,7 @@ where
     }
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Serialize, Deserialize)]
 pub struct Offset {
     offset: Option<u64>,
 }

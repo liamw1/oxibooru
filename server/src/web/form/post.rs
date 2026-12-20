@@ -18,15 +18,6 @@ use std::str::FromStr;
 use strum::Display;
 use url::Url;
 
-#[derive(Clone, Copy, Display, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-#[strum(serialize_all = "kebab-case")]
-pub enum EditMode {
-    Tag,
-    Safety,
-    Delete,
-}
-
 #[derive(PartialEq, Eq)]
 pub enum Focus {
     Tag,
@@ -90,14 +81,6 @@ pub enum SocialOperation {
 #[derive(Deserialize)]
 pub struct SocialForm {
     pub operation: SocialOperation,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub struct SafetyToggleForm {
-    pub edit: Option<EditMode>,
-    pub search_text: Option<String>,
-    pub toggle: PostSafety,
 }
 
 pub type FitPathForm = PathForm<i64, FitForm>;

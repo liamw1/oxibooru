@@ -1,5 +1,8 @@
 <div class="list-header post-list-header">
     <form class="horizontal search" method="get" action="posts">
+        {%- if let Some(mode) = params.edit -%}
+        <input type="hidden" name="edit" value="{{ mode }}">
+        {%- endif -%}
         <input type="text" id="search-text" name="search-text" value="{{ params.search_text() }}" data-shortcut="q">
         {#- -#}<wbr>{#- -#}
         <button>Search</button>
@@ -18,12 +21,12 @@
         Some(EditMode::Tag)) -%}
         <span class="bulk-edit bulk-edit-tags {% if params.edit == Some(EditMode::Tag) %}opened{% endif %}">
             {%- if params.edit == Some(EditMode::Tag) -%}
+            <a class="append close" href="{{ stop_editing_url()? }}">Stop tagging</a>
             <span class="append hint">Tagging with:</span>
             {#- -#}
-            <input type="text" name="tag">
+            <input type="text" id="bulk-tag" name="bulk-tag" value="{{ params.bulk_tag() }}">
             {#- -#}
-            <button type="button" class="start">Start tagging</button>
-            <button class="append close discourage">Stop tagging</button>
+            <button class="start">Start tagging</button>
             {%- else -%}
             <button class="append open discourage" name="edit" value="tag">Mass tag</button>
             {%- endif -%}
@@ -34,7 +37,7 @@
         params.edit == Some(EditMode::Safety)) -%}
         <span class="bulk-edit bulk-edit-safety {% if params.edit == Some(EditMode::Safety) %}opened{% endif %}">
             {%- if params.edit == Some(EditMode::Safety) -%}
-            <button class="append close discourage">Stop editing safety</button>
+            <a class="append close" href="{{ stop_editing_url()? }}">Stop editing safety</a>
             {%- else -%}
             <button class="append open discourage" name="edit" value="safety">Mass edit safety</button>
             {%- endif -%}
@@ -45,12 +48,24 @@
         Some(EditMode::Delete)) -%}
         <span class="bulk-edit bulk-edit-delete {% if params.edit == Some(EditMode::Delete) %}opened{% endif %}">
             {%- if params.edit == Some(EditMode::Delete) -%}
-            <button type="button" class="start">Delete selected posts</button>
-            <button class="append close discourage">Stop deleting</button>
+            <input type="checkbox" id="bulk-delete-toggle">
+            <span class="toggle">
+                <button type="button" tabindex="-1" aria-hidden="true">Delete selected</button>
+                <label for="bulk-delete-toggle">
+                    <span class="prompt">Delete selected</span>
+                    <span class="cancel">Cancel</span>
+                </label>
+            </span>
+            <button class="confirm" form="bulk-delete">Yes, delete selected posts</button>
+            <a class="append close" href="{{ stop_editing_url()? }}">Stop deleting</a>
             {%- else -%}
             <button class="append open discourage" name="edit" value="delete">Mass delete</button>
             {%- endif -%}
         </span>
         {%- endif -%}
     </form>
+
+    {%- if ctx.has_privilege(Action::PostBulkEditDelete) && params.edit == Some(EditMode::Delete) -%}
+    <form id="bulk-delete" method="post" action="{{ bulk_delete_url()? }}" data-unsaved-guard></form>
+    {%- endif -%}
 </div>

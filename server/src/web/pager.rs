@@ -1,4 +1,4 @@
-use crate::extract::{PageParams, Query};
+use crate::extract::{Offset, PageParams, Query};
 use crate::math::interval::Interval;
 use crate::web;
 use serde::{Deserialize, Serialize};
@@ -96,7 +96,17 @@ impl<'a, T: Serialize> Pager<'a, T> {
     }
 
     pub fn current_url(&self) -> Result<String, serde_urlencoded::ser::Error> {
-        self.offset_url((self.current_page - 1) * self.page_size)
+        self.current_url_with(self.params)
+    }
+
+    pub fn current_url_with<U: Serialize>(&self, params: &U) -> Result<String, serde_urlencoded::ser::Error> {
+        let url_params = PagerParams::new(params, self.current_offset());
+        web::url(self.route, &url_params)
+    }
+
+    pub fn offset(&self) -> Offset {
+        let offset = self.current_offset();
+        Offset::new((offset > 0).then_some(offset))
     }
 
     pub fn prev_url(&self) -> Result<Option<String>, serde_urlencoded::ser::Error> {
@@ -125,12 +135,13 @@ impl<'a, T: Serialize> Pager<'a, T> {
         self.next_url()
     }
 
+    fn current_offset(&self) -> u64 {
+        (self.current_page - 1) * self.page_size
+    }
+
     fn offset_url(&self, offset: u64) -> Result<String, serde_urlencoded::ser::Error> {
-        let params = PagerParams {
-            params: self.params,
-            offset,
-        };
-        web::url(self.route, &params)
+        let url_params = PagerParams::new(self.params, offset);
+        web::url(self.route, &url_params)
     }
 }
 
@@ -141,6 +152,12 @@ struct PagerParams<'a, T> {
     params: &'a T,
     #[serde(skip_serializing_if = "web::is_zero")]
     offset: u64,
+}
+
+impl<'a, T> PagerParams<'a, T> {
+    fn new(params: &'a T, offset: u64) -> Self {
+        Self { params, offset }
+    }
 }
 
 fn build_pages(page_size: u64, current_page: u64, total_pages: u64) -> Vec<Page> {
