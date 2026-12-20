@@ -7,7 +7,8 @@
     <meta name="theme-color" content="#24aadd">
     <meta name="mobile-web-app-capable" content="yes">
     <meta id="color-scheme" name="color-scheme" content="{{ ctx.settings.theme.color_scheme() }}">
-    <meta id="keyboard-shortcuts-state" name="keyboard-shortcuts" content="{% if ctx.settings.keyboard_shortcuts %}on{% else %}off{% endif %}">
+    <meta id="keyboard-shortcuts-state" name="keyboard-shortcuts"
+        content="{% if ctx.settings.keyboard_shortcuts %}on{% else %}off{% endif %}">
 
     {# TEMP: Fixes HTMX clobbering focused input #}
     <meta name="htmx-config" content='{"defaultSettleDelay": 0}'>
@@ -48,18 +49,22 @@
     <link rel="icon" href="static/img/favicon.png">
 
     <script src="static/js/htmx-4.0.min.js"></script>
-    <script src="static/js/expander.js"></script>
-    <script src="static/js/upload-queue.js"></script>
+
     <script src="static/js/avatar-preview.js"></script>
     <script src="static/js/endless-scroll.js"></script>
+    <script src="static/js/expander.js"></script>
     <script src="static/js/keyboard-shortcuts.js"></script>
+    <script src="static/js/network-error.js"></script>
     <script src="static/js/unsaved-guard.js"></script>
+    <script src="static/js/upload-queue.js"></script>
 
     <title>{% block title %}{{ ctx.site_name() }}{% endblock %}</title>
 </head>
 
 <body hx-boost:inherited="true">
-    <div id="nprogress"><div class="bar"></div></div>
+    <div id="nprogress">
+        <div class="bar"></div>
+    </div>
     {% include "partials/top_navigation.html" %}
 
     <main id="content-holder">

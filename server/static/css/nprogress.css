@@ -14,7 +14,7 @@
 }
 
 html:has(.htmx-request) #nprogress .bar {
-    animation: nprogress 20s cubic-bezier(.1, .7, .3, 1) 150ms;
+    animation: nprogress 90s cubic-bezier(.03, .9, 0, 1) 150ms forwards;
 }
 
 @keyframes nprogress {
