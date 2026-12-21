@@ -1,0 +1,9 @@
+<ul id="autocomplete-list" role="listbox">
+    {% for suggestion in suggestions %}
+    <li id="autocomplete-option-{{ loop.index0 }}" role="option" data-head="{{ suggestion.head }}" data-tail="{{ suggestion.tail }}">
+        <a>
+            <span class="{{ category_prefix }}-{{ suggestion.category }}">{{ suggestion.name }} ({{ suggestion.count }})</span>
+        </a>
+    </li>
+    {% endfor %}
+</ul>

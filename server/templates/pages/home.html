@@ -3,6 +3,12 @@
 {% block title %}{{ ctx.site_name() }} – Home{% endblock %}
 
 {% block main %}
+<style>
+    {% for category in categories %}
+    .tag-{{ category.name()? }} { color: {{ category.color()? }}; }
+    {% endfor %}
+</style>
+
 <div class="content-wrapper transparent-container" id="home">
     {% include "partials/message.html" %}
 
@@ -12,7 +18,9 @@
 
     {% if ctx.has_privilege(Action::PostList) %}
     <form class="horizontal" method="get" action="posts">
-        <input type="text" name="search-text" placeholder="enter some tags" data-shortcut="q">
+        <input type="text" name="search-text" placeholder="enter some tags" data-shortcut="q" {% if
+            ctx.has_privilege(Action::TagList) %} data-autocomplete="tags/autocomplete" data-autocomplete-mode="query" {%
+            endif %}>
         <button>Search</button>
         <span class=sep>or</span>
         <a href="posts">browse all posts</a>

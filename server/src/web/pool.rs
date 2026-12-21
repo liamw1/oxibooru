@@ -9,6 +9,7 @@ use crate::resource::pool_category::PoolCategoryInfo;
 use crate::schema::{pool, pool_name};
 use crate::string::SmallString;
 use crate::time::DateTime;
+use crate::web::autocomplete::{AUTOCOMPLETE_LIMIT, AutocompleteParams, AutocompleteTemplate};
 use crate::web::context::Context;
 use crate::web::form::pool::{DeletePathForm, EditPathForm, MergePathForm};
 use crate::web::pager::{Page, Pager, ScrollParams};
@@ -27,6 +28,7 @@ use tokio::try_join;
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/pools", routing::get(list))
+        .route("/pools/autocomplete", routing::get(autocomplete))
         .route("/pool/{name}", routing::get(summary_tab))
         .route("/pool/{name}/edit", routing::get(edit_tab).post(edit_submit))
         .route("/pool/{name}/merge", routing::get(merge_tab).post(merge_submit))
@@ -186,6 +188,28 @@ async fn list(
         Some(_) => ListFragmentTemplate(page).into_response(),
         None => ListTemplate(page).into_response_with_jar(jar),
     }
+}
+
+async fn autocomplete(ctx: Context, Query(params): Query<AutocompleteParams>) -> WebResult<Html> {
+    const FIELDS: [Field; 3] = [Field::Category, Field::Names, Field::PostCount];
+
+    let Some(completion) = params.completion() else {
+        let suggestions = Vec::new();
+        return AutocompleteTemplate { category_prefix: "pool", suggestions }.into_html();
+    };
+
+    let fields = FIELDS.into();
+    let query = Some(format!("{} sort:post-count", completion.search_pattern()));
+    let resource_params = Query(ResourceParams { query, fields });
+    let page_params = Query(Offset::new(None).to_page_params(AUTOCOMPLETE_LIMIT));
+    let Json(response) = api::pool::list(ctx.to_api(), resource_params, page_params).await?;
+
+    let suggestions = response
+        .results
+        .iter()
+        .map(|pool| Ok(completion.suggestion(pool.names()?, &[], pool.category()?, pool.post_count()?)))
+        .collect::<WebResult<_>>()?;
+    AutocompleteTemplate { category_prefix: "pool", suggestions }.into_html()
 }
 
 #[derive(PartialEq, Eq)]

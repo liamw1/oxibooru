@@ -46,7 +46,9 @@
                 <div class="item-input">
                     <div class="main-control">
                         <input type="text" name="new-implications" placeholder="type to add…" {% if
-                            focus==Focus::Implication %} autofocus {% endif %}>
+                            focus==Focus::Implication %} autofocus {% endif %} {% if ctx.has_privilege(Action::TagList)
+                            %} data-autocomplete="tags/autocomplete" data-autocomplete-mode="name"
+                            data-autocomplete-submit {% endif %}>
                         <button name="operation" value="add-implication">Add</button>
                     </div>
                     <ul class="compact-list">
@@ -90,7 +92,9 @@
                 <div class="item-input">
                     <div class="main-control">
                         <input type="text" name="new-suggestions" placeholder="type to add…" {% if
-                            focus==Focus::Suggestion %} autofocus {% endif %}>
+                            focus==Focus::Suggestion %} autofocus {% endif %} {% if ctx.has_privilege(Action::TagList)
+                            %} data-autocomplete="tags/autocomplete" data-autocomplete-mode="name"
+                            data-autocomplete-submit {% endif %}>
                         <button name="operation" value="add-suggestion">Add</button>
                     </div>
                     <ul class="compact-list">

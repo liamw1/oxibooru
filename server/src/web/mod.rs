@@ -20,6 +20,7 @@ use std::sync::Arc;
 use thiserror::Error;
 use tower_http::services::ServeDir;
 
+mod autocomplete;
 mod comment;
 mod context;
 mod cookie;

@@ -1,6 +1,7 @@
 <div class="list-header">
     <form class="horizontal search" method="get" action="pools">
-        <input type="text" id="search-text" name="search-text" value="{{ params.search_text() }}" data-shortcut="q">
+        <input type="text" id="search-text" name="search-text" value="{{ params.search_text() }}" data-shortcut="q"
+            data-autocomplete="pools/autocomplete" data-autocomplete-mode="query">
         {#- -#}<wbr>
         <button>Search</button>
 

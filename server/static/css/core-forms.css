@@ -429,6 +429,7 @@ input[type=file]:focus+.file-dropper {
                 display: block;
                 padding: .1em .5em;
                 transition: none;
+                cursor: pointer;
             }
 
             &.active a,

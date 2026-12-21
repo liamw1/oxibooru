@@ -1,6 +1,6 @@
 use crate::api::error::{ApiError, ApiResult};
 use crate::search::{Condition, StrCondition, TimeParsingError};
-use crate::string::{self, ParsedChar, Pattern, SplitUnescaped};
+use crate::string::{self, ParsedChar, Pattern, SplitUnescaped, unescape};
 use crate::time::DateTime;
 use std::ops::Range;
 use std::str::FromStr;
@@ -83,16 +83,6 @@ fn range_split(text: &str) -> Option<(&str, &str)> {
         (matches!(pc, ParsedChar::Normal(_)) && text[i..].starts_with(RANGE_SEPARATOR))
             .then(|| (&text[..i], &text[i + RANGE_SEPARATOR.len()..]))
     })
-}
-
-/// Replaces escaped characters with unescaped ones in `text`.
-fn unescape(text: &str) -> String {
-    string::scan(text)
-        .filter_map(|(_, parsed_char)| match parsed_char {
-            ParsedChar::Normal(c) | ParsedChar::Literal(c) => Some(c),
-            ParsedChar::Escape | ParsedChar::Quote => None,
-        })
-        .collect()
 }
 
 /// Converts a wildcard query into a SQL LIKE pattern.

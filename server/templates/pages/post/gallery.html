@@ -3,6 +3,12 @@
 {% block title %}{{ ctx.site_name() }} – Posts{% endblock %}
 
 {% block main %}
+<style>
+    {% for category in categories %}
+    .tag-{{ category.name()? }} { color: {{ category.color()? }}; }
+    {% endfor %}
+</style>
+
 <div class="pager">
     {% include "partials/post/header.html" %}
 

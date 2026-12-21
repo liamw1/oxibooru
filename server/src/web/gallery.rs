@@ -9,6 +9,7 @@ use crate::model::tag::TagName;
 use crate::resource::field::Mask;
 use crate::resource::post::{Field, Mode, PostInfo};
 use crate::resource::tag::MicroTag;
+use crate::resource::tag_category::TagCategoryInfo;
 use crate::schema::tag_name;
 use crate::string::SmallString;
 use crate::web::context::Context;
@@ -28,6 +29,7 @@ use serde::{Deserialize, Serialize};
 use server_macros::Deref;
 use std::borrow::Borrow;
 use strum::IntoEnumIterator;
+use tokio::try_join;
 
 pub fn routes() -> Router<AppState> {
     Router::new()
@@ -299,6 +301,7 @@ struct Gallery<'a> {
     pager: Pager<'a, ListParams>,
     params: &'a ListParams,
     existing_tags: ExistingTags,
+    categories: Vec<TagCategoryInfo>,
     safety: SafetyFilter,
     message: Message,
 }
@@ -337,7 +340,15 @@ async fn render_gallery(
         fields: GALLERY_FIELDS.into(),
     });
     let page_params = Query(offset.to_page_params(ctx.settings.posts_per_page.into()));
-    let Json(response) = api::post::list(ctx.to_api(), resource_params, page_params).await?;
+    let posts_future = api::post::list(ctx.to_api(), resource_params, page_params);
+    let categories_future = async {
+        if scroll.is_none() && ctx.has_privilege(Action::TagList) {
+            web::tag_category::get_categories(ctx.clone()).await
+        } else {
+            Ok(Vec::new())
+        }
+    };
+    let (Json(response), categories) = try_join!(posts_future, categories_future)?;
 
     let params = params.simplify();
     let existing_tags = match params.edit {
@@ -352,6 +363,7 @@ async fn render_gallery(
         pager,
         params: &params,
         existing_tags,
+        categories,
         safety,
         message,
     };

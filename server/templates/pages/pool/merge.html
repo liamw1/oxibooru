@@ -10,7 +10,8 @@
             <li class="target">
                 <label>Target pool</label>
                 <input type="text" name="target-pool" value="{{ pool.target_pool }}" required
-                    pattern="{{ ctx.config.regex(RegexType::Pool) }}">
+                    pattern="{{ ctx.config.regex(RegexType::Pool) }}" {% if ctx.has_privilege(Action::PoolList) %}
+                    data-autocomplete="pools/autocomplete" data-autocomplete-mode="name" {% endif %}>
             </li>
 
             <li>

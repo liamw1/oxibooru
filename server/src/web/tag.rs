@@ -3,18 +3,21 @@ use crate::app::AppState;
 use crate::config::{Action, RegexType};
 use crate::extract::{HxRequest, Json, MergeBody, Offset, Path, Query, ResourceParams};
 use crate::model::enums::ResourceType;
+use crate::model::tag::TagName;
 use crate::resource::field::Mask;
 use crate::resource::tag::{Field, TagInfo};
 use crate::resource::tag_category::TagCategoryInfo;
 use crate::schema::{tag, tag_name};
 use crate::string::SmallString;
 use crate::time::DateTime;
+use crate::update::tag::FetchMode;
+use crate::web::autocomplete::{AUTOCOMPLETE_LIMIT, AutocompleteParams, AutocompleteTemplate};
 use crate::web::context::Context;
 use crate::web::form::FormField;
 use crate::web::form::tag::{DeletePathForm, EditPathForm, Focus, MergePathForm, Operation};
 use crate::web::pager::{Page, Pager, ScrollParams};
 use crate::web::{Html, IntoHtmlExt, Message, Tab, WebResult, markdown};
-use crate::{api, time, web};
+use crate::{api, time, update, web};
 use askama::Template;
 use axum::response::Response;
 use axum::{Router, routing};
@@ -22,12 +25,15 @@ use axum_extra::extract::cookie::CookieJar;
 use diesel::{ExpressionMethods, OptionalExtension, QueryDsl, RunQueryDsl};
 use serde::{Deserialize, Serialize};
 use server_macros::Deref;
+use std::collections::HashMap;
 use std::num::NonZeroU64;
+use std::slice;
 use tokio::try_join;
 
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/tags", routing::get(list))
+        .route("/tags/autocomplete", routing::get(autocomplete))
         .route("/tag/{name}", routing::get(summary_tab))
         .route("/tag/{name}/edit", routing::get(edit_tab).post(edit_submit))
         .route("/tag/{name}/merge", routing::get(merge_tab).post(merge_submit))
@@ -95,6 +101,31 @@ async fn fetch_target_version(ctx: &Context, target_tag: SmallString) -> ApiResu
                 .first(conn)
                 .optional()?
                 .ok_or(ApiError::NotFound(ResourceType::Tag))
+        })
+        .await
+}
+
+/// Primary names of the tags each tag implies, followed recursively
+async fn deep_implications(
+    ctx: &Context,
+    names: Vec<SmallString>,
+) -> ApiResult<HashMap<SmallString, Vec<SmallString>>> {
+    ctx.to_api()
+        .transaction(move |conn, ctx| {
+            names
+                .into_iter()
+                .map(|name| {
+                    let (tag_ids, _) = update::tag::fetch_tags(conn, ctx, slice::from_ref(&name), FetchMode::Deep)?;
+                    let implied = tag_name::table
+                        .select(tag_name::name)
+                        .filter(tag_name::tag_id.eq_any(tag_ids))
+                        .filter(TagName::is_primary())
+                        .filter(tag_name::name.ne(&name))
+                        .order(tag_name::name)
+                        .load(conn)?;
+                    Ok((name, implied))
+                })
+                .collect::<ApiResult<_>>()
         })
         .await
 }
@@ -179,6 +210,59 @@ async fn list(
         Some(_) => ListFragmentTemplate(page).into_response(),
         None => ListTemplate(page).into_response_with_jar(jar),
     }
+}
+
+#[derive(Deserialize)]
+struct AutocompleteOptions {
+    #[serde(default)]
+    implications: bool,
+}
+
+async fn autocomplete(
+    ctx: Context,
+    Query(params): Query<AutocompleteParams>,
+    Query(options): Query<AutocompleteOptions>,
+) -> WebResult<Html> {
+    const FIELDS: [Field; 3] = [Field::Category, Field::Names, Field::Usages];
+
+    let Some(completion) = params.completion() else {
+        let suggestions = Vec::new();
+        return AutocompleteTemplate {
+            category_prefix: "tag",
+            suggestions,
+        }
+        .into_html();
+    };
+
+    let fields = FIELDS.into();
+    let query = Some(format!("{} sort:usages", completion.search_pattern()));
+    let resource_params = Query(ResourceParams { query, fields });
+    let page_params = Query(Offset::new(None).to_page_params(AUTOCOMPLETE_LIMIT));
+    let Json(response) = api::tag::list(ctx.to_api(), resource_params, page_params).await?;
+
+    let implications = if options.implications {
+        let names = response
+            .results
+            .iter()
+            .map(|tag| tag.primary_name().map(SmallString::from))
+            .collect::<Result<_, _>>()?;
+        deep_implications(&ctx, names).await?
+    } else {
+        HashMap::new()
+    };
+    let suggestions = response
+        .results
+        .iter()
+        .map(|tag| {
+            let implied = implications.get(tag.primary_name()?).map_or(&[][..], Vec::as_slice);
+            Ok(completion.suggestion(tag.names()?, implied, tag.category()?, tag.usages()?))
+        })
+        .collect::<WebResult<_>>()?;
+    AutocompleteTemplate {
+        category_prefix: "tag",
+        suggestions,
+    }
+    .into_html()
 }
 
 #[derive(PartialEq, Eq)]

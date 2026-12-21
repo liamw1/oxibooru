@@ -359,3 +359,13 @@ pub fn escape(text: &str) -> String {
     }
     out
 }
+
+/// Replaces escaped characters with unescaped ones in `text`.
+pub fn unescape(text: &str) -> String {
+    scan(text)
+        .filter_map(|(_, parsed_char)| match parsed_char {
+            ParsedChar::Normal(c) | ParsedChar::Literal(c) => Some(c),
+            ParsedChar::Escape | ParsedChar::Quote => None,
+        })
+        .collect()
+}

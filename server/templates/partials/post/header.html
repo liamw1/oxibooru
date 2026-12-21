@@ -3,7 +3,9 @@
         {%- if let Some(mode) = params.edit -%}
         <input type="hidden" name="edit" value="{{ mode }}">
         {%- endif -%}
-        <input type="text" id="search-text" name="search-text" value="{{ params.search_text() }}" data-shortcut="q">
+        <input type="text" id="search-text" name="search-text" value="{{ params.search_text() }}" data-shortcut="q" {%
+            if ctx.has_privilege(Action::TagList) %} data-autocomplete="tags/autocomplete"
+            data-autocomplete-mode="query" {% endif %}>
         {#- -#}<wbr>{#- -#}
         <button>Search</button>
 
@@ -24,7 +26,9 @@
             <a class="append close" href="{{ stop_editing_url()? }}">Stop tagging</a>
             <span class="append hint">Tagging with:</span>
             {#- -#}
-            <input type="text" id="bulk-tag" name="bulk-tag" value="{{ params.bulk_tag() }}">
+            <input type="text" id="bulk-tag" name="bulk-tag" value="{{ params.bulk_tag() }}" {% if
+                ctx.has_privilege(Action::TagList) %} data-autocomplete="tags/autocomplete?implications=true"
+                data-autocomplete-mode="query" {% endif %}>
             {#- -#}
             <button class="start">Start tagging</button>
             {%- else -%}

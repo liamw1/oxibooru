@@ -21,6 +21,11 @@ pub fn routes() -> Router<AppState> {
 
 pub async fn get_categories(ctx: Context) -> ApiResult<Vec<PoolCategoryInfo>> {
     const FIELDS: [Field; 2] = [Field::Name, Field::Color];
+
+    // Return empty list here so that unprivilege users get unstyled pool instead of errors
+    if !ctx.has_privilege(Action::PoolCategoryView) || !ctx.has_privilege(Action::PoolCategoryList) {
+        return Ok(Vec::new());
+    }
     api::pool_category::list(ctx.to_api(), Query(FIELDS.into()))
         .await
         .map(|Json(response)| response.results)

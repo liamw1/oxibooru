@@ -10,7 +10,8 @@
             <li class="target">
                 <label>Target tag</label>
                 <input type="text" name="target-tag" value="{{ tag.target_tag }}" required
-                    pattern="{{ ctx.config.regex(RegexType::Tag) }}">
+                    pattern="{{ ctx.config.regex(RegexType::Tag) }}" {% if ctx.has_privilege(Action::TagList) %}
+                    data-autocomplete="tags/autocomplete" data-autocomplete-mode="name" {% endif %}>
             </li>
 
             <li>
