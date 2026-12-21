@@ -78,8 +78,8 @@ impl ElementMap {
     pub async fn append_pools(&mut self, ctx: Context, joined_names: &str) -> WebResult<()> {
         const FIELDS: [Field; 3] = [Field::Category, Field::Names, Field::PostCount];
 
-        let input_names: HashSet<_> = string::split_unescaped_whitespace(joined_names).collect();
-        let input_names_vec: Vec<_> = input_names.iter().copied().map(SmallString::from).collect();
+        let input_names: HashSet<_> = string::split_names(joined_names).collect();
+        let input_names_vec: Vec<_> = input_names.iter().cloned().collect();
         let (added_pools, new_names, default_category) = ctx
             .to_api()
             .transaction(move |conn, ctx| {

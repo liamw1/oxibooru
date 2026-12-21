@@ -243,15 +243,15 @@
             }
         }
 
+        .post-source textarea,
+        .post-description textarea {
+            height: 4em;
+        }
+
         .post-source textarea {
             white-space: pre;
             overflow-wrap: normal;
             overflow-x: scroll;
-        }
-
-        .post-description textarea {
-            resize: vertical;
-            min-height: 200px;
         }
 
         .post-content input[type=file],

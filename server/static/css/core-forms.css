@@ -186,6 +186,10 @@ input[type=number] {
     transition: border-color .1s linear, background-color .1s linear;
 }
 
+textarea {
+    resize: vertical;
+}
+
 select:disabled,
 textarea:disabled,
 input[type=text]:disabled,

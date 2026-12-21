@@ -130,7 +130,7 @@ struct ExistingTags {
 }
 
 impl ExistingTags {
-    fn from_query(conn: &mut PgConnection, bulk_names: &[&str]) -> QueryResult<Self> {
+    fn from_query(conn: &mut PgConnection, bulk_names: &[SmallString]) -> QueryResult<Self> {
         let aliases = diesel::alias!(tag_name as aliases);
         let primary_names = tag_name::table
             .inner_join(aliases.on(aliases.field(tag_name::tag_id).eq(tag_name::tag_id)))
@@ -158,7 +158,7 @@ impl ExistingTags {
         ctx.to_api()
             .transaction({
                 move |conn, _| {
-                    let bulk_names: Vec<_> = string::split_unescaped_whitespace(&bulk_tag).collect();
+                    let bulk_names: Vec<_> = string::split_names(&bulk_tag).collect();
                     if bulk_names.is_empty() {
                         Ok(Self::default())
                     } else {
@@ -231,8 +231,8 @@ async fn apply_bulk_edit(
             let tags = post_tags
                 .iter()
                 .map(MicroTag::primary_name)
-                .chain(string::split_unescaped_whitespace(params.bulk_tag()))
                 .map(SmallString::from)
+                .chain(string::split_names(params.bulk_tag()))
                 .collect();
             let post = update_post(ctx, &post, fields, Some(tags), None).await?;
 

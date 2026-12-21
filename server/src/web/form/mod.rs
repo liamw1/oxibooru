@@ -205,9 +205,7 @@ fn some_default<T: Default>() -> Option<T> {
 }
 
 fn split_into_names(joined_names: &str) -> Vec<SmallString> {
-    string::split_unescaped_whitespace(joined_names)
-        .map(SmallString::from)
-        .collect()
+    string::split_names(joined_names).collect()
 }
 
 fn split_into_ids(joined_ids: &str) -> Result<Vec<i64>, ParseIntError> {

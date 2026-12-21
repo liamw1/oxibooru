@@ -321,6 +321,14 @@ pub fn split_unescaped_whitespace(text: &str) -> impl Iterator<Item = &str> {
     SplitUnescaped::new(text, IsWhitespace).filter(|term| !term.is_empty())
 }
 
+/// Splits `text` into names separated by unescaped whitespace, removing quotes and escapes from each name.
+pub fn split_names(text: &str) -> impl Iterator<Item = SmallString> {
+    split_unescaped_whitespace(text)
+        .map(unescape)
+        .filter(|name| !name.is_empty())
+        .map(|name| SmallString::from(name.as_str()))
+}
+
 /// Finds the byte index of next unescaped character that matches `pattern` in `text`.
 pub fn next_unescaped_split<P: Pattern>(text: &str, pattern: P) -> Option<usize> {
     scan(text)
@@ -368,4 +376,15 @@ pub fn unescape(text: &str) -> String {
             ParsedChar::Escape | ParsedChar::Quote => None,
         })
         .collect()
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn names() {
+        let names: Vec<_> = split_names(r#""a b" c\ d "e\"f" "" g"#).collect();
+        assert_eq!(names, ["a b", "c d", "e\"f", "g"].map(SmallString::from));
+    }
 }
