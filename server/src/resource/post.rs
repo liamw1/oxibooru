@@ -1,4 +1,5 @@
 use crate::api::context::Context;
+use crate::api::error::{ApiError, ApiResult};
 use crate::auth::Client;
 use crate::config::Config;
 use crate::content::hash::{Checksum, Md5Checksum, PostHash};
@@ -93,8 +94,25 @@ impl Note {
         }
     }
 
+    pub fn from_points_string(points: &str, text: LargeString) -> ApiResult<Self> {
+        let polygon = points
+            .split_whitespace()
+            .map(|point| {
+                let (x, y) = point.split_once(',')?;
+                Some([x.parse().ok()?, y.parse().ok()?])
+            })
+            .collect::<Option<_>>()
+            .ok_or(ApiError::InvalidNotePolygon)?;
+        Ok(Self { id: 0, polygon, text })
+    }
+
     pub fn id(&self) -> i64 {
         self.id
+    }
+
+    pub fn verify(&self) -> ApiResult<()> {
+        let is_valid = self.polygon.len() > 2 && self.polygon.as_flattened().iter().all(|x| (0.0..=1.0).contains(x));
+        is_valid.then_some(()).ok_or(ApiError::InvalidNotePolygon)
     }
 
     pub fn centroid(&self) -> (f64, f64) {

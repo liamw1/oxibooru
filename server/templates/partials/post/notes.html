@@ -1,0 +1,17 @@
+<div class="post-overlay" id="post-notes" {% if oob_swap_notes %} hx-swap-oob="true" {% endif %}>
+    {% for note in post.notes()? %}
+    {% let (x, y) = note.centroid() %}
+    {# Hovering the polygon reveals the text, which is anchored to the polygon's centroid #}
+    <div class="note" data-note="{{ loop.index0 }}"
+        style="--anchor: --note-{{ loop.index0 }}; --x: {{ x * 100.0 }}%; --y: {{ y * 100.0 }}%;">
+        <svg viewBox="0 0 1 1" preserveAspectRatio="none">
+            <polygon vector-effect="non-scaling-stroke" points="{{ note.points_string() }}"></polygon>
+        </svg>
+        <div class="note-text">
+            <div class="wrapper markdown">
+                {{- markdown::render(note.text) | safe -}}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>

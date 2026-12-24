@@ -292,12 +292,14 @@ where
 }
 
 fn redirect(relative_url: &str, hx: HxRequest, jar: CookieJar) -> Response {
+    // Absolute because browsers resolve redirects against the request URL, not <base href>
     // TODO: Generate using base URL
-    // TODO: Sanitize relative_url, since htmx assigns HX-Redirect to location.href unchecked (javascript: URLs would execute)
+    // TODO: Sanitize relative_url, since browsers treat a leading `/\` as the start of another host
+    let url = format!("/{}", relative_url.trim_start_matches('/'));
     if hx.full_page() {
-        (jar, Redirect::to(relative_url)).into_response()
+        (jar, Redirect::to(&url)).into_response()
     } else {
-        (jar, [("HX-Redirect", relative_url)], "").into_response()
+        (jar, [("HX-Redirect", url)], "").into_response()
     }
 }
 

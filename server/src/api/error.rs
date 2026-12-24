@@ -59,6 +59,8 @@ pub enum ApiError {
     InvalidExpirationTime,
     InvalidHeader(#[from] reqwest::header::InvalidHeaderValue),
     InvalidMime(#[from] mime::FromStrError),
+    #[error("Notes must have at least 3 points, with coordinates between 0 and 1")]
+    InvalidNotePolygon,
     #[error("Invalid sort token")]
     InvalidSort,
     #[error("Token name must be between 1 and 64 characters")]
@@ -152,6 +154,7 @@ impl ApiError {
             | Self::InvalidEmailAddress(_)
             | Self::InvalidSort
             | Self::InvalidExpirationTime
+            | Self::InvalidNotePolygon
             | Self::InvalidTokenName
             | Self::InvalidTime(_)
             | Self::InvalidUploadToken
@@ -209,6 +212,7 @@ impl ApiError {
             Self::InvalidEmail(_) => "Invalid Email",
             Self::InvalidHeader(_) => "Invalid Header",
             Self::InvalidMime(_) => "Invalid MIME",
+            Self::InvalidNotePolygon => "Invalid Note Polygon",
             Self::InvalidSort => "Invalid Sort",
             Self::InvalidExpirationTime => "Invalid Expiration Time",
             Self::InvalidTokenName => "Invalid Token Name",

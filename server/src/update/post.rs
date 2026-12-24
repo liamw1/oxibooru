@@ -126,7 +126,8 @@ pub fn set_pools(conn: &mut PgConnection, post_id: i64, pools: &[i64]) -> QueryR
 }
 
 /// Replaces the current set of notes with `notes` for post associated with `post_id`.
-pub fn set_notes(conn: &mut PgConnection, post_id: i64, notes: &[Note]) -> QueryResult<()> {
+pub fn set_notes(conn: &mut PgConnection, post_id: i64, notes: &[Note]) -> ApiResult<()> {
+    notes.iter().try_for_each(Note::verify)?;
     let new_post_notes: Vec<_> = notes.iter().map(|note| note.to_new_post_note(post_id)).collect();
 
     diesel::delete(post_note::table)

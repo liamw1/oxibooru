@@ -3,8 +3,8 @@
 {% block sidebar_content %}
 <div id="sidebar-content" class="edit-sidebar">
     <form method="post" action="{{ post.url(Mode::Edit, params)? }}" hx-post="{{ post.url(Mode::Edit, params)? }}"
-        hx-target="#sidebar-content" enctype="multipart/form-data" data-unsaved-guard {% if post.is_dirty() %}
-        data-dirty {% endif %}>
+        hx-target="#sidebar-content" hx-swap="outerHTML" enctype="multipart/form-data" data-unsaved-guard {% if
+        post.is_dirty() %} data-dirty {% endif %}>
         <input type="hidden" name="version" value="{{ post.version }}">
 
         {# Extra fields needed for re-render #}
@@ -192,15 +192,41 @@
             </div>
         </details>
         {% endif %}
-        {% if ctx.has_privilege(Action::PostEditNote) %}
-        <details class="expander" data-expander="notes">
+        {% if ctx.can_edit_notes(post.type_()?) %}
+        <details class="expander" data-expander="notes" {% if post.notes.as_ref().is_some_and(FormField::is_modified) %}
+            open {% endif %}>
+            {% for note in post.notes.iter().flat_map(FormField::original) %}
+            <input type="hidden" name="notes[original][{{ loop.index0 }}][polygon]" value="{{ note.polygon() }}">
+            <input type="hidden" name="notes[original][{{ loop.index0 }}][text]" value="{{ note.text() }}">
+            {% endfor %}
+
             <summary>
                 <span>Notes ({{ post.note_count() }})</span>
                 <i class="fa fa-chevron-down"></i>
             </summary>
             <div class="expander-content">
                 <section class="notes">
-                    {# TODO #}
+                    <input type="hidden" name="new-note">
+                    <button name="operation" value="add-note">Add a note</button>
+                    <p class="hint drawing-hint">
+                        Drag to draw a box, or click to place corners. Enter finishes the shape and Escape undoes the
+                        last corner.
+                    </p>
+                    <ul class="compact-list">
+                        {% for note in post.notes.iter().flat_map(FormField::current) %}
+                        <li data-note="{{ loop.index0 }}">
+                            <button class="remove" data-pseudo-content="×" name="operation"
+                                value="remove-note-{{ loop.index0 }}" title="Remove note"></button>
+                            <textarea name="notes[current][{{ loop.index0 }}][text]" placeholder="Note text" {% if let
+                                Focus::Note(index)=focus && *index==loop.index0 %} autofocus {% endif %}>
+                                {{- note.text() -}}
+                            </textarea>
+                            <input type="text" class="polygon" name="notes[current][{{ loop.index0 }}][polygon]"
+                                value="{{ note.polygon() }}" title="Corners as x,y pairs between 0 and 1"
+                                autocomplete="off">
+                        </li>
+                        {% endfor %}
+                    </ul>
                 </section>
             </div>
         </details>
@@ -287,5 +313,9 @@
         </details>
         {% endif %}
     </form>
+
+    {% if oob_swap_notes && ctx.can_edit_notes(post.type_()?) %}
+    {% include "partials/post/notes.html" %}
+    {% endif %}
 </div>
 {% endblock %}

@@ -3,7 +3,7 @@ use crate::api::error::{ApiError, ApiResult};
 use crate::app::AppState;
 use crate::auth::Client;
 use crate::config::Action;
-use crate::model::enums::UserRank;
+use crate::model::enums::{PostType, UserRank};
 use crate::model::settings::BrowsingSettings;
 use crate::resource::NotRequested;
 use crate::resource::comment::CommentInfo;
@@ -87,6 +87,10 @@ impl Context {
             || self.has_privilege(Action::PostFeature)
             || self.has_privilege(Action::PostDelete)
             || self.has_privilege(Action::PostMerge)
+    }
+
+    pub fn can_edit_notes(&self, post_type: impl Borrow<PostType>) -> bool {
+        self.has_privilege(Action::PostEditNote) && post_type.borrow().supports_notes()
     }
 
     pub fn can_edit_pools(&self) -> bool {

@@ -1,0 +1,5 @@
+{
+    "description": "Notes must have at least 3 points, with coordinates between 0 and 1",
+    "name": "InvalidNotePolygon",
+    "title": "Invalid Note Polygon"
+}

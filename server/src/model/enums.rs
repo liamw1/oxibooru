@@ -92,6 +92,16 @@ pub enum PostType {
     Document,
 }
 
+impl PostType {
+    /// Videos and flash are excluded so that notes don't cover their controls.
+    pub fn supports_notes(self) -> bool {
+        match self {
+            Self::Image | Self::Animation | Self::Document => true,
+            Self::Video | Self::Flash => false,
+        }
+    }
+}
+
 impl ToSql<SmallInt, Pg> for PostType {
     fn to_sql(&self, out: &mut Output<Pg>) -> serialize::Result {
         out.write_all(&(*self as i16).to_be_bytes())?;

@@ -1687,6 +1687,7 @@ mod test {
         verify_response("POST /posts", "post/create/invalid_tag").await?;
         verify_response("POST /posts", "post/create/invalid_safety").await?;
         verify_response("POST /posts", "post/create/invalid_note").await?;
+        verify_response("POST /posts", "post/create/note_out_of_range").await?;
         verify_response("POST /posts", "post/create/invalid_flag").await?;
         verify_response("POST /posts", "post/create/invalid_content_token").await?;
         verify_response("POST /posts", "post/create/invalid_thumbnail_token").await?;
@@ -1703,6 +1704,8 @@ mod test {
         verify_response("PUT /post/1", "post/edit/invalid_tag").await?;
         verify_response("PUT /post/1", "post/edit/invalid_safety").await?;
         verify_response("PUT /post/1", "post/edit/invalid_note").await?;
+        verify_response("PUT /post/1", "post/edit/note_out_of_range").await?;
+        verify_response("PUT /post/1", "post/edit/note_too_few_points").await?;
         verify_response("PUT /post/1", "post/edit/invalid_flag").await?;
         verify_response("PUT /post/1", "post/edit/invalid_content_token").await?;
         verify_response("PUT /post/1", "post/edit/invalid_thumbnail_token").await?;

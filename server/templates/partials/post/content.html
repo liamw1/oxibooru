@@ -24,26 +24,8 @@
     </video>
     {% endmatch %}
 
-    {# Videos and flash are excluded so that the overlay doesn't cover their controls #}
-    {% if !post.notes()?.is_empty() && !matches!(post.type_()?, PostType::Video | PostType::Flash) %}
-    <div class="post-overlay" data-state="read-only">
-        {% for note in post.notes()? %}
-        {% let (x, y) = note.centroid() %}
-        {# Hovering the polygon reveals the text, which is anchored to the polygon's centroid #}
-        <div class="note" style="--anchor: --note-{{ loop.index0 }}; --x: {{ x * 100.0 }}%; --y: {{ y * 100.0 }}%;">
-            <svg class="notes-overlay" viewBox="0 0 1 1" preserveAspectRatio="none">
-                <g>
-                    <polygon vector-effect="non-scaling-stroke" points="{{ note.points_string() }}"></polygon>
-                </g>
-            </svg>
-            <div class="note-anchor"></div>
-            <div class="note-text" data-state="read-only">
-                <div class="wrapper markdown">
-                    {{ markdown::render(note.text) | safe }}
-                </div>
-            </div>
-        </div>
-        {% endfor %}
-    </div>
+    {% if post.type_()?.supports_notes() %}
+    {% let oob_swap_notes = false %}
+    {% include "partials/post/notes.html" %}
     {% endif %}
 </div>

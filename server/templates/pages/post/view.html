@@ -134,5 +134,9 @@
         </p>
         {% endif %}
     </nav>
+
+    {% if oob_swap_notes && ctx.can_edit_notes(*post.type_()?) %}
+    {% include "partials/post/notes.html" %}
+    {% endif %}
 </div>
 {% endblock %}

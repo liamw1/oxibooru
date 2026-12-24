@@ -314,7 +314,7 @@ async fn edit_submit(
 
             let new_name = user.name()?;
             if !hx.htmx() || new_name != &form.path || changes_navigation {
-                let edit_url = format!("/{}/edit", web::user_url(new_name));
+                let edit_url = format!("{}/edit", web::user_url(new_name));
                 return Ok(web::redirect_with_message(&edit_url, hx, jar, SAVED_MESSAGE));
             }
 
@@ -397,7 +397,7 @@ async fn tokens_revoke(ctx: Context, hx: HxRequest, jar: CookieJar, form: TokenR
     let message = match api::user_token::delete(ctx.to_api(), Path((name.clone(), form.id))).await {
         Ok(Json(())) => {
             if !hx.htmx() {
-                let tokens_url = format!("/{}/tokens", web::user_url(&name));
+                let tokens_url = format!("{}/tokens", web::user_url(&name));
                 return Ok(web::redirect_with_message(&tokens_url, hx, jar, TOKEN_REVOKED_MESSAGE));
             }
             Message::Success(TOKEN_REVOKED_MESSAGE.into())

@@ -22,6 +22,7 @@ use url::Url;
 pub enum Focus {
     Tag,
     Pool,
+    Note(usize),
     None,
 }
 
@@ -33,8 +34,10 @@ pub enum Operation {
     Delete,
     AddTag,
     AddPool,
+    AddNote,
     RemoveTag(i64),
     RemovePool(i64),
+    RemoveNote(usize),
 }
 
 impl FromStr for Operation {
@@ -47,11 +50,14 @@ impl FromStr for Operation {
             "delete" => Some(Self::Delete),
             "add-tag" => Some(Self::AddTag),
             "add-pool" => Some(Self::AddPool),
+            "add-note" => Some(Self::AddNote),
             _ => {
                 if let Some(index) = s.strip_prefix("remove-tag-") {
                     index.parse().map(Self::RemoveTag).ok()
                 } else if let Some(index) = s.strip_prefix("remove-pool-") {
                     index.parse().map(Self::RemovePool).ok()
+                } else if let Some(index) = s.strip_prefix("remove-note-") {
+                    index.parse().map(Self::RemoveNote).ok()
                 } else {
                     None
                 }
@@ -91,6 +97,35 @@ pub struct FitForm {
     pub query: Option<String>,
 }
 
+#[derive(Clone, PartialEq, Eq, Deserialize)]
+pub struct NoteElement {
+    polygon: String,
+    text: LargeString,
+}
+
+impl NoteElement {
+    pub fn polygon(&self) -> &str {
+        &self.polygon
+    }
+
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    fn to_note(&self) -> ApiResult<Note> {
+        Note::from_points_string(&self.polygon, self.text.clone())
+    }
+}
+
+impl From<Note> for NoteElement {
+    fn from(note: Note) -> Self {
+        Self {
+            polygon: note.points_string(),
+            text: note.text,
+        }
+    }
+}
+
 pub type EditPathForm = PathForm<i64, EditForm>;
 
 #[derive(Deserialize)]
@@ -107,6 +142,7 @@ pub struct EditForm {
     pub description: Option<FormField<LargeString>>,
     pub tags: Option<FormField<TagElementMap>>,
     pub pools: Option<FormField<PoolElementMap>>,
+    pub notes: Option<FormField<Vec<NoteElement>>>,
     #[serde(rename = "type")]
     type_: PostType,
     mime_type: MimeType,
@@ -126,6 +162,7 @@ pub struct EditForm {
     pub remove_thumbnail: bool,
     new_tags: Option<SmallString>,
     new_pools: Option<SmallString>,
+    new_note: Option<String>,
 }
 
 impl EditPathForm {
@@ -154,8 +191,10 @@ impl EditPathForm {
             description: post.description.map(FormField::from),
             tags: post.tags.map(TagElementMap::from).map(FormField::from),
             pools: post.pools.map(PoolElementMap::from).map(FormField::from),
+            notes: post.notes.map(note_elements).map(FormField::from),
             new_tags: None,
             new_pools: None,
+            new_note: None,
         };
         Ok(Self { path, form })
     }
@@ -173,6 +212,7 @@ impl EditPathForm {
             || self.description.as_ref().is_some_and(FormField::is_modified)
             || self.tags.as_ref().is_some_and(FormField::is_modified)
             || self.pools.as_ref().is_some_and(FormField::is_modified)
+            || self.notes.as_ref().is_some_and(FormField::is_modified)
     }
 
     pub fn id(&self) -> Result<i64, !> {
@@ -216,11 +256,12 @@ impl EditPathForm {
     }
 
     pub fn note_count(&self) -> usize {
-        0 // TODO
+        self.notes.as_ref().map_or(0, |notes| notes.current().len())
     }
 
-    pub fn notes(&self) -> Result<&[Note], !> {
-        Ok(&[]) // TODO
+    pub fn notes(&self) -> Result<Vec<Note>, !> {
+        let notes = self.notes.iter().flat_map(FormField::current);
+        Ok(notes.filter_map(|note| note.to_note().ok()).collect())
     }
 
     pub fn url<T: Serialize>(&self, mode: Mode, params: &T) -> Result<String, serde_urlencoded::ser::Error> {
@@ -252,7 +293,12 @@ impl EditPathForm {
                 .as_ref()
                 .and_then(FormField::form_value)
                 .map(PoolElementMap::names),
-            notes: None,
+            notes: self
+                .notes
+                .as_ref()
+                .and_then(FormField::form_value)
+                .map(|notes| notes.iter().map(NoteElement::to_note).collect())
+                .transpose()?,
             flags: self.flags.as_ref().and_then(FormField::form_value_cloned),
             content_token: self.content_token.clone(),
             content_url: parse_url(&self.new_content_url)?,
@@ -293,6 +339,39 @@ impl EditPathForm {
             pools.current.remove(&index);
         }
         (self, Focus::None, Message::None)
+    }
+
+    /// Users who can't edit notes don't have them in their form, but should still see them.
+    pub fn with_saved_notes(mut self, saved_notes: Vec<Note>) -> Self {
+        self.notes
+            .get_or_insert_with(|| FormField::from(note_elements(saved_notes)));
+        self
+    }
+
+    pub fn with_note_removed(mut self, index: usize) -> (Self, Focus, Message) {
+        if let Some(notes) = &mut self.notes
+            && index < notes.current.len()
+        {
+            notes.current.remove(index);
+        }
+        (self, Focus::None, Message::None)
+    }
+
+    pub fn with_new_note(mut self) -> (Self, Focus, Message) {
+        const DEFAULT_POLYGON: &str = "0.4,0.4 0.6,0.4 0.6,0.6 0.4,0.6";
+
+        let polygon = self
+            .new_note
+            .take()
+            .filter(|polygon| !polygon.is_empty())
+            .unwrap_or_else(|| DEFAULT_POLYGON.to_owned());
+        let notes = &mut self.notes.get_or_insert_default().current;
+        notes.push(NoteElement {
+            polygon,
+            text: LargeString::default(),
+        });
+        let focus = Focus::Note(notes.len() - 1);
+        (self, focus, Message::None)
     }
 
     pub async fn with_new_tags(mut self, ctx: Context) -> WebResult<(Self, Focus, Message)> {
@@ -385,6 +464,10 @@ impl MergePathForm {
             replace_content: self.content != self.merge_to,
         }
     }
+}
+
+fn note_elements(notes: Vec<Note>) -> Vec<NoteElement> {
+    notes.into_iter().map(NoteElement::from).collect()
 }
 
 fn parse_url(url: &str) -> ApiResult<Option<Url>> {

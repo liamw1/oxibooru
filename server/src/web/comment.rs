@@ -138,9 +138,7 @@ impl Location {
 
     fn redirect_url(&self, comment: &CommentInfo) -> WebResult<String> {
         let comment_id = comment.id()?;
-        // Absolute because browsers resolve redirects against the request URL, not <base href>
-        // TODO: Generalize
-        self.url(comment).map(|url| format!("/{url}#comment-{comment_id}"))
+        self.url(comment).map(|url| format!("{url}#comment-{comment_id}"))
     }
 
     async fn render(self, ctx: Context, post_id: i64, state: CommentState) -> WebResult<Html> {
@@ -423,7 +421,7 @@ async fn delete_submit(
     let comment = get_comment(ctx.clone(), comment_id).await?;
     match api::comment::delete(ctx.to_api(), Path(comment_id), Json(body)).await {
         Ok(Json(())) => Ok(if hx.full_page() {
-            let redirect_url = format!("/{}", location.url(&comment)?);
+            let redirect_url = location.url(&comment)?;
             web::redirect(&redirect_url, hx, jar)
         } else {
             Html(String::new()).into_response()

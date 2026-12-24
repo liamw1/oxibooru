@@ -167,7 +167,7 @@ async fn set_fit(ctx: Context, hx: HxRequest, jar: CookieJar, form: FitPathForm)
     let jar = web::settings::save(&ctx, jar, settings).await?;
 
     let url = web::post_url(post_id, &MainParams { query: form.query })?;
-    Ok(web::redirect(&format!("/{url}"), hx, jar))
+    Ok(web::redirect(&url, hx, jar))
 }
 
 struct PostPage<T> {
@@ -185,6 +185,7 @@ struct PostPage<T> {
     comment_state: Option<CommentState>,
     focus: Focus,
     message: Message,
+    oob_swap_notes: bool,
 }
 
 impl PostPage<PostInfo> {
@@ -206,6 +207,7 @@ impl PostPage<PostInfo> {
             comment_state: None,
             focus: Focus::None,
             message: Message::None,
+            oob_swap_notes: false,
         })
     }
 }
@@ -220,6 +222,7 @@ struct ViewFragmentTemplate {
     ctx: Context,
     post: PostInfo,
     params: MainParams,
+    oob_swap_notes: bool,
 }
 
 async fn view(ctx: Context, path: Path<i64>, Query(params): Query<MainParams>, hx: HxRequest) -> WebResult<Html> {
@@ -228,7 +231,13 @@ async fn view(ctx: Context, path: Path<i64>, Query(params): Query<MainParams>, h
         ViewTemplate(page_info).into_html()
     } else {
         let post = get_post(ctx.clone(), path, &params, VIEW_FIELDS.into()).await?;
-        ViewFragmentTemplate { ctx, post, params }.into_html()
+        ViewFragmentTemplate {
+            ctx,
+            post,
+            params,
+            oob_swap_notes: true,
+        }
+        .into_html()
     }
 }
 
@@ -261,7 +270,7 @@ async fn social(
     if hx.htmx() {
         SocialFragmentTemplate { ctx, post, params }.into_response()
     } else {
-        let url = format!("/{}", post.url(Mode::View, &params)?);
+        let url = post.url(Mode::View, &params)?;
         Ok(web::redirect(&url, hx, jar))
     }
 }
@@ -278,6 +287,7 @@ struct EditFragmentTemplate {
     params: MainParams,
     focus: Focus,
     message: Message,
+    oob_swap_notes: bool,
 }
 
 async fn edit(
@@ -300,6 +310,7 @@ async fn edit(
             params,
             focus: Focus::None,
             message,
+            oob_swap_notes: true,
         }
         .into_response_with_jar(jar)
     }
@@ -330,6 +341,7 @@ async fn edit_page(
         comment_state,
         focus: Focus::None,
         message,
+        oob_swap_notes: false,
     })
 }
 
@@ -379,6 +391,8 @@ async fn edit_submit(
         Operation::AddPool => form.with_new_pools(ctx.clone()).await?,
         Operation::RemoveTag(index) => form.with_tag_removed(index),
         Operation::RemovePool(index) => form.with_pool_removed(index),
+        Operation::AddNote => form.with_new_note(),
+        Operation::RemoveNote(index) => form.with_note_removed(index),
         Operation::Save => {
             let focus = Focus::None;
             let result = match form.to_body() {
@@ -420,7 +434,7 @@ async fn edit_submit(
     };
 
     if hx.full_page() {
-        let saved_fields = [Field::Description, Field::Comments].into();
+        let saved_fields = [Field::Description, Field::Comments, Field::Notes].into();
         let saved_post_future = get_post(ctx.clone(), updated_form.path(), &params, saved_fields);
         let neighbors_and_categories_future =
             get_neighbors_and_categories(ctx.clone(), updated_form.path(), &params, fields);
@@ -432,7 +446,7 @@ async fn edit_submit(
             mode: Mode::Edit,
             description: saved_post.description().cloned()?,
             comments: saved_post.comments().cloned()?,
-            post: updated_form,
+            post: updated_form.with_saved_notes(saved_post.notes().cloned()?),
             prev_post: neighbors.prev,
             next_post: neighbors.next,
             tag_categories,
@@ -441,6 +455,7 @@ async fn edit_submit(
             comment_state: None,
             focus,
             message,
+            oob_swap_notes: false,
         };
         EditTemplate(page_info).into_response()
     } else {
@@ -450,6 +465,7 @@ async fn edit_submit(
             params,
             focus,
             message,
+            oob_swap_notes: true,
         }
         .into_response()
     }

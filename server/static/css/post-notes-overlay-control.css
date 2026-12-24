@@ -1,7 +1,10 @@
 .post-overlay {
+    pointer-events: none;
+    user-select: none;
+
     &,
     .note,
-    .notes-overlay {
+    svg {
         position: absolute;
         top: 0;
         left: 0;
@@ -9,69 +12,99 @@
         height: 100%;
     }
 
-    &:is([data-state=ready-to-draw], [data-state=drawing-rectangle], [data-state=drawing-polygon]):after {
-        border: .3em dashed var(--active-note-overlay-border-color);
-        background: var(--active-note-overlay-background-color);
-        content: ' ';
-        pointer-events: none;
-        position: absolute;
-        inset: 0;
-    }
-
-    &[data-state=read-only] {
-        pointer-events: none;
-    }
-}
-
-.notes-overlay g {
-    stroke-width: 1px;
-
     polygon {
         fill: var(--note-background-color);
         stroke: var(--note-border-color);
+        stroke-width: 1px;
         pointer-events: auto;
     }
 
-    ellipse {
-        display: none;
+    .note {
+        anchor-name: var(--anchor);
     }
 
-    &[data-state=editing],
+    .note[data-state] {
+        z-index: 1;
+        /* Handles at the edge would otherwise make the post container scroll */
+        overflow: hidden;
+
+        polygon {
+            fill: var(--edited-note-background-color);
+            stroke: var(--edited-note-border-color);
+            stroke-width: 2px;
+        }
+    }
+
+    .vertex {
+        position: absolute;
+        translate: -50% -50%;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--edited-note-border-color);
+    }
+
+    &[data-state] {
+        touch-action: none;
+    }
+
+    /* Applies while dragging, when the overlay captures the pointer */
+    &[data-state=selected] {
+        cursor: move;
+    }
+
+    .note[data-state=selected] {
+
+        polygon,
+        .vertex {
+            pointer-events: auto;
+            cursor: move;
+        }
+
+        .vertex:hover {
+            background: var(--hovered-note-point-color);
+        }
+
+        /* Makes the handle easier to hit */
+        .vertex:before {
+            position: absolute;
+            inset: -5px;
+            content: '';
+        }
+    }
+
+    .note[data-state=drawing] {
+        .vertex:first-of-type {
+            background: var(--first-note-point-color);
+        }
+
+        &.closing .vertex:first-of-type {
+            background: var(--hovered-first-note-point-color);
+            scale: 1.5;
+        }
+    }
+
     &[data-state=drawing] {
-        stroke-width: 2px;
-    }
+        pointer-events: auto;
+        cursor: crosshair;
 
-    &[data-state=editing] polygon,
-    &[data-state=drawing] polygon {
-        fill: var(--edited-note-background-color);
-        stroke: var(--edited-note-border-color);
-    }
+        &:after {
+            position: absolute;
+            inset: 0;
+            border: .3em dashed var(--active-note-overlay-border-color);
+            background: var(--active-note-overlay-background-color);
+            content: '';
+            pointer-events: none;
+        }
 
-    &[data-state=editing] ellipse,
-    &[data-state=drawing] ellipse {
-        fill: var(--edited-note-border-color);
-        display: block;
-    }
-
-    &[data-state=editing] ellipse.nearby,
-    &[data-state=drawing] ellipse.nearby {
-        fill: var(--hovered-note-point-color);
-    }
-
-    &[data-state=drawing] ellipse:first-of-type {
-        fill: var(--first-note-point-color);
-
-        &.nearby {
-            fill: var(--hovered-first-note-point-color);
+        polygon {
+            pointer-events: none;
         }
     }
 }
 
-.note-anchor {
-    position: absolute;
-    left: var(--x);
-    top: var(--y);
-    anchor-name: var(--anchor);
+.post-view:has(.edit-sidebar .notes) .post-overlay:not([data-state=drawing]) polygon {
+    cursor: pointer;
 }
 
 /* Centered on the note's centroid */
@@ -84,24 +117,28 @@
     width: max-content;
     max-width: 22.5em;
     display: none;
+    pointer-events: auto;
+    user-select: text;
 
     /* Anchoring a fixed element keeps the text from being clipped by the post container */
     @supports (anchor-name: --note) {
         position: fixed;
         position-anchor: var(--anchor);
-        left: anchor(center);
-        top: anchor(center);
+        left: anchor(var(--x));
+        top: anchor(var(--y));
     }
 
     .note:hover & {
         display: block;
     }
 
-    &[data-state=read-only] {
-        pointer-events: auto;
+    .post-overlay[data-state] &,
+    &:has(> .wrapper:empty) {
+        display: none;
     }
 
-    &:not([data-state=read-only]) {
+    /* Lets clicks through to the polygon underneath */
+    .post-view:has(.edit-sidebar .notes) & {
         pointer-events: none;
     }
 
@@ -111,6 +148,10 @@
         border: 1px solid var(--note-text-border-color);
         color: var(--note-text-text-color);
         box-sizing: border-box;
+
+        &.plain {
+            white-space: pre-wrap;
+        }
 
         p:last-of-type {
             margin-bottom: 0;

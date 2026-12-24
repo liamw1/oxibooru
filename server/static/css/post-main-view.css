@@ -75,6 +75,10 @@
         width: 100%;
     }
 
+    &:has(.post-overlay[data-state=drawing]) .notes .drawing-hint {
+        display: block;
+    }
+
     @media (max-width:800px) {
         flex-wrap: wrap;
 
@@ -252,6 +256,41 @@
             white-space: pre;
             overflow-wrap: normal;
             overflow-x: scroll;
+        }
+
+        .notes {
+            > button {
+                width: 100%;
+            }
+
+            .drawing-hint {
+                display: none;
+            }
+
+            li {
+                flex-wrap: wrap;
+                align-items: start;
+                margin-bottom: .5em;
+            }
+
+            li textarea {
+                flex: 1;
+                min-width: 0;
+                height: 4em;
+            }
+
+            li[data-state=selected] textarea {
+                border-color: var(--edited-note-border-color);
+            }
+
+            .polygon {
+                margin-top: .3em;
+
+                /* Without scripting, shapes are edited as text */
+                @media (scripting: enabled) {
+                    display: none;
+                }
+            }
         }
 
         .post-content input[type=file],
