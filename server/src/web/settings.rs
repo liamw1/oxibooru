@@ -5,7 +5,7 @@ use crate::extract::{Form, HxRequest};
 use crate::model::settings::{BrowsingSettings, PostsPerPage, Theme};
 use crate::web::context::Context;
 use crate::web::form::settings::SettingsForm;
-use crate::web::{self, IntoHtmlExt, Message, Tab, WebResult, cookie};
+use crate::web::{self, IntoHtmlExt, Message, Tab, WebResult, cookie, url};
 use askama::Template;
 use axum::response::Response;
 use axum::{Router, routing};

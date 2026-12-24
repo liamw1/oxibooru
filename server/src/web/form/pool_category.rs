@@ -4,8 +4,8 @@ use crate::resource::NotRequested;
 use crate::resource::pool_category::PoolCategoryInfo;
 use crate::string::SmallString;
 use crate::time::DateTime;
-use crate::web::Message;
 use crate::web::form::FormField;
+use crate::web::{Message, url};
 use serde::{Deserialize, Deserializer};
 use std::collections::BTreeMap;
 use std::str::FromStr;
@@ -114,7 +114,7 @@ impl Row {
     }
 
     pub fn search_url(&self) -> String {
-        format!("pools?search-text=category:{}", self.name.original())
+        url::pool_category_search(self.name.original())
     }
 
     pub fn to_create_body(&self) -> PoolCategoryCreateBody {

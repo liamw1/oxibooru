@@ -1,8 +1,8 @@
-{%- let score_comment_id = comment.id()? -%}
-{%- let score_url = web::comment_score_url(score_comment_id, location)? -%}
+{%- let comment_id = comment.id()? -%}
+{%- let url = url::comment_score(comment_id, location)? -%}
 {%- let own_score = comment.own_score()? -%}
-<form class="score-container" method="post" action="{{ score_url }}#comment-{{ score_comment_id }}"
-    hx-post="{{ score_url }}" hx-target="this" hx-swap="outerHTML">
+<form class="score-container" method="post" action="{{ url }}#comment-{{ comment_id }}" hx-post="{{ url }}"
+    hx-target="this" hx-swap="outerHTML">
     <button class="link upvote" name="operation"
         value="{% if own_score == Rating::Like %}unrate{% else %}like{% endif %}">
         <i class="fa fa-thumbs{% if own_score != Rating::Like %}-o{% endif %}-up"></i>

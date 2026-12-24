@@ -2,7 +2,7 @@
     <div class="comment-container">
         <div class="avatar">
             {% if let Some(user) = ctx.client_user %}
-            <a {% if ctx.has_privilege(Action::UserView) %} href="user/{{ user.name }}" {% endif %}>
+            <a {% if ctx.has_privilege(Action::UserView) %} href="{{ url::user(user.name) }}" {% endif %}>
                 <span class="thumbnail" style="background-image: url('{{ user.avatar_url }}')">
                     <img alt="thumbnail" src="{{ user.avatar_url }}">
                 </span>
@@ -28,9 +28,9 @@
                 </nav>
             </header>
 
-            {% let form_url = web::comment_create_url(post_id, location)? %}
-            <form class="body" id="new-comment-form" method="post" action="{{ form_url }}#new-comment"
-                hx-post="{{ form_url }}" hx-target="#new-comment" hx-swap="outerHTML" data-unsaved-guard {% if
+            {% let url = url::comment_create(post_id, location)? %}
+            <form class="body" id="new-comment-form" method="post" action="{{ url }}#new-comment" hx-post="{{ url }}"
+                hx-target="#new-comment" hx-swap="outerHTML" data-unsaved-guard {% if
                 draft.is_some_and(NewDraft::has_text) %} data-dirty {% endif %}>
                 <div class="keep-height">
                     <div class="tab preview{% if draft.is_some_and(NewDraft::is_preview) %} active{% endif %}">

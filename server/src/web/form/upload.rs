@@ -1,15 +1,14 @@
 use crate::api::error::ApiResult;
 use crate::content::upload::UploadToken;
-use crate::filesystem::Directory;
 use crate::model::enums::{MimeType, PostSafety};
-use crate::web::form;
 use crate::web::upload::PAUSE_ON_ERROR_DEFAULT;
+use crate::web::{form, url};
+use ::url::Url;
 use serde::{Deserialize, Deserializer};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ops::Bound;
 use std::str::FromStr;
-use url::Url;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Operation {
@@ -155,7 +154,7 @@ impl Uploadable {
 
     pub fn preview_url(&self) -> String {
         match &self.content {
-            Content::Token(token) => format!("data/{}/{token}", Directory::TemporaryUploads),
+            Content::Token(token) => url::temporary_upload(token),
             Content::Url(url) => url.clone(),
             Content::Error(_) | Content::Held(_) => String::new(),
         }

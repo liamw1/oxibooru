@@ -9,6 +9,7 @@ use crate::model::pool::PoolPost;
 use crate::model::post::{NewPostNote, Post, PostFavorite, PostNote, PostRelation, PostScore, PostTag};
 use crate::model::tag::TagName;
 use crate::post_stats;
+use crate::resource;
 use crate::resource::comment::CommentInfo;
 use crate::resource::field::{Batcher, Mask};
 use crate::resource::pool::MicroPool;
@@ -21,7 +22,6 @@ use crate::schema::{
 };
 use crate::string::{LargeString, SmallString, lower};
 use crate::time::DateTime;
-use crate::{resource, web};
 use diesel::dsl::{exists, not};
 use diesel::{
     BelongingToDsl, ExpressionMethods, GroupedBy, Identifiable, NullableExpressionMethods, PgConnection, QueryDsl,
@@ -29,7 +29,6 @@ use diesel::{
 };
 use serde::{Deserialize, Serialize};
 use server_macros::resource;
-use std::borrow::Borrow;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 use std::sync::Arc;
@@ -166,12 +165,6 @@ pub struct MicroPost {
     pub id: i64,
     /// Where the post thumbnail is located.
     pub thumbnail_url: String,
-}
-
-impl MicroPost {
-    pub fn url<T: Serialize>(&self, params: &T) -> Result<String, serde_urlencoded::ser::Error> {
-        web::post_url(self.id, params)
-    }
 }
 
 impl JoinExt for Vec<MicroPost> {
@@ -328,19 +321,6 @@ impl PostInfo {
                 list
             });
         Ok(format!("@{id} ({post_type})\n\nTags:{tag_list}"))
-    }
-
-    pub fn url<T: Serialize>(
-        &self,
-        mode: impl Borrow<Mode>,
-        params: &T,
-    ) -> Result<String, serde_urlencoded::ser::Error> {
-        self.id()
-            .map_err(|err| serde_urlencoded::ser::Error::Custom(err.to_string().into()))
-            .and_then(|id| match mode.borrow() {
-                Mode::View => web::post_url(id, params),
-                Mode::Edit => web::post_edit_url(id, params),
-            })
     }
 
     pub fn sources(&self) -> Result<impl Iterator<Item = Source<'_>>, NotRequested> {

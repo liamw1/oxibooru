@@ -15,18 +15,16 @@ use crate::web::form::user::{
 };
 use crate::web::form::{self, MultipartForm};
 use crate::web::pager::{Page, Pager, ScrollParams};
-use crate::web::{Html, IntoHtmlExt, Message, PathForm, Tab, WebResult};
-use crate::{api, string, time, web};
+use crate::web::{Html, IntoHtmlExt, Message, PathForm, Tab, WebResult, url};
+use crate::{api, time, web};
 use askama::Template;
 use axum::extract::{DefaultBodyLimit, Multipart};
 use axum::http::header::CACHE_CONTROL;
 use axum::response::{IntoResponse, Response};
 use axum::{Router, routing};
 use axum_extra::extract::CookieJar;
-use percent_encoding::NON_ALPHANUMERIC;
 use serde::{Deserialize, Serialize};
 use server_macros::Deref;
-use std::borrow::Borrow;
 use std::num::NonZeroU64;
 use strum::Display;
 
@@ -103,16 +101,10 @@ impl Params {
 
 #[derive(Clone, Copy, Display)]
 #[strum(serialize_all = "lowercase")]
-enum PostFilter {
+pub enum PostFilter {
     Submit,
     Fav,
     Comment,
-}
-
-fn post_search_url(filter: impl Borrow<PostFilter>, name: &str) -> String {
-    let search_text = format!("{}:{}", filter.borrow(), string::escape(name));
-    let encoded_search_text = percent_encoding::utf8_percent_encode(&search_text, NON_ALPHANUMERIC);
-    format!("posts?search-text={encoded_search_text}")
 }
 
 struct ListPage<'a> {
@@ -314,7 +306,7 @@ async fn edit_submit(
 
             let new_name = user.name()?;
             if !hx.htmx() || new_name != &form.path || changes_navigation {
-                let edit_url = format!("{}/edit", web::user_url(new_name));
+                let edit_url = url::user_edit(new_name);
                 return Ok(web::redirect_with_message(&edit_url, hx, jar, SAVED_MESSAGE));
             }
 
@@ -397,7 +389,7 @@ async fn tokens_revoke(ctx: Context, hx: HxRequest, jar: CookieJar, form: TokenR
     let message = match api::user_token::delete(ctx.to_api(), Path((name.clone(), form.id))).await {
         Ok(Json(())) => {
             if !hx.htmx() {
-                let tokens_url = format!("{}/tokens", web::user_url(&name));
+                let tokens_url = url::user_tokens(&name);
                 return Ok(web::redirect_with_message(&tokens_url, hx, jar, TOKEN_REVOKED_MESSAGE));
             }
             Message::Success(TOKEN_REVOKED_MESSAGE.into())

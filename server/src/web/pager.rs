@@ -1,6 +1,7 @@
 use crate::extract::{Offset, PageParams, Query};
 use crate::math::interval::Interval;
 use crate::web;
+use crate::web::url;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -101,7 +102,7 @@ impl<'a, T: Serialize> Pager<'a, T> {
 
     pub fn current_url_with<U: Serialize>(&self, params: &U) -> Result<String, serde_urlencoded::ser::Error> {
         let url_params = PagerParams::new(params, self.current_offset());
-        web::url(self.route, &url_params)
+        url::with_params(self.route, &url_params)
     }
 
     pub fn offset(&self) -> Offset {
@@ -141,7 +142,7 @@ impl<'a, T: Serialize> Pager<'a, T> {
 
     fn offset_url(&self, offset: u64) -> Result<String, serde_urlencoded::ser::Error> {
         let url_params = PagerParams::new(self.params, offset);
-        web::url(self.route, &url_params)
+        url::with_params(self.route, &url_params)
     }
 }
 

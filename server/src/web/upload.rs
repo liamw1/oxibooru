@@ -11,8 +11,9 @@ use crate::resource::post::Field;
 use crate::web::context::Context;
 use crate::web::form::upload::{Content, Operation, Preview, SimilarPost, UploadForm, Uploadable};
 use crate::web::form::{self, MultipartForm};
-use crate::web::{Html, IntoHtmlExt, Message, Tab, WebError, WebResult};
+use crate::web::{Html, IntoHtmlExt, Message, Tab, WebError, WebResult, url};
 use crate::{api, web};
+use ::url::Url;
 use askama::Template;
 use axum::extract::{DefaultBodyLimit, Multipart};
 use axum::response::{IntoResponse, Response};
@@ -20,7 +21,6 @@ use axum::{Router, routing};
 use axum_extra::extract::CookieJar;
 use std::collections::HashMap;
 use strum::IntoEnumIterator;
-use url::Url;
 
 pub const COPY_TAGS_DEFAULT: bool = false;
 pub const ADD_RELATION_DEFAULT: bool = true;

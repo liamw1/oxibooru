@@ -4,8 +4,8 @@ use crate::resource::NotRequested;
 use crate::resource::tag_category::TagCategoryInfo;
 use crate::string::SmallString;
 use crate::time::DateTime;
-use crate::web::Message;
 use crate::web::form::FormField;
+use crate::web::{Message, url};
 use serde::{Deserialize, Deserializer};
 use std::collections::BTreeMap;
 use std::str::FromStr;
@@ -118,7 +118,7 @@ impl Row {
     }
 
     pub fn search_url(&self) -> String {
-        format!("tags?search-text=category:{}", self.name.original())
+        url::tag_category_search(self.name.original())
     }
 
     pub fn to_create_body(&self) -> TagCategoryCreateBody {

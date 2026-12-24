@@ -2,8 +2,8 @@
 
 {% block content %}
 <div id="user-delete">
-    <form method="post" action="user/{{ user.name()? }}/delete" hx-post="user/{{ user.name()? }}/delete"
-        hx-target="#user" hx-swap="show:none">
+    {% let url = url::user_delete(user.name()?) %}
+    <form method="post" action="{{ url }}" hx-post="{{ url }}" hx-target="#user" hx-swap="show:none">
         <input type="hidden" name="version" value="{{ user.version }}">
         <input type="hidden" name="rank" value="{{ user.rank }}">
 

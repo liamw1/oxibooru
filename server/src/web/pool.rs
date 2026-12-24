@@ -13,7 +13,7 @@ use crate::web::autocomplete::{AUTOCOMPLETE_LIMIT, AutocompleteParams, Autocompl
 use crate::web::context::Context;
 use crate::web::form::pool::{DeletePathForm, EditPathForm, MergePathForm};
 use crate::web::pager::{Page, Pager, ScrollParams};
-use crate::web::{Html, IntoHtmlExt, Message, Tab, WebError, WebResult, markdown};
+use crate::web::{Html, IntoHtmlExt, Message, Tab, WebError, WebResult, markdown, url};
 use crate::{api, time, web};
 use askama::Template;
 use axum::response::Response;
@@ -319,7 +319,7 @@ async fn edit_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: EditPath
         Ok(Json(pool)) => {
             let new_primary_name = pool.primary_name()?;
             if !hx.htmx() || new_primary_name != primary_name {
-                let new_url = format!("/pool/{new_primary_name}/edit");
+                let new_url = url::pool_edit(new_primary_name);
                 return Ok(web::redirect_with_message(&new_url, hx, jar, SAVED_MESSAGE));
             }
             (EditPathForm::initialize(pool)?, Message::Success(SAVED_MESSAGE.into()))
@@ -400,7 +400,7 @@ async fn merge_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: MergePa
         Ok(Json(pool)) => {
             if !hx.htmx() {
                 let Ok(primary_name) = form.primary_name();
-                let url = format!("/pool/{primary_name}/merge");
+                let url = url::pool_merge(primary_name);
                 return Ok(web::redirect_with_message(&url, hx, jar, MERGED_MESSAGE));
             }
             (MergePathForm::initialize(&pool)?, Message::Success(MERGED_MESSAGE.into()))

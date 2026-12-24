@@ -4,7 +4,7 @@ use crate::extract::{Json, Offset, Query, ResourceParams};
 use crate::resource::snapshot::{Field, SnapshotInfo};
 use crate::web::context::Context;
 use crate::web::pager::{Page, Pager, ScrollParams};
-use crate::web::{Html, IntoHtmlExt, Tab, WebResult};
+use crate::web::{Html, IntoHtmlExt, Tab, WebResult, url};
 use crate::{api, time};
 use askama::Template;
 use axum::{Router, routing};

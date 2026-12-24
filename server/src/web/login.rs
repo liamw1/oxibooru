@@ -12,7 +12,7 @@ use crate::schema::user;
 use crate::string::{SecretString, SmallString};
 use crate::web::context::Context;
 use crate::web::form::login::{self, LoginForm, LoginParams, RegistrationForm};
-use crate::web::{IntoHtmlExt, Message, Tab, WebResult, cookie};
+use crate::web::{IntoHtmlExt, Message, Tab, WebResult, cookie, url};
 use crate::{api, web};
 use askama::Template;
 use axum::response::Response;

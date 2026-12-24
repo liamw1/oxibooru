@@ -19,14 +19,14 @@
                 {% for user in users %}
                 <li>
                     <div class="wrapper">
-                        <a class="image" {% if ctx.has_privilege(Action::UserView) %} href="user/{{ user.name()? }}" {%
-                            endif %}>
+                        {% let url = url::user(user.name()?) %}
+                        <a class="image" {% if ctx.has_privilege(Action::UserView) %} href="{{ url }}" {% endif %}>
                             <span class="thumbnail" style="background-image: url('{{ user.avatar_url()? }}')">
                                 <img alt="thumbnail" src="{{ user.avatar_url()? }}">
                             </span>
                         </a>
                         <div class="details">
-                            <a {% if ctx.has_privilege(Action::UserView) %} href="user/{{ user.name()? }}" {% endif %}>
+                            <a {% if ctx.has_privilege(Action::UserView) %} href="{{ url }}" {% endif %}>
                                 {{ user.name()? }}
                             </a>
                             <br>

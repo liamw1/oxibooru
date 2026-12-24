@@ -18,7 +18,7 @@
                 {% for alias in names.iter().skip(1) %}
                 <li>
                     {#- -#}
-                    <a class="tag-{{ tag.category()? }}" href="{{ tag.url()? }}">
+                    <a class="tag-{{ tag.category()? }}" href="{{ url::tag(tag.primary_name()?) }}">
                         {{- ctx.display_name(alias) -}}
                     </a>
                     {#- -#}
@@ -38,7 +38,7 @@
                 {% for implication in tag.implications()? %}
                 <li>
                     {%- let name = implication.primary_name() -%}
-                    <a class="tag-{{ implication.category }}" href="{{ implication.url() }}">
+                    <a class="tag-{{ implication.category }}" href="{{ url::tag(implication.primary_name()) }}">
                         {{- ctx.display_name(name) -}}
                     </a>
                     {#- -#}
@@ -58,7 +58,7 @@
                 {% for suggestion in tag.suggestions()? %}
                 <li>
                     {%- let name = suggestion.primary_name() -%}
-                    <a class="tag-{{ suggestion.category }}" href="{{ suggestion.url() }}">
+                    <a class="tag-{{ suggestion.category }}" href="{{ url::tag(suggestion.primary_name()) }}">
                         {{- ctx.display_name(name) -}}
                     </a>
                     {#- -#}
@@ -78,7 +78,7 @@
         {{ markdown::render(description) | safe }}
         {% endif %}
         <p>
-            This tag has <a href="{{ tag.search_url()? }}">
+            This tag has <a href="{{ url::tag_search(tag.primary_name()?) }}">
                 {{ tag.usages()? }} usage{% if tag.usages()? != 1 %}s{% endif %}
             </a>.
         </p>

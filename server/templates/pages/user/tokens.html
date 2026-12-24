@@ -3,7 +3,6 @@
 {% block content %}
 <div id="user-tokens">
     {% let name = user.name()? %}
-    {% let url = web::user_url(name) %}
     {% let can_revoke_tokens = ctx.can_delete_user_token(name, rank) %}
 
     {% if let Some(token) = user.created_token %}
@@ -16,8 +15,8 @@
     {% endif %}
 
     {% if ctx.can_create_user_token(name, rank) %}
-    <form method="post" action="{{ url }}/tokens/create" hx-post="{{ url }}/tokens/create" hx-target="#user"
-        hx-swap="show:none">
+    {% let url = url::user_tokens_create(name) %}
+    <form method="post" action="{{ url }}" hx-post="{{ url }}" hx-target="#user" hx-swap="show:none">
         <ul class="input">
             <li>
                 <label for="token-name">Name</label>
@@ -69,8 +68,8 @@
                 </dl>
             </div>
             {% if can_revoke_tokens %}
-            <form method="post" action="{{ url }}/tokens/revoke" hx-post="{{ url }}/tokens/revoke" hx-target="#user"
-                hx-swap="show:none">
+            {% let url = url::user_tokens_revoke(name) %}
+            <form method="post" action="{{ url }}" hx-post="{{ url }}" hx-target="#user" hx-swap="show:none">
                 <input type="hidden" name="id" value="{{ token.id()? }}">
                 <button>Revoke</button>
             </form>

@@ -8,23 +8,23 @@
     <nav class="buttons">
         <ul>
             <li>
-                <a href="post/{{ post.id()? }}"><i class="fa fa-reply"></i> Main view</a>
+                <a href="{{ url::post(post.id()?) }}"><i class="fa fa-reply"></i> Main view</a>
             </li>
             {#- -#}
             <li data-name="merge" class="active">
-                <a href="post/{{ post.id()? }}/merge">Merge with…</a>
+                <a href="{{ url::post_merge(post.id()?) }}">Merge with…</a>
             </li>
         </ul>
     </nav>
     <div class="post-merge" id="post-merge">
         {% block merge %}
         {# Separate form so that searching only validates the search field #}
-        <form id="merge-search" method="post" action="post/{{ post.id()? }}/merge/search"
-            hx-post="post/{{ post.id()? }}/merge/search" hx-target="#post-merge">
+        {% let url = url::post_merge_search(post.id()?) %}
+        <form id="merge-search" method="post" action="{{ url }}" hx-post="{{ url }}" hx-target="#post-merge">
         </form>
 
-        <form method="post" action="post/{{ post.id()? }}/merge" hx-post="post/{{ post.id()? }}/merge"
-            hx-target="#post-merge">
+        {% let url = url::post_merge(post.id()?) %}
+        <form method="post" action="{{ url }}" hx-post="{{ url }}" hx-target="#post-merge">
             <input type="hidden" name="version" value="{{ post.version()? }}">
             {% if let Some(target) = target %}
             <input type="hidden" name="target-id" value="{{ target.id()? }}">

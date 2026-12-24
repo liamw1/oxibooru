@@ -3,8 +3,8 @@
 {% block content %}
 <div id="user-edit">
     {% let name = user.name()? %}
-    {% let url = web::user_url(name) %}
-    <form method="post" action="{{ url }}/edit" hx-post="{{ url }}/edit" enctype="multipart/form-data" hx-target="#user"
+    {% let url = url::user_edit(name) %}
+    <form method="post" action="{{ url }}" hx-post="{{ url }}" enctype="multipart/form-data" hx-target="#user"
         hx-swap="show:none" data-unsaved-guard {% if user.is_dirty() %} data-dirty {% endif %}>
         <input type="hidden" name="version" value="{{ user.version }}">
         <input type="hidden" name="target-rank" value="{{ user.target_rank }}">

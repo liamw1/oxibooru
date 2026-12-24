@@ -4,7 +4,7 @@ use crate::content::upload::UploadToken;
 use crate::extract::{DeleteBody, MergeBody};
 use crate::model::enums::{MimeType, PostFlag, PostFlags, PostSafety, PostType};
 use crate::model::settings::Fit;
-use crate::resource::post::{Mode, Note, PostInfo};
+use crate::resource::post::{Note, PostInfo};
 use crate::resource::{JoinExt, NotRequested};
 use crate::string::{LargeString, SmallString};
 use crate::time::DateTime;
@@ -12,8 +12,8 @@ use crate::web::context::Context;
 use crate::web::form::pool::ElementMap as PoolElementMap;
 use crate::web::form::tag::ElementMap as TagElementMap;
 use crate::web::form::{self, FormField, SelectField};
-use crate::web::{self, Message, PathForm, WebResult};
-use serde::{Deserialize, Deserializer, Serialize};
+use crate::web::{Message, PathForm, WebResult};
+use serde::{Deserialize, Deserializer};
 use std::str::FromStr;
 use strum::Display;
 use url::Url;
@@ -262,13 +262,6 @@ impl EditPathForm {
     pub fn notes(&self) -> Result<Vec<Note>, !> {
         let notes = self.notes.iter().flat_map(FormField::current);
         Ok(notes.filter_map(|note| note.to_note().ok()).collect())
-    }
-
-    pub fn url<T: Serialize>(&self, mode: Mode, params: &T) -> Result<String, serde_urlencoded::ser::Error> {
-        match mode {
-            Mode::View => web::post_url(self.path, params),
-            Mode::Edit => web::post_edit_url(self.path, params),
-        }
     }
 
     pub fn to_body(&self) -> ApiResult<PostUpdateBody> {

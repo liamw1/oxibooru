@@ -2,8 +2,8 @@
 
 {% block content %}
 <div class="pool-merge">
-    <form method="post" action="{{ pool.url()? }}/merge" hx-post="{{ pool.url()? }}/merge" hx-target="#pool"
-        hx-swap="show:none">
+    {% let url = url::pool_merge(pool.primary_name()?) %}
+    <form method="post" action="{{ url }}" hx-post="{{ url }}" hx-target="#pool" hx-swap="show:none">
         <input type="hidden" name="version" value="{{ pool.version }}">
 
         <ul class="input">

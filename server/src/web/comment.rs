@@ -11,7 +11,7 @@ use crate::web::context::Context;
 use crate::web::form::comment::{CreateForm, EditForm, Operation, ScoreForm};
 use crate::web::pager::{Page, Pager, Scroll, ScrollParams};
 use crate::web::post::MainParams;
-use crate::web::{Html, IntoHtmlExt, Message, Tab, WebError, WebResult, markdown};
+use crate::web::{Html, IntoHtmlExt, Message, Tab, WebError, WebResult, markdown, url};
 use crate::{api, time, web};
 use askama::Template;
 use axum::response::{IntoResponse, Response};
@@ -124,15 +124,12 @@ impl Location {
             Self::Post { mode, params } => {
                 let post_id = comment.post_id()?;
                 match mode {
-                    Mode::View => web::post_url(post_id, params),
-                    Mode::Edit => web::post_edit_url(post_id, params),
+                    Mode::View => url::post_with_params(post_id, params),
+                    Mode::Edit => url::post_edit(post_id, params),
                 }
                 .map_err(WebError::from)
             }
-            &Self::Comments { offset } => Ok(match offset {
-                0 => String::from("comments"),
-                offset => format!("comments?offset={offset}"),
-            }),
+            &Self::Comments { offset } => Ok(url::comments(offset)),
         }
     }
 

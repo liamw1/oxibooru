@@ -17,10 +17,11 @@
         <nav class="buttons">
             <article class="previous-post">
                 {% if let Some(post) = prev_post %}
-                <a class="view-mode" href="{{ post.url(Mode::View, params)? }}" data-shortcut="a ArrowLeft">
+                <a class="view-mode" href="{{ url::post_with_params(post.id()?, params)? }}"
+                    data-shortcut="a ArrowLeft">
                     <i class="fa fa-chevron-left"></i>
                 </a>
-                <a class="edit-mode" href="{{ post.url(Mode::Edit, params)? }}" data-shortcut="a ArrowLeft">
+                <a class="edit-mode" href="{{ url::post_edit(post.id()?, params)? }}" data-shortcut="a ArrowLeft">
                     <i class="fa fa-chevron-left"></i>
                 </a>
                 {% else %}
@@ -29,10 +30,11 @@
             </article>
             <article class="next-post">
                 {% if let Some(post) = next_post %}
-                <a class="view-mode" href="{{ post.url(Mode::View, params)? }}" data-shortcut="d ArrowRight">
+                <a class="view-mode" href="{{ url::post_with_params(post.id()?, params)? }}"
+                    data-shortcut="d ArrowRight">
                     <i class="fa fa-chevron-right"></i>
                 </a>
-                <a class="edit-mode" href="{{ post.url(Mode::Edit, params)? }}" data-shortcut="d ArrowRight">
+                <a class="edit-mode" href="{{ url::post_edit(post.id()?, params)? }}" data-shortcut="d ArrowRight">
                     <i class="fa fa-chevron-right"></i>
                 </a>
                 {% else %}
@@ -44,10 +46,10 @@
             ctx.has_privilege(Action::PostFeature) %}
             <article id="edit-toggle" hx-target:inherited="#sidebar-content" hx-swap:inherited="outerHTML"
                 hx-replace-url:inherited="true">
-                <a class="view-mode" href="{{ post.url(Mode::Edit, params)? }}" data-shortcut="e">
+                <a class="view-mode" href="{{ url::post_edit(post.id()?, params)? }}" data-shortcut="e">
                     <i class="fa fa-pencil"></i>
                 </a>
-                <a class="edit-mode" href="{{ post.url(Mode::View, params)? }}" data-shortcut="e">
+                <a class="edit-mode" href="{{ url::post_with_params(post.id()?, params)? }}" data-shortcut="e">
                     <i class="fa fa-reply"></i>
                 </a>
             </article>

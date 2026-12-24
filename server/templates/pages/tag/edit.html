@@ -2,8 +2,9 @@
 
 {% block content %}
 <div class="content-wrapper edit">
-    <form method="post" action="{{ tag.url()? }}/edit" hx-post="{{ tag.url()? }}/edit" hx-target="#tag"
-        hx-swap="show:none" data-unsaved-guard {% if tag.is_dirty() %} data-dirty {% endif %}>
+    {% let url = url::tag_edit(tag.primary_name()?) %}
+    <form method="post" action="{{ url }}" hx-post="{{ url }}" hx-target="#tag" hx-swap="show:none" data-unsaved-guard
+        {% if tag.is_dirty() %} data-dirty {% endif %}>
         <input type="hidden" name="version" value="{{ tag.version }}">
 
         {# Invisible button at top of form for when user presses Enter #}
@@ -66,12 +67,14 @@
                                 value="remove-implication-{{ i }}"
                                 onclick="if (this.form) { this.closest('li').remove(); return false; }"></button>
                             {#- -#}
-                            <a class="tag-{{ implication.category }}" href="{{ implication.url() }}">
+                            <a class="tag-{{ implication.category }}" href="{{ url::tag(implication.primary_name()) }}">
                                 {#- -#}<i class="fa fa-tag"></i>{#- -#}
                             </a>
                             {#- -#}
-                            <a class="tag-{{ implication.category }}" href="{{ implication.search_url() }}">{{
-                                implication_name }}</a>
+                            <a class="tag-{{ implication.category }}"
+                                href="{{ url::tag_search(implication.primary_name()) }}">
+                                {{- implication_name -}}
+                            </a>
                             <span class="usages" data-pseudo-content="{{ implication.usages }}"></span>
                         </li>
                         {% endfor %}
@@ -112,12 +115,14 @@
                                 value="remove-suggestion-{{ i }}"
                                 onclick="if (this.form) { this.closest('li').remove(); return false; }"></button>
                             {#- -#}
-                            <a class="tag-{{ suggestion.category }}" href="{{ suggestion.url() }}">
+                            <a class="tag-{{ suggestion.category }}" href="{{ url::tag(suggestion.primary_name()) }}">
                                 {#- -#}<i class="fa fa-tag"></i>{#- -#}
                             </a>
                             {#- -#}
-                            <a class="tag-{{ suggestion.category }}" href="{{ suggestion.search_url() }}">{{
-                                suggestion_name }}</a>
+                            <a class="tag-{{ suggestion.category }}"
+                                href="{{ url::tag_search(suggestion.primary_name()) }}">
+                                {{- suggestion_name -}}
+                            </a>
                             <span class="usages" data-pseudo-content="{{ suggestion.usages }}"></span>
                         </li>
                         {% endfor %}

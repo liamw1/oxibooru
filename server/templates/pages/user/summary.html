@@ -26,17 +26,17 @@
             <p><strong>Quick links</strong></p>
             <ul>
                 <li>
-                    <a href="{{ web::user::post_search_url(PostFilter::Submit, user.name()?) }}">
+                    <a href="{{ url::post_search(PostFilter::Submit, user.name()?) }}">
                         {{ user.uploaded_post_count()? }} uploads
                     </a>
                 </li>
                 <li>
-                    <a href="{{ web::user::post_search_url(PostFilter::Fav, user.name()?) }}">
+                    <a href="{{ url::post_search(PostFilter::Fav, user.name()?) }}">
                         {{ user.favorite_post_count()? }} favorites
                     </a>
                 </li>
                 <li>
-                    <a href="{{ web::user::post_search_url(PostFilter::Comment, user.name()?) }}">
+                    <a href="{{ url::post_search(PostFilter::Comment, user.name()?) }}">
                         {{ user.comment_count()? }} comments
                     </a>
                 </li>

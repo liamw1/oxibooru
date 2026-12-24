@@ -55,7 +55,7 @@
                                 {% for name in pool.names()? %}
                                 <li>
                                     {#- -#}
-                                    <a class="pool-{{ pool.category()? }}" href="{{ pool.url()? }}">
+                                    <a class="pool-{{ pool.category()? }}" href="{{ url::pool(pool.primary_name()?) }}">
                                         {{- ctx.display_name(name) -}}
                                     </a>
                                     {#- -#}
@@ -64,11 +64,12 @@
                             </ul>
                         </td>
                         <td class="usages">
-                            <a href="{{ pool.search_url()? }}">{{ pool.post_count()? }}</a>
+                            <a href="{{ url::pool_search(pool.primary_name()?) }}">{{ pool.post_count()? }}</a>
                         </td>
                         <td class="creation-time">
                             {%- let creation_time = pool.creation_time()? -%}
-                            <time datetime="{{ creation_time }}" title="{{ creation_time }}">{{ time::since(creation_time)
+                            <time datetime="{{ creation_time }}" title="{{ creation_time }}">{{
+                                time::since(creation_time)
                                 }}</time>
                             {#- -#}
                         </td>

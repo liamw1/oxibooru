@@ -19,8 +19,8 @@
     {% if ctx.has_privilege(Action::PostList) %}
     <form class="horizontal" method="get" action="posts">
         <input type="text" name="search-text" placeholder="enter some tags" data-shortcut="q" {% if
-            ctx.has_privilege(Action::TagList) %} data-autocomplete="tags/autocomplete" data-autocomplete-mode="query" {%
-            endif %}>
+            ctx.has_privilege(Action::TagList) %} data-autocomplete="tags/autocomplete" data-autocomplete-mode="query"
+            {% endif %}>
         <button>Search</button>
         <span class=sep>or</span>
         <a href="posts">browse all posts</a>
@@ -32,7 +32,7 @@
         {% include "partials/post/content.html" %}
     </div>
     <aside>
-        Featured&nbsp;post:&nbsp;<a href="post/{{ post.id()? }}">@{{ post.id()? }}</a>,<wbr>
+        Featured&nbsp;post:&nbsp;<a href="{{ url::post(post.id()?) }}">@{{ post.id()? }}</a>,<wbr>
         posted&nbsp;<time datetime="{{ post.creation_time()? }}" title="{{ post.creation_time()? }}">{{
             time::since(post.creation_time()?) }}</time>&nbsp;by<wbr>
         {% let user = post.user()? %}

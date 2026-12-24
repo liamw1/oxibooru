@@ -17,7 +17,7 @@ use crate::web::form::post::{
     EditPathForm, FitPathForm, Focus, MergePathForm, MergeSearchPathForm, Operation, Side, SocialForm, SocialOperation,
 };
 use crate::web::form::{self, FormField, MultipartForm};
-use crate::web::{Html, IntoHtmlExt, Message, Tab, WebResult, markdown};
+use crate::web::{Html, IntoHtmlExt, Message, Tab, WebResult, markdown, url};
 use crate::{api, time, unit, web};
 use askama::Template;
 use axum::extract::{DefaultBodyLimit, Multipart};
@@ -166,7 +166,7 @@ async fn set_fit(ctx: Context, hx: HxRequest, jar: CookieJar, form: FitPathForm)
     settings.fit_mode = form.fit;
     let jar = web::settings::save(&ctx, jar, settings).await?;
 
-    let url = web::post_url(post_id, &MainParams { query: form.query })?;
+    let url = url::post_with_params(post_id, &MainParams { query: form.query })?;
     Ok(web::redirect(&url, hx, jar))
 }
 
@@ -270,7 +270,7 @@ async fn social(
     if hx.htmx() {
         SocialFragmentTemplate { ctx, post, params }.into_response()
     } else {
-        let url = post.url(Mode::View, &params)?;
+        let url = url::post_with_params(post.id()?, &params)?;
         Ok(web::redirect(&url, hx, jar))
     }
 }
@@ -406,7 +406,7 @@ async fn edit_submit(
                 Ok(Json(post)) => {
                     // The sidebar is all htmx swaps, so new content or thumbnails need a full reload to show up
                     if !hx.htmx() || form.replaces_media() {
-                        let new_url = post.url(Mode::Edit, &params)?;
+                        let new_url = url::post_edit(post.id()?, &params)?;
                         return Ok(web::redirect_with_message(&new_url, hx, jar, SAVED_MESSAGE));
                     }
                     (EditPathForm::initialize(post)?, focus, Message::Success(SAVED_MESSAGE.into()))
@@ -419,7 +419,7 @@ async fn edit_submit(
             match api::post::feature(ctx.to_api(), feature_params, Json(form.to_feature_body())).await {
                 Ok(Json(_)) => {
                     if !hx.htmx() {
-                        let url = form.url(Mode::Edit, &params)?;
+                        let url = url::post_edit(form.path, &params)?;
                         return Ok(web::redirect_with_message(&url, hx, jar, FEATURED_MESSAGE));
                     }
                     (form, Focus::None, Message::Success(FEATURED_MESSAGE.into()))
@@ -546,7 +546,7 @@ async fn merge_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: MergePa
     let merge_error = match merge_result {
         Ok(Json(merged_post)) => {
             let post_id = merged_post.id()?;
-            let url = format!("/post/{post_id}");
+            let url = url::post(post_id);
             return Ok(web::redirect_with_message(&url, hx, jar, MERGED_MESSAGE));
         }
         Err(err) => err,

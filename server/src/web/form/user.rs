@@ -2,15 +2,14 @@ use crate::api::user::UserUpdateBody;
 use crate::api::user_token::UserTokenCreateBody;
 use crate::content::upload::UploadToken;
 use crate::extract::DeleteBody;
-use crate::filesystem::Directory;
 use crate::model::enums::{AvatarStyle, UserRank};
 use crate::resource::NotRequested;
 use crate::resource::user::UserInfo;
 use crate::resource::user_token::UserTokenInfo;
 use crate::string::{SecretString, SmallString};
 use crate::time::DateTime;
-use crate::web::PathForm;
 use crate::web::form::{self, FormField, SelectField};
+use crate::web::{PathForm, url};
 use serde::Deserialize;
 use time::Date;
 
@@ -82,7 +81,7 @@ impl EditPathForm {
         if let Some(token) = &self.avatar_token
             && self.has_manual_avatar()
         {
-            format!("data/{}/{token}", Directory::TemporaryUploads)
+            url::temporary_upload(token)
         } else {
             self.avatar_url.clone()
         }

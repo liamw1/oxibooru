@@ -27,7 +27,7 @@
         {% endif %}
 
         <section class="zoom">
-            <form method="post" action="post/{{ post.id()? }}/fit">
+            <form method="post" action="{{ url::post_fit(post.id()?) }}">
                 {% if let Some(query) = params.query.as_deref() %}
                 <input type="hidden" name="query" value="{{ query }}">
                 {% endif %}
@@ -52,11 +52,10 @@
         {% endif %}
 
         {% block social %}
-        {%- let social_url = web::post_social_url(post.id()?, params)? -%}
+        {%- let url = url::post_social(post.id()?, params)? -%}
         {%- let own_score = post.own_score()? -%}
         {%- let own_favorite = post.own_favorite()? -%}
-        <form class="social" method="post" action="{{ social_url }}" hx-post="{{ social_url }}" hx-target="this"
-            hx-swap="outerHTML">
+        <form class="social" method="post" action="{{ url }}" hx-post="{{ url }}" hx-target="this" hx-swap="outerHTML">
             <div class="score-container">
                 <button class="link upvote" name="operation"
                     value="{% if own_score == Rating::Like %}unrate{% else %}like{% endif %}" {% if
@@ -89,7 +88,7 @@
         <ul>
             {%- for related_post in post.relations()? -%}
             <li>
-                <a href="{{ related_post.url(params)? }}">
+                <a href="{{ url::post_with_params(related_post.id, params)? }}">
                     <span class="thumbnail" style="background-image: url({{ related_post.thumbnail_url }})">
                         <img alt="thumbnail" src="{{ related_post.thumbnail_url }}">
                     </span>
@@ -107,10 +106,12 @@
             {% for tag in post.tags()? %}
             <li>
                 {%- if ctx.has_privilege(Action::TagView) -%}
-                <a class="tag-{{ tag.category }}" href="{{ tag.url() }}"><i class="fa fa-tag"></i></a>
+                <a class="tag-{{ tag.category }}" href="{{ url::tag(tag.primary_name()) }}">
+                    {#- -#}<i class="fa fa-tag"></i>{#- -#}
+                </a>
                 {%- endif -%}
                 {%- if ctx.has_privilege(Action::PostList) -%}
-                <a class="tag-{{ tag.category }}" href="{{ tag.search_url() }}">
+                <a class="tag-{{ tag.category }}" href="{{ url::tag_search(tag.primary_name()) }}">
                     {{- ctx.display_name(tag.primary_name()) -}}
                 </a>
                 {%- else -%}
@@ -128,8 +129,7 @@
         <p>
             No tags yet!
             {% if ctx.can_edit_posts() %}
-            {# TODO: Edit mode #}
-            <a href="{{ post.url(Mode::Edit, params)? }}">Add some.</a>
+            <a href="{{ url::post_edit(post.id()?, params)? }}">Add some.</a>
             {% endif %}
         </p>
         {% endif %}

@@ -4,7 +4,7 @@
 <div class="comment-container" id="comment-{{ comment_id }}">
     <div class="avatar">
         {% if let Some(user) = comment.user()? %}
-        <a {% if ctx.has_privilege(Action::UserView) %} href="user/{{ user.name }}" {% endif %}>
+        <a {% if ctx.has_privilege(Action::UserView) %} href="{{ url::user(user.name) }}" {% endif %}>
             <span class="thumbnail" style="background-image: url('{{ user.avatar_url }}')">
                 <img alt="thumbnail" src="{{ user.avatar_url }}">
             </span>
@@ -35,7 +35,7 @@
                     {#- -#}
                     <span class="nickname">
                         {%- if let Some(user) = comment.user()? -%}
-                        <a {% if ctx.has_privilege(Action::UserView) %} href="user/{{ user.name }}" {% endif %}>
+                        <a {% if ctx.has_privilege(Action::UserView) %} href="{{ url::user(user.name) }}" {% endif %}>
                             {{- user.name -}}
                         </a>
                         {%- else -%}
@@ -60,8 +60,8 @@
                 {%- if can_edit_comment || can_delete_comment -%}
                 <span class="action-container">
                     {%- if can_edit_comment -%}
-                    {%- let edit_url = web::comment_edit_url(comment_id, location)? -%}
-                    <a href="{{ edit_url }}#comment-{{ comment_id }}" class="edit" hx-get="{{ edit_url }}"
+                    {%- let url = url::comment_edit(comment_id, location)? -%}
+                    <a href="{{ url }}#comment-{{ comment_id }}" class="edit" hx-get="{{ url }}"
                         hx-target="#comment-{{ comment_id }}" hx-swap="outerHTML">
                         {#- -#}
                         <i class="fa fa-pencil"></i>&nbsp;edit
@@ -69,15 +69,16 @@
                     </a>
                     {%- endif -%}
                     {%- if can_delete_comment -%}
-                    {%- let delete_url = web::comment_delete_url(comment_id, location)? -%}
+                    {%- let url = url::comment_delete(comment_id, location)? -%}
                     {%- let delete_toggle = format!("delete-comment-toggle-{comment_id}") -%}
-                    <form class="delete" method="post" action="{{ delete_url }}#comment-{{ comment_id }}"
-                        hx-post="{{ delete_url }}" hx-target="#comment-{{ comment_id }}" hx-swap="outerHTML">
+                    <form class="delete" method="post" action="{{ url }}#comment-{{ comment_id }}" hx-post="{{ url }}"
+                        hx-target="#comment-{{ comment_id }}" hx-swap="outerHTML">
                         {#- -#}
                         <input type="hidden" name="version" value="{{ comment.version()? }}">
                         {#- -#}
-                        <input type="checkbox" id="{{ delete_toggle }}" {% if let Some(CommentState::DeleteFailed(failure))=comment_state &&
-                            failure.comment_id==comment_id %} checked {% endif %}>
+                        <input type="checkbox" id="{{ delete_toggle }}" {% if let
+                            Some(CommentState::DeleteFailed(failure))=comment_state && failure.comment_id==comment_id %}
+                            checked {% endif %}>
                         {#- -#}
                         <label for="{{ delete_toggle }}" class="prompt">
                             {#- -#}
@@ -102,10 +103,9 @@
         </header>
 
         {% if let Some(CommentState::Edit(draft)) = comment_state && draft.comment_id == comment_id %}
-        {%- let form_url = web::comment_edit_url(comment_id, location)? %}
-        <form class="body" id="comment-form-{{ comment_id }}" method="post"
-            action="{{ form_url }}#comment-{{ comment_id }}" hx-post="{{ form_url }}"
-            hx-target="#comment-{{ comment_id }}" hx-swap="outerHTML" data-unsaved-guard {% if
+        {%- let url = url::comment_edit(comment_id, location)? %}
+        <form class="body" id="comment-form-{{ comment_id }}" method="post" action="{{ url }}#comment-{{ comment_id }}"
+            hx-post="{{ url }}" hx-target="#comment-{{ comment_id }}" hx-swap="outerHTML" data-unsaved-guard {% if
             draft.differs_from(comment.text()?) %} data-dirty {% endif %}>
             <input type="hidden" name="version" value="{{ draft.version }}">
 

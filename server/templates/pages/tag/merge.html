@@ -2,8 +2,8 @@
 
 {% block content %}
 <div class="tag-merge">
-    <form method="post" action="{{ tag.url()? }}/merge" hx-post="{{ tag.url()? }}/merge" hx-target="#tag"
-        hx-swap="show:none">
+    {% let url = url::tag_merge(tag.primary_name()?) %}
+    <form method="post" action="{{ url }}" hx-post="{{ url }}" hx-target="#tag" hx-swap="show:none">
         <input type="hidden" name="version" value="{{ tag.version }}">
 
         <ul class="input">

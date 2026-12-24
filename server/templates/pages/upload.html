@@ -209,15 +209,15 @@
                                     value="{{ similar_post.distance }}">
 
                                 <a class="thumbnail-wrapper" title="@{{ similar_post.post_id }}"
-                                    href="post/{{ similar_post.post_id }}">
+                                    href="{{ url::post(similar_post.post_id) }}">
                                     <span class="thumbnail"
                                         style="background-image: url('{{ similar_post.thumbnail_url }}')">
                                         <img alt="thumbnail" src="{{ similar_post.thumbnail_url }}">
                                     </span>
                                 </a>
                                 <div class="description">
-                                    Similar post: <a href="post/{{ similar_post.post_id }}">@{{ similar_post.post_id
-                                        }}</a>
+                                    Similar post: <a href="{{ url::post(similar_post.post_id) }}">@{{
+                                        similar_post.post_id }}</a>
                                     <br>
                                     {{ similar_post.match_percent() }}% match
                                 </div>

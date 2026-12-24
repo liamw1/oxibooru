@@ -1,11 +1,11 @@
-use crate::web;
+use crate::web::url;
+use ::url::Url;
 use ammonia::Builder;
 use pulldown_cmark::{CowStr, Event, LinkType, Options, Parser, Tag, TagEnd, TextMergeStream, html};
 use std::borrow::Cow;
 use std::fmt::Write;
 use std::ops::Range;
 use std::sync::LazyLock;
-use url::Url;
 
 pub fn render(text: &str) -> String {
     let (text, sjis_art) = mark_sjis(text);
@@ -732,9 +732,9 @@ fn entity_link(text: &str, trim_underscores: bool) -> Option<EntityLink> {
     }
 
     let dest_url = match sigil {
-        '@' if name.bytes().all(|b| b.is_ascii_digit()) => format!("post/{name}"),
-        '+' => web::user_url(&name),
-        '#' => web::tag_search_url(&name),
+        '@' if name.bytes().all(|b| b.is_ascii_digit()) => url::post(&name),
+        '+' => url::user(&name),
+        '#' => url::tag_search(&name),
         _ => return None,
     };
     Some(EntityLink {

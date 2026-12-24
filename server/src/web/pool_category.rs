@@ -6,7 +6,7 @@ use crate::resource::pool_category::{Field, PoolCategoryInfo};
 use crate::string::SmallString;
 use crate::web::context::Context;
 use crate::web::form::pool_category::{ListForm, Operation, Row};
-use crate::web::{IntoHtmlExt, Message, Tab, WebError, WebResult};
+use crate::web::{IntoHtmlExt, Message, Tab, WebError, WebResult, url};
 use crate::{api, web};
 use askama::Template;
 use axum::response::Response;

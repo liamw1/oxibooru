@@ -5,7 +5,8 @@ use crate::config::Action;
 use crate::extract::HxRequest;
 use crate::model::enums::SessionKind;
 use crate::web::context::Context;
-use crate::web::{self, IntoHtmlExt, Tab, WebError, cookie};
+use crate::web::{self, IntoHtmlExt, Tab, WebError, cookie, url};
+use ::url::Url;
 use askama::Template;
 use axum::extract::{Request, State};
 use axum::http::header::{HOST, ORIGIN, SET_COOKIE};
@@ -13,11 +14,9 @@ use axum::http::{HeaderMap, Method};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum_extra::extract::CookieJar;
-use percent_encoding::NON_ALPHANUMERIC;
 use std::fmt::{Display, Formatter};
 use std::sync::Arc;
 use std::time::Duration;
-use url::Url;
 
 pub async fn session(
     State(state): State<AppState>,
@@ -82,10 +81,7 @@ pub async fn convert_error(ctx: Context, hx: HxRequest, jar: CookieJar, req: Req
     if ctx.client.is_anon()
         && matches!(error.as_api_error(), Some(ApiError::InsufficientPrivileges | ApiError::NotLoggedIn))
     {
-        let login_url = match return_path {
-            Some(path) => format!("/login?next={}", percent_encoding::utf8_percent_encode(&path, NON_ALPHANUMERIC)),
-            None => String::from("/login"),
-        };
+        let login_url = web::url::login(return_path.as_deref());
         return web::redirect(&login_url, hx, jar);
     }
 

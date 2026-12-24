@@ -62,7 +62,7 @@
 
         {% if let Some(client_user) = ctx.client_user %}
         <li data-name="account" {% if active_tab==Tab::Account %} class="active" {% endif %}>
-            <a href="user/{{ client_user.name }}">
+            <a href="{{ url::user(client_user.name) }}">
                 <span class="thumbnail" style="background-image: url('{{ client_user.avatar_url }}')">
                     <img alt="thumbnail" src="{{ client_user.avatar_url }}">
                 </span>

@@ -7,7 +7,7 @@ use crate::model::enums::{PostSafety, PostType};
 use crate::model::settings::SafetyFilter;
 use crate::model::tag::TagName;
 use crate::resource::field::Mask;
-use crate::resource::post::{Field, Mode, PostInfo};
+use crate::resource::post::{Field, PostInfo};
 use crate::resource::tag::MicroTag;
 use crate::resource::tag_category::TagCategoryInfo;
 use crate::schema::tag_name;
@@ -16,7 +16,7 @@ use crate::web::context::Context;
 use crate::web::form::gallery::{BulkDeleteForm, BulkEditForm, BulkOperation, EditMode, SafetyToggleForm};
 use crate::web::pager::{Page, Pager, Scroll, ScrollParams};
 use crate::web::post::MainParams;
-use crate::web::{IntoHtmlExt, Message, Tab, WebError, WebResult};
+use crate::web::{IntoHtmlExt, Message, Tab, WebError, WebResult, url};
 use crate::{api, string, web};
 use askama::Template;
 use axum::response::{IntoResponse, Response};
@@ -76,7 +76,7 @@ impl ListParams {
             params: self,
             offset: *offset.borrow(),
         };
-        web::post_bulk_url(post_id, &location)
+        url::post_bulk(post_id, &location)
     }
 
     fn query(&self, safety: SafetyFilter) -> Option<String> {
@@ -313,7 +313,7 @@ impl Gallery<'_> {
 
     fn bulk_delete_url(&self) -> Result<String, serde_urlencoded::ser::Error> {
         let location = GalleryLocation::new(self.params, self.pager.offset());
-        web::url("posts/delete", &location)
+        url::posts_delete(&location)
     }
 }
 
@@ -397,7 +397,7 @@ async fn toggle_safety(
     settings.safety_filter.toggle(form.toggle);
     let jar = web::settings::save(&ctx, jar, settings).await?;
 
-    let url = web::url("/posts", &ListParams::from(form))?;
+    let url = url::posts(&ListParams::from(form))?;
     Ok(web::redirect(&url, hx, jar))
 }
 
@@ -439,7 +439,7 @@ async fn bulk_edit(
     match apply_bulk_edit(&ctx, post_id, &params, form.operation).await {
         Ok(_) if hx.full_page() => {
             let url_params = GalleryLocation::new(&params, offset);
-            let url = web::url("/posts", &url_params)?;
+            let url = url::posts(&url_params)?;
             Ok(web::redirect(&format!("{url}#post-{post_id}"), hx, jar))
         }
         Ok((post, existing_tags)) => match form.operation {
@@ -499,7 +499,7 @@ async fn bulk_delete(
     }
 
     let url_params = GalleryLocation::new(&params, offset);
-    let url = web::url("/posts", &url_params)?;
+    let url = url::posts(&url_params)?;
     let message = match deleted {
         0 => return Ok(web::redirect(&url, hx, jar)),
         1 => String::from("Deleted 1 post."),

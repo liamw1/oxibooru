@@ -9,7 +9,7 @@ use crate::schema::user;
 use crate::string::SmallString;
 use crate::web::context::Context;
 use crate::web::form::password_reset::{RequestForm, ResetForm};
-use crate::web::{IntoHtmlExt, Message, Tab, WebResult};
+use crate::web::{IntoHtmlExt, Message, Tab, WebResult, url};
 use crate::{api, web};
 use askama::Template;
 use axum::response::Response;
@@ -186,7 +186,7 @@ async fn send_reset_email(ctx: Context, identifier: SmallString) -> ApiResult<()
     };
 
     let site_name = ctx.site_name();
-    let url = ctx.full_url(&format!("password-reset/{token}"));
+    let url = ctx.full_url(&url::password_reset(token));
     let lifetime_minutes = LIFETIME.whole_minutes();
     let email = Email::builder()
         .from(smtp_info.from.clone())

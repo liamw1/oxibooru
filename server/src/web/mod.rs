@@ -2,7 +2,6 @@ use crate::api::error::ApiError;
 use crate::app::AppState;
 use crate::extract::{Form, HxRequest, Path};
 use crate::resource::NotRequested;
-use crate::string;
 use askama::Template;
 use axum::Router;
 use axum::extract::{DefaultBodyLimit, FromRequest, FromRequestParts, Request};
@@ -12,8 +11,6 @@ use axum::response::{Html as AxumHtml, IntoResponse, Redirect, Response};
 use axum_extra::extract::CookieJar;
 use axum_extra::extract::cookie::{Cookie, SameSite};
 use percent_encoding::NON_ALPHANUMERIC;
-use serde::Serialize;
-use serde_urlencoded::ser::Error as UrlSerializeError;
 use std::borrow::{Borrow, Cow};
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
@@ -41,6 +38,7 @@ mod snapshot;
 mod tag;
 mod tag_category;
 mod upload;
+mod url;
 mod user;
 
 #[derive(Debug, Error)]
@@ -50,7 +48,7 @@ pub enum WebError {
     #[error("Cross-origin request blocked")]
     CrossOrigin,
     Template(#[from] askama::Error),
-    Url(#[from] UrlSerializeError),
+    Url(#[from] serde_urlencoded::ser::Error),
 }
 
 impl WebError {
@@ -75,67 +73,6 @@ impl IntoResponse for WebError {
         response.extensions_mut().insert(Arc::new(self));
         response
     }
-}
-
-pub fn comment_create_url<T: Serialize>(post_id: impl Borrow<i64>, params: &T) -> Result<String, UrlSerializeError> {
-    url(&format!("post/{}/comment", post_id.borrow()), params)
-}
-
-pub fn comment_edit_url<T: Serialize>(comment_id: impl Borrow<i64>, params: &T) -> Result<String, UrlSerializeError> {
-    url(&format!("comment/{}/edit", comment_id.borrow()), params)
-}
-
-pub fn comment_delete_url<T: Serialize>(comment_id: impl Borrow<i64>, params: &T) -> Result<String, UrlSerializeError> {
-    url(&format!("comment/{}/delete", comment_id.borrow()), params)
-}
-
-pub fn comment_score_url<T: Serialize>(comment_id: impl Borrow<i64>, params: &T) -> Result<String, UrlSerializeError> {
-    url(&format!("comment/{}/score", comment_id.borrow()), params)
-}
-
-pub fn post_url<T: Serialize>(post_id: i64, params: &T) -> Result<String, UrlSerializeError> {
-    let base = format!("post/{post_id}");
-    url(&base, params)
-}
-
-pub fn post_edit_url<T: Serialize>(post_id: i64, params: &T) -> Result<String, UrlSerializeError> {
-    let base = format!("post/{post_id}/edit");
-    url(&base, params)
-}
-
-pub fn post_bulk_url<T: Serialize>(post_id: impl Borrow<i64>, params: &T) -> Result<String, UrlSerializeError> {
-    url(&format!("post/{}/bulk", post_id.borrow()), params)
-}
-
-pub fn post_social_url<T: Serialize>(post_id: impl Borrow<i64>, params: &T) -> Result<String, UrlSerializeError> {
-    url(&format!("post/{}/social", post_id.borrow()), params)
-}
-
-pub fn pool_url(name: &str) -> String {
-    let encoded_name = percent_encoding::utf8_percent_encode(name, NON_ALPHANUMERIC);
-    format!("pool/{encoded_name}")
-}
-
-pub fn pool_search_url(name: &str) -> String {
-    let escaped_name = string::escape(name);
-    let encoded_name = percent_encoding::utf8_percent_encode(&escaped_name, NON_ALPHANUMERIC);
-    format!("posts?search-text=pool:{encoded_name}")
-}
-
-pub fn tag_url(name: &str) -> String {
-    let encoded_name = percent_encoding::utf8_percent_encode(name, NON_ALPHANUMERIC);
-    format!("tag/{encoded_name}")
-}
-
-pub fn user_url(name: &str) -> String {
-    let encoded_name = percent_encoding::utf8_percent_encode(name, NON_ALPHANUMERIC);
-    format!("user/{encoded_name}")
-}
-
-pub fn tag_search_url(name: &str) -> String {
-    let escaped_name = string::escape(name);
-    let encoded_name = percent_encoding::utf8_percent_encode(&escaped_name, NON_ALPHANUMERIC);
-    format!("posts?search-text={encoded_name}")
 }
 
 pub fn routes(state: AppState) -> Router {
@@ -229,16 +166,6 @@ impl IntoResponse for Html {
 
 fn is_zero(value: impl Borrow<u64>) -> bool {
     *value.borrow() == 0
-}
-
-fn url<T: Serialize>(base: &str, params: &T) -> Result<String, UrlSerializeError> {
-    serde_urlencoded::to_string(params).map(|query_string| {
-        if query_string.is_empty() {
-            base.to_owned()
-        } else {
-            format!("{base}?{query_string}")
-        }
-    })
 }
 
 enum Message {

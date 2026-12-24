@@ -69,7 +69,7 @@
                                 {% for name in tag.names()? %}
                                 <li>
                                     {#- -#}
-                                    <a class="tag-{{ tag.category()? }}" href="{{ tag.url()? }}">
+                                    <a class="tag-{{ tag.category()? }}" href="{{ url::tag(tag.primary_name()?) }}">
                                         {{- ctx.display_name(name) -}}
                                     </a>
                                     {#- -#}
@@ -85,7 +85,8 @@
                                 {% for implication in tag.implications()? %}
                                 <li>
                                     {%- let name = implication.primary_name() -%}
-                                    <a class="tag-{{ implication.category }}" href="{{ implication.url() }}">
+                                    <a class="tag-{{ implication.category }}"
+                                        href="{{ url::tag(implication.primary_name()) }}">
                                         {{- ctx.display_name(name) -}}
                                     </a>
                                     {#- -#}
@@ -102,7 +103,8 @@
                                 {% for suggestion in tag.suggestions()? %}
                                 <li>
                                     {%- let name = suggestion.primary_name() -%}
-                                    <a class="tag-{{ suggestion.category }}" href="{{ suggestion.url() }}">
+                                    <a class="tag-{{ suggestion.category }}"
+                                        href="{{ url::tag(suggestion.primary_name()) }}">
                                         {{- ctx.display_name(name) -}}
                                     </a>
                                     {#- -#}
@@ -112,12 +114,13 @@
                             {% endif %}
                         </td>
                         <td class="usages">
-                            <a href="{{ tag.search_url()? }}">{{ tag.usages()? }}</a>
+                            <a href="{{ url::tag_search(tag.primary_name()?) }}">{{ tag.usages()? }}</a>
                         </td>
                         <td class="creation-time">
                             {% let creation_time = tag.creation_time()? %}
-                            <time datetime="{{ creation_time }}" title="{{ creation_time }}">{{ time::since(creation_time)
-                                }}</time>
+                            <time datetime="{{ creation_time }}" title="{{ creation_time }}">
+                                {{- time::since(creation_time) -}}
+                            </time>
                         </td>
                     </tr>
                     {% endfor %}

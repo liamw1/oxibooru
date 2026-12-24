@@ -16,7 +16,7 @@
                 {% for post in posts %}
                 <li>
                     <div class="post-thumbnail">
-                        <a {% if ctx.has_privilege(Action::PostView) %} href="post/{{ post.id()? }}" {% endif %}>
+                        <a {% if ctx.has_privilege(Action::PostView) %} href="{{ url::post(post.id()?) }}" {% endif %}>
                             <span class="thumbnail" style="background-image: url({{ post.thumbnail_url()? }})">
                                 <img alt="thumbnail" src="{{ post.thumbnail_url()? }}">
                             </span>

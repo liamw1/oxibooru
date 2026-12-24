@@ -2,9 +2,9 @@
 
 {% block sidebar_content %}
 <div id="sidebar-content" class="edit-sidebar">
-    <form method="post" action="{{ post.url(Mode::Edit, params)? }}" hx-post="{{ post.url(Mode::Edit, params)? }}"
-        hx-target="#sidebar-content" hx-swap="outerHTML" enctype="multipart/form-data" data-unsaved-guard {% if
-        post.is_dirty() %} data-dirty {% endif %}>
+    {% let url = url::post_edit(post.id()?, params)? %}
+    <form method="post" action="{{ url }}" hx-post="{{ url }}" hx-target="#sidebar-content" hx-swap="outerHTML"
+        enctype="multipart/form-data" data-unsaved-guard {% if post.is_dirty() %} data-dirty {% endif %}>
         <input type="hidden" name="version" value="{{ post.version }}">
 
         {# Extra fields needed for re-render #}
@@ -127,11 +127,13 @@
                                     value="remove-tag-{{ i }}"
                                     onclick="if (this.form) { this.closest('li').remove(); return false; }"></button>
                                 {#- -#}
-                                <a class="tag-{{ tag.category }}" href="{{ tag.url() }}">
+                                <a class="tag-{{ tag.category }}" href="{{ url::tag(tag.primary_name()) }}">
                                     {#- -#}<i class="fa fa-tag"></i>{#- -#}
                                 </a>
                                 {#- -#}
-                                <a class="tag-{{ tag.category }}" href="{{ tag.search_url() }}">{{ tag_name }}</a>
+                                <a class="tag-{{ tag.category }}" href="{{ url::tag_search(tag.primary_name()) }}">
+                                    {#- -#}{{ tag_name }}{#- -#}
+                                </a>
                                 <span class="usages" data-pseudo-content="{{ tag.usages }}"></span>
                             </li>
                             {% endfor %}
@@ -178,11 +180,13 @@
                                     value="remove-pool-{{ i }}"
                                     onclick="if (this.form) { this.closest('li').remove(); return false; }"></button>
                                 {#- -#}
-                                <a class="pool-{{ pool.category }}" href="{{ pool.url() }}">
+                                <a class="pool-{{ pool.category }}" href="{{ url::pool(pool.primary_name()) }}">
                                     {#- -#}<i class="fa fa-list-ul"></i>{#- -#}
                                 </a>
                                 {#- -#}
-                                <a class="pool-{{ pool.category }}" href="{{ pool.search_url() }}">{{ pool_name }}</a>
+                                <a class="pool-{{ pool.category }}" href="{{ url::pool_search(pool.primary_name()) }}">
+                                    {#- -#}{{ pool_name }}{#- -#}
+                                </a>
                                 <span class="usages" data-pseudo-content="{{ pool.post_count }}"></span>
                             </li>
                             {% endfor %}
@@ -294,7 +298,7 @@
                         {% endif %}
                         {% if ctx.has_privilege(Action::PostMerge) %}
                         <li>
-                            <a href="post/{{ post.id()? }}/merge">Merge</a>
+                            <a href="{{ url::post_merge(post.id()?) }}">Merge</a>
                         </li>
                         {% endif %}
                         {% if ctx.has_privilege(Action::PostDelete) %}

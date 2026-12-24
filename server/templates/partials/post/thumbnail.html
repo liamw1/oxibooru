@@ -1,9 +1,9 @@
 {%- let post_id = post.id()? -%}
 <li id="post-{{ post_id }}" data-post-id="{{ post_id }}">
+    {% let url = url::post_with_params(post.id()?, &params.to_main_params(safety))? %}
     <a class="thumbnail-wrapper {% if post.tags()?.is_empty() %}no-tags{% else %}tags{% endif %}"
-        title="{{ post.title()? }}" {% if ctx.has_privilege(Action::PostView) %}
-        href="{{ post.url(Mode::View, &params.to_main_params(safety))? }}" {% endif %} data-shortcut="p"
-        data-shortcut-focus>
+        title="{{ post.title()? }}" {% if ctx.has_privilege(Action::PostView) %} href="{{ url }}" {% endif %}
+        data-shortcut="p" data-shortcut-focus>
         <span class="thumbnail" style="background-image: url({{ post.thumbnail_url()? }})">
             <img alt="thumbnail" src="{{ post.thumbnail_url()? }}">
         </span>

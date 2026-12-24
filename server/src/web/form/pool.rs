@@ -10,7 +10,7 @@ use crate::time::DateTime;
 use crate::web::context::Context;
 use crate::web::form::{self, ElementClass, FormField, SelectField};
 use crate::web::{PathForm, WebResult};
-use crate::{string, update, web};
+use crate::{string, update};
 use diesel::{QueryDsl, RunQueryDsl};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashSet};
@@ -38,14 +38,6 @@ impl Element {
 
     pub fn primary_name(&self) -> &str {
         &self.primary_name
-    }
-
-    pub fn url(&self) -> String {
-        web::pool_url(&self.primary_name)
-    }
-
-    pub fn search_url(&self) -> String {
-        web::pool_search_url(&self.primary_name)
     }
 
     pub fn class(&self) -> ElementClass {
@@ -196,10 +188,6 @@ impl EditPathForm {
         Ok(&self.path)
     }
 
-    pub fn url(&self) -> Result<String, !> {
-        Ok(web::pool_url(&self.path))
-    }
-
     pub fn to_body(&self) -> ApiResult<PoolUpdateBody> {
         Ok(PoolUpdateBody {
             version: self.version,
@@ -242,10 +230,6 @@ impl MergePathForm {
     pub fn primary_name(&self) -> Result<&str, !> {
         Ok(&self.path)
     }
-
-    pub fn url(&self) -> Result<String, !> {
-        Ok(web::pool_url(&self.path))
-    }
 }
 
 pub type DeletePathForm = PathForm<SmallString, DeleteForm>;
@@ -269,14 +253,6 @@ impl DeletePathForm {
 
     pub fn primary_name(&self) -> Result<&str, !> {
         Ok(&self.path)
-    }
-
-    pub fn url(&self) -> Result<String, !> {
-        Ok(web::pool_url(&self.path))
-    }
-
-    pub fn search_url(&self) -> Result<String, !> {
-        Ok(web::pool_search_url(&self.path))
     }
 
     pub fn post_count(&self) -> Result<i64, !> {

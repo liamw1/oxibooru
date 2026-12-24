@@ -9,21 +9,21 @@
     <nav class="buttons" hx-target:inherited="#user" hx-swap:inherited="show:none" hx-replace-url:inherited="true">
         <ul>
             <li data-name="summary" {% if active_user_tab==UserTab::Summary %} class="active" {% endif %}>
-                <a href="user/{{ user.name()? }}">Summary</a>
+                <a href="{{ url::user(user.name()?) }}">Summary</a>
             </li>
             {%- if ctx.can_edit_user(user.name()?, rank) -%}
             <li data-name="edit" {% if active_user_tab==UserTab::Edit %} class="active" {% endif %}>
-                <a href="user/{{ user.name()? }}/edit">Settings</a>
+                <a href="{{ url::user_edit(user.name()?) }}">Settings</a>
             </li>
             {%- endif -%}
             {%- if ctx.can_list_user_tokens(user.name()?, rank) -%}
             <li data-name="tokens" {% if active_user_tab==UserTab::Tokens %} class="active" {% endif %}>
-                <a href="user/{{ user.name()? }}/tokens">API tokens</a>
+                <a href="{{ url::user_tokens(user.name()?) }}">API tokens</a>
             </li>
             {%- endif -%}
             {%- if ctx.can_delete_user(user.name()?, rank) -%}
             <li data-name="delete" {% if active_user_tab==UserTab::Delete %} class="active" {% endif %}>
-                <a href="user/{{ user.name()? }}/delete">Delete</a>
+                <a href="{{ url::user_delete(user.name()?) }}">Delete</a>
             </li>
             {%- endif -%}
         </ul>

@@ -15,21 +15,21 @@
     <nav class="buttons" hx-target:inherited="#tag" hx-swap:inherited="show:none" hx-replace-url:inherited="true">
         <ul>
             <li data-name="summary" {% if active_tag_tab==TagTab::Summary %} class="active" {% endif %}>
-                <a href="{{ tag.url()? }}">Summary</a>
+                <a href="{{ url::tag(tag.primary_name()?) }}">Summary</a>
             </li>
             {%- if ctx.can_edit_tags() -%}
             <li data-name="edit" {% if active_tag_tab==TagTab::Edit %} class="active" {% endif %}>
-                <a href="{{ tag.url()? }}/edit">Edit</a>
+                <a href="{{ url::tag_edit(tag.primary_name()?) }}">Edit</a>
             </li>
             {%- endif -%}
             {%- if ctx.has_privilege(Action::TagMerge) -%}
             <li data-name="merge" {% if active_tag_tab==TagTab::Merge %} class="active" {% endif %}>
-                <a href="{{ tag.url()? }}/merge">Merge with…</a>
+                <a href="{{ url::tag_merge(tag.primary_name()?) }}">Merge with…</a>
             </li>
             {%- endif -%}
             {%- if ctx.has_privilege(Action::TagDelete) -%}
             <li data-name="delete" {% if active_tag_tab==TagTab::Delete %} class="active" {% endif %}>
-                <a href="{{ tag.url()? }}/delete">Delete</a>
+                <a href="{{ url::tag_delete(tag.primary_name()?) }}">Delete</a>
             </li>
             {%- endif -%}
         </ul>
