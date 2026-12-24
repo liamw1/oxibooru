@@ -14,8 +14,8 @@ use crate::schema::tag_name;
 use crate::string::SmallString;
 use crate::web::context::Context;
 use crate::web::form::gallery::{BulkDeleteForm, BulkEditForm, BulkOperation, EditMode, SafetyToggleForm};
+use crate::web::handler::post::MainParams;
 use crate::web::pager::{Page, Pager, Scroll, ScrollParams};
-use crate::web::post::MainParams;
 use crate::web::{IntoHtmlExt, Message, Tab, WebError, WebResult, url};
 use crate::{api, string, web};
 use askama::Template;
@@ -343,7 +343,7 @@ async fn render_gallery(
     let posts_future = api::post::list(ctx.to_api(), resource_params, page_params);
     let categories_future = async {
         if scroll.is_none() && ctx.has_privilege(Action::TagList) {
-            web::tag_category::get_categories(ctx.clone()).await
+            web::get_tag_categories(ctx.clone()).await
         } else {
             Ok(Vec::new())
         }
@@ -395,7 +395,7 @@ async fn toggle_safety(
 ) -> WebResult<Response> {
     let mut settings = ctx.settings;
     settings.safety_filter.toggle(form.toggle);
-    let jar = web::settings::save(&ctx, jar, settings).await?;
+    let jar = web::save_settings(&ctx, jar, settings).await?;
 
     let url = url::posts(&ListParams::from(form))?;
     Ok(web::redirect(&url, hx, jar))

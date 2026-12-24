@@ -91,7 +91,7 @@ async fn get_pool_and_categories(
     fields: Mask<Field>,
 ) -> ApiResult<(PoolInfo, Vec<PoolCategoryInfo>)> {
     let pool_future = get_pool(ctx.clone(), path, fields);
-    let categories_future = web::pool_category::get_categories(ctx.clone());
+    let categories_future = web::get_pool_categories(ctx.clone());
     try_join!(pool_future, categories_future)
 }
 
@@ -166,7 +166,7 @@ async fn list(
     let resource_params = Query(ResourceParams { query, fields });
     let page_params = Query(offset.to_page_params(LIMIT));
     let Json(response) = api::pool::list(ctx.to_api(), resource_params, page_params).await?;
-    let categories = web::pool_category::get_categories(ctx.clone()).await?;
+    let categories = web::get_pool_categories(ctx.clone()).await?;
 
     let params = params.simplify();
     let pager = Pager::build("pools", &params, page_params, response.total, ctx.settings.endless_scroll, scroll);
@@ -327,7 +327,7 @@ async fn edit_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: EditPath
         Err(err) => (form, Message::Error(err)),
     };
 
-    let categories = web::pool_category::get_categories(ctx.clone()).await?;
+    let categories = web::get_pool_categories(ctx.clone()).await?;
     let page_info = PoolPage {
         ctx,
         active_tab: Tab::Pool,
@@ -408,7 +408,7 @@ async fn merge_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: MergePa
         Err(err) => (form, Message::Error(err)),
     };
     if hx.full_page() {
-        let categories = web::pool_category::get_categories(ctx.clone()).await?;
+        let categories = web::get_pool_categories(ctx.clone()).await?;
         let page_info = PoolPage {
             ctx,
             active_tab: Tab::Pool,
@@ -473,7 +473,7 @@ async fn delete_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: Delete
         Err(err) => {
             let message = Message::Error(err);
             if hx.full_page() {
-                let categories = web::pool_category::get_categories(ctx.clone()).await?;
+                let categories = web::get_pool_categories(ctx.clone()).await?;
                 let page_info = PoolPage {
                     ctx,
                     active_tab: Tab::Pool,

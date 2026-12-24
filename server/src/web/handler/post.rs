@@ -11,12 +11,12 @@ use crate::resource::pool_category::PoolCategoryInfo;
 use crate::resource::post::{Field, Mode, PostInfo};
 use crate::resource::tag_category::TagCategoryInfo;
 use crate::string::LargeString;
-use crate::web::comment::{CommentState, EditTab, Location, NewDraft};
 use crate::web::context::Context;
 use crate::web::form::post::{
     EditPathForm, FitPathForm, Focus, MergePathForm, MergeSearchPathForm, Operation, Side, SocialForm, SocialOperation,
 };
 use crate::web::form::{self, FormField, MultipartForm};
+use crate::web::handler::comment::{CommentState, EditTab, Location, NewDraft};
 use crate::web::{Html, IntoHtmlExt, Message, Tab, WebResult, markdown, url};
 use crate::{api, time, unit, web};
 use askama::Template;
@@ -142,8 +142,8 @@ async fn get_neighbors_and_categories(
     let resource_params = Query(ResourceParams { query, fields });
 
     let neighbors_future = api::post::get_neighbors(ctx.to_api(), path, resource_params);
-    let tag_categories_future = web::tag_category::get_categories(ctx.clone());
-    let pool_categories_future = web::pool_category::get_categories(ctx.clone());
+    let tag_categories_future = web::get_tag_categories(ctx.clone());
+    let pool_categories_future = web::get_pool_categories(ctx.clone());
     try_join!(neighbors_future, tag_categories_future, pool_categories_future)
         .map(|(Json(neighbors), tag_categories, pool_categories)| (neighbors, tag_categories, pool_categories))
 }
@@ -164,7 +164,7 @@ async fn set_fit(ctx: Context, hx: HxRequest, jar: CookieJar, form: FitPathForm)
     let web::PathForm { path: post_id, form } = form;
     let mut settings = ctx.settings;
     settings.fit_mode = form.fit;
-    let jar = web::settings::save(&ctx, jar, settings).await?;
+    let jar = web::save_settings(&ctx, jar, settings).await?;
 
     let url = url::post_with_params(post_id, &MainParams { query: form.query })?;
     Ok(web::redirect(&url, hx, jar))

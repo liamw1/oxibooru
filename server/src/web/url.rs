@@ -1,7 +1,7 @@
 use crate::content::upload::UploadToken;
 use crate::filesystem::Directory;
 use crate::string;
-use crate::web::user::PostFilter;
+use crate::web::handler::user::PostFilter;
 use percent_encoding::{NON_ALPHANUMERIC, PercentEncode};
 use serde::Serialize;
 use serde_urlencoded::ser::Error;

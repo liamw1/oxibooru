@@ -51,7 +51,7 @@ async fn home(ctx: Context, jar: CookieJar) -> WebResult<Response> {
     let info_future = api::info::get(ctx.to_api(), resource_params);
     let categories_future = async {
         if ctx.has_privilege(Action::TagList) {
-            web::tag_category::get_categories(ctx.clone()).await
+            web::get_tag_categories(ctx.clone()).await
         } else {
             Ok(Vec::new())
         }

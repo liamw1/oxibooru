@@ -1,7 +1,13 @@
-use crate::api::error::ApiError;
+use crate::api;
+use crate::api::error::{ApiError, ApiResult};
 use crate::app::AppState;
-use crate::extract::{Form, HxRequest, Path};
+use crate::config::Action;
+use crate::extract::{Form, HxRequest, Json, Path, Query};
+use crate::model::settings::BrowsingSettings;
 use crate::resource::NotRequested;
+use crate::resource::pool_category::{Field as PoolCategoryField, PoolCategoryInfo};
+use crate::resource::tag_category::{Field as TagCategoryField, TagCategoryInfo};
+use crate::web::context::Context;
 use askama::Template;
 use axum::Router;
 use axum::extract::{DefaultBodyLimit, FromRequest, FromRequestParts, Request};
@@ -18,28 +24,14 @@ use thiserror::Error;
 use tower_http::services::ServeDir;
 
 mod autocomplete;
-mod comment;
 mod context;
 mod cookie;
 mod form;
-mod gallery;
-mod help;
-mod home;
-mod login;
+mod handler;
 mod markdown;
 mod middleware;
 mod pager;
-mod password_reset;
-mod pool;
-mod pool_category;
-mod post;
-mod settings;
-mod snapshot;
-mod tag;
-mod tag_category;
-mod upload;
 mod url;
-mod user;
 
 #[derive(Debug, Error)]
 #[error(transparent)]
@@ -84,21 +76,7 @@ pub fn routes(state: AppState) -> Router {
     let max_upload_size = usize::try_from(state.config.limits.max_upload_size).unwrap_or(usize::MAX);
     let upload_limit = DefaultBodyLimit::max(max_upload_size);
 
-    help::routes()
-        .merge(comment::routes())
-        .merge(gallery::routes())
-        .merge(home::routes())
-        .merge(login::routes())
-        .merge(password_reset::routes())
-        .merge(pool::routes())
-        .merge(pool_category::routes())
-        .merge(post::routes(upload_limit))
-        .merge(settings::routes())
-        .merge(snapshot::routes())
-        .merge(tag::routes())
-        .merge(tag_category::routes())
-        .merge(upload::routes(upload_limit))
-        .merge(user::routes(upload_limit))
+    handler::routes(upload_limit)
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::cross_origin_protection))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::convert_error))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::session))
@@ -216,6 +194,39 @@ where
         let Form(form) = Form::from_request(req, state).await?;
         Ok(Self { path, form })
     }
+}
+
+async fn get_pool_categories(ctx: Context) -> ApiResult<Vec<PoolCategoryInfo>> {
+    const FIELDS: [PoolCategoryField; 2] = [PoolCategoryField::Name, PoolCategoryField::Color];
+
+    // Return empty list here so that unprivilege users get unstyled pool instead of errors
+    if !ctx.has_privilege(Action::PoolCategoryView) || !ctx.has_privilege(Action::PoolCategoryList) {
+        return Ok(Vec::new());
+    }
+    api::pool_category::list(ctx.to_api(), Query(FIELDS.into()))
+        .await
+        .map(|Json(response)| response.results)
+}
+
+async fn get_tag_categories(ctx: Context) -> ApiResult<Vec<TagCategoryInfo>> {
+    const FIELDS: [TagCategoryField; 2] = [TagCategoryField::Name, TagCategoryField::Color];
+
+    // Return empty list here so that unprivilege users get unstyled tags instead of errors
+    if !ctx.has_privilege(Action::TagCategoryView) || !ctx.has_privilege(Action::TagCategoryList) {
+        return Ok(Vec::new());
+    }
+    api::tag_category::list(ctx.to_api(), Query(FIELDS.into()))
+        .await
+        .map(|Json(response)| response.results)
+}
+
+async fn save_settings(ctx: &Context, jar: CookieJar, settings: BrowsingSettings) -> WebResult<CookieJar> {
+    let Some(user_id) = ctx.client.id else {
+        return Ok(jar.add(cookie::settings::to_cookie(&settings)));
+    };
+    let mut conn = ctx.connection_pool.get().await.map_err(ApiError::from)?;
+    settings.save(conn.as_mut(), user_id).map_err(ApiError::from)?;
+    Ok(jar)
 }
 
 fn redirect(relative_url: &str, hx: HxRequest, jar: CookieJar) -> Response {

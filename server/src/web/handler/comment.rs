@@ -9,8 +9,8 @@ use crate::resource::post::{Field, Mode, PostInfo};
 use crate::time::DateTime;
 use crate::web::context::Context;
 use crate::web::form::comment::{CreateForm, EditForm, Operation, ScoreForm};
+use crate::web::handler::post::MainParams;
 use crate::web::pager::{Page, Pager, Scroll, ScrollParams};
-use crate::web::post::MainParams;
 use crate::web::{Html, IntoHtmlExt, Message, Tab, WebError, WebResult, markdown, url};
 use crate::{api, time, web};
 use askama::Template;
@@ -141,7 +141,7 @@ impl Location {
     async fn render(self, ctx: Context, post_id: i64, state: CommentState) -> WebResult<Html> {
         match self {
             Self::Post { mode, params } => {
-                web::post::render_with_comment_state(ctx, post_id, mode, params, state).await
+                web::handler::post::render_with_comment_state(ctx, post_id, mode, params, state).await
             }
             Self::Comments { offset } => render_list(ctx, Offset::new(Some(offset)), None, Some(state)).await,
         }

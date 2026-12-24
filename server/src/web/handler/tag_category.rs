@@ -1,8 +1,8 @@
-use crate::api::error::{ApiError, ApiResult};
+use crate::api::error::ApiError;
 use crate::app::AppState;
 use crate::config::Action;
 use crate::extract::{Form, HxRequest, Json, Path, Query};
-use crate::resource::tag_category::{Field, TagCategoryInfo};
+use crate::resource::tag_category::Field;
 use crate::string::SmallString;
 use crate::web::context::Context;
 use crate::web::form::tag_category::{ListForm, Operation, Row};
@@ -17,18 +17,6 @@ use std::collections::BTreeMap;
 
 pub fn routes() -> Router<AppState> {
     Router::new().route("/tag-categories", routing::get(list).post(list_submit))
-}
-
-pub async fn get_categories(ctx: Context) -> ApiResult<Vec<TagCategoryInfo>> {
-    const FIELDS: [Field; 2] = [Field::Name, Field::Color];
-
-    // Return empty list here so that unprivilege users get unstyled tags instead of errors
-    if !ctx.has_privilege(Action::TagCategoryView) || !ctx.has_privilege(Action::TagCategoryList) {
-        return Ok(Vec::new());
-    }
-    api::tag_category::list(ctx.to_api(), Query(FIELDS.into()))
-        .await
-        .map(|Json(response)| response.results)
 }
 
 type SaveError = (SmallString, ApiError);

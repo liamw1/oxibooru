@@ -1,7 +1,7 @@
 use crate::api::error::ApiResult;
 use crate::content::upload::UploadToken;
 use crate::model::enums::{MimeType, PostSafety};
-use crate::web::upload::PAUSE_ON_ERROR_DEFAULT;
+use crate::web::handler::upload::PAUSE_ON_ERROR_DEFAULT;
 use crate::web::{form, url};
 use ::url::Url;
 use serde::{Deserialize, Deserializer};

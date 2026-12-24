@@ -1,11 +1,10 @@
-use crate::api::error::ApiError;
 use crate::app::AppState;
 use crate::config::Action;
 use crate::extract::{Form, HxRequest};
-use crate::model::settings::{BrowsingSettings, PostsPerPage, Theme};
+use crate::model::settings::{PostsPerPage, Theme};
 use crate::web::context::Context;
 use crate::web::form::settings::SettingsForm;
-use crate::web::{self, IntoHtmlExt, Message, Tab, WebResult, cookie, url};
+use crate::web::{self, IntoHtmlExt, Message, Tab, WebResult, url};
 use askama::Template;
 use axum::response::Response;
 use axum::{Router, routing};
@@ -15,15 +14,6 @@ use strum::{EnumMessage, IntoEnumIterator};
 
 pub fn routes() -> Router<AppState> {
     Router::new().route("/settings", routing::get(settings).post(settings_submit))
-}
-
-pub async fn save(ctx: &Context, jar: CookieJar, settings: BrowsingSettings) -> WebResult<CookieJar> {
-    let Some(user_id) = ctx.client.id else {
-        return Ok(jar.add(cookie::settings::to_cookie(&settings)));
-    };
-    let mut conn = ctx.connection_pool.get().await.map_err(ApiError::from)?;
-    settings.save(conn.as_mut(), user_id).map_err(ApiError::from)?;
-    Ok(jar)
 }
 
 struct SettingsPage {
@@ -61,7 +51,7 @@ async fn settings_submit(
     Form(form): Form<SettingsForm>,
 ) -> WebResult<Response> {
     let settings = form.apply(ctx.settings);
-    let jar = save(&ctx, jar, settings).await?;
+    let jar = web::save_settings(&ctx, jar, settings).await?;
     if !hx.htmx() {
         return Ok(web::redirect_with_message("/settings", hx, jar, SAVED_MESSAGE));
     }

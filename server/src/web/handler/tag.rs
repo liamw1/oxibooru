@@ -87,7 +87,7 @@ async fn get_tag_and_categories(
     fields: Mask<Field>,
 ) -> ApiResult<(TagInfo, Vec<TagCategoryInfo>)> {
     let tag_future = get_tag(ctx.clone(), path, fields);
-    let categories_future = web::tag_category::get_categories(ctx.clone());
+    let categories_future = web::get_tag_categories(ctx.clone());
     try_join!(tag_future, categories_future)
 }
 
@@ -188,7 +188,7 @@ async fn list(
     let resource_params = Query(ResourceParams { query, fields });
     let page_params = Query(offset.to_page_params(LIMIT));
     let Json(response) = api::tag::list(ctx.to_api(), resource_params, page_params).await?;
-    let categories = web::tag_category::get_categories(ctx.clone()).await?;
+    let categories = web::get_tag_categories(ctx.clone()).await?;
 
     let params = params.simplify();
     let pager = Pager::build("tags", &params, page_params, response.total, ctx.settings.endless_scroll, scroll);
@@ -381,7 +381,7 @@ async fn edit_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: EditPath
         }
     };
 
-    let categories = web::tag_category::get_categories(ctx.clone()).await?;
+    let categories = web::get_tag_categories(ctx.clone()).await?;
     let page_info = TagPage {
         ctx,
         active_tab: Tab::Tag,
@@ -462,7 +462,7 @@ async fn merge_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: MergePa
         Err(err) => (form, Message::Error(err)),
     };
     if hx.full_page() {
-        let categories = web::tag_category::get_categories(ctx.clone()).await?;
+        let categories = web::get_tag_categories(ctx.clone()).await?;
         let page_info = TagPage {
             ctx,
             active_tab: Tab::Tag,
@@ -528,7 +528,7 @@ async fn delete_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: Delete
         Err(err) => {
             let message = Message::Error(err);
             if hx.full_page() {
-                let categories = web::tag_category::get_categories(ctx.clone()).await?;
+                let categories = web::get_tag_categories(ctx.clone()).await?;
                 let page_info = TagPage {
                     ctx,
                     active_tab: Tab::Tag,
