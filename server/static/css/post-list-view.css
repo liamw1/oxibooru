@@ -252,6 +252,7 @@
 
         .toggle {
             display: inline-grid;
+            align-items: baseline;
             margin-left: 1em;
 
             >* {
@@ -261,7 +262,6 @@
 
         .cancel {
             justify-self: end;
-            align-self: baseline;
             font-size: .95em;
             color: var(--inactive-link-color);
             cursor: pointer;
