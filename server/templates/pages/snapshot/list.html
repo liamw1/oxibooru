@@ -14,7 +14,11 @@
             {% if !snapshots.is_empty() %}
             <ul>
                 {% for snapshot in snapshots %}
-                <li class="operation-{{ snapshot.operation()? | lowercase }}">
+                {% let operation = snapshot.operation()? %}
+                {% let resource_type = snapshot.resource_type()? %}
+                {% let resource_id = snapshot.resource_id()? %}
+                {% let data = snapshot.data()? %}
+                <li class="operation-{{ operation | lowercase }}">
                     <div class="header">
                         <span class="time">
                             {% let time = snapshot.time()? %}
@@ -22,11 +26,24 @@
                         </span>
                         {% let user = snapshot.user()? %}
                         {% include "partials/user_link.html"%}
-                        {{ snapshot.operation()? }}
-                        {# TODO: Resource link #}
+                        {{ operation | lowercase }}
+                        {% include "partials/resource_link.html" %}
                     </div>
                     <div class="details">
-                        {# TODO: Details #}
+                        {%- match operation -%}
+                        {%- when ResourceOperation::Created -%}
+                        {%- for (property, value) in self::created_properties(data) -%}
+                        {{ property | capitalize }}: {{ value }}<br>
+                        {%- endfor -%}
+                        {%- when ResourceOperation::Modified -%}
+                        {%- for change in self::changes(data) -%}
+                        {{ change }}<br>
+                        {%- endfor -%}
+                        {%- when ResourceOperation::Merged -%}
+                        {%- let resource_id = self::format_value(data[1]) -%}
+                        Merged to {% include "partials/resource_link.html" %}
+                        {%- when ResourceOperation::Deleted -%}
+                        {%- endmatch -%}
                     </div>
                 </li>
                 {% endfor %}

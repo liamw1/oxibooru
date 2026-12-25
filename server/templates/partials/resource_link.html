@@ -1,0 +1,20 @@
+{%- match resource_type -%}
+{%- when ResourceType::Post -%}
+<a {% if ctx.has_privilege(Action::PostView) %} href="{{ url::post(resource_id) }}" {% endif %}>
+    {{- "@" }}{{ resource_id -}}
+</a>
+{%- when ResourceType::Tag -%}
+<a {% if ctx.has_privilege(Action::TagView) %} href="{{ url::tag(resource_id) }}" {% endif %}>
+    {{- "#" }}{{ ctx.display_name(resource_id) -}}
+</a>
+{%- when ResourceType::Pool -%}
+<a {% if ctx.has_privilege(Action::PoolView) %} href="{{ url::pool(resource_id) }}" {% endif %}>
+    {{- ctx.display_name(resource_id) -}}
+</a>
+{%- when ResourceType::TagCategory -%}
+tag category "{{ resource_id }}"
+{%- when ResourceType::PoolCategory -%}
+pool category "{{ resource_id }}"
+{%- when _ -%}
+{{ resource_type }} {{ resource_id }}
+{%- endmatch -%}
