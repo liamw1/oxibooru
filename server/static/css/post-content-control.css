@@ -7,7 +7,7 @@
         --fit-height: calc(100vh - 2.3em - 2 * 1em);
     }
 
-    .post-content.transparency-grid img {
+    .post-content.transparency-grid > img {
         background-image: repeating-conic-gradient(var(--transparency-grid-square-color) 0 25%, transparent 0 50%);
         background-size: 20px 20px;
     }
@@ -17,7 +17,7 @@
         width: var(--canvas-width);
         max-width: 100%;
 
-        & :is(img, video, object) {
+        > :is(img, video, object) {
             display: block;
             width: 100%;
             height: auto;
