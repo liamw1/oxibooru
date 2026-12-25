@@ -88,7 +88,7 @@ pub fn routes(state: AppState) -> Router {
 
 type WebResult<T> = Result<T, WebError>;
 
-const CSP: &str = "img-src 'self' blob: data: https://gravatar.com";
+const CSP: &str = "img-src 'self' data: https://gravatar.com";
 const FLASH_COOKIE: &str = "flash";
 const PROJECT_ROOT: &str = env!("CARGO_MANIFEST_DIR");
 

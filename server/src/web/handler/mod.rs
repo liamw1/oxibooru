@@ -34,6 +34,6 @@ pub fn routes(upload_limit: DefaultBodyLimit) -> Router<AppState> {
         .merge(snapshot::routes())
         .merge(tag::routes())
         .merge(tag_category::routes())
-        .merge(upload::routes(upload_limit))
+        .merge(upload::routes())
         .merge(user::routes(upload_limit))
 }

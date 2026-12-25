@@ -1,40 +1,34 @@
-use crate::api::error::ApiResult;
+use crate::api::error::ApiError;
 use crate::api::post::{PostCreateBody, ReverseSearchBody};
 use crate::app::AppState;
 use crate::config::Action;
-use crate::content::download;
-use crate::content::upload::UploadToken;
 use crate::extract::{HxRequest, Json, JsonOrMultipart, Path, Query, ResourceParams};
 use crate::model::enums::PostSafety;
 use crate::resource::NotRequested;
 use crate::resource::post::Field;
 use crate::web::context::Context;
-use crate::web::form::upload::{Content, Operation, Preview, SimilarPost, UploadForm, Uploadable};
-use crate::web::form::{self, MultipartForm};
+use crate::web::form::upload::{Operation, Preview, SimilarPost, UploadForm, Uploadable};
+use crate::web::form::{self, MultipartForm, UploadedFile};
 use crate::web::{Html, IntoHtmlExt, Message, Tab, WebError, WebResult, url};
 use crate::{api, web};
-use ::url::Url;
 use askama::Template;
 use axum::extract::{DefaultBodyLimit, Multipart};
-use axum::http::header::{CONTENT_SECURITY_POLICY, REFERRER_POLICY};
 use axum::response::{IntoResponse, Response};
 use axum::{Router, routing};
 use axum_extra::extract::CookieJar;
-use serde::Deserialize;
-use std::collections::HashMap;
 use strum::IntoEnumIterator;
 
 pub const COPY_TAGS_DEFAULT: bool = false;
 pub const ADD_RELATION_DEFAULT: bool = true;
 pub const PAUSE_ON_ERROR_DEFAULT: bool = true;
 
-pub fn routes(upload_limit: DefaultBodyLimit) -> Router<AppState> {
+pub fn routes() -> Router<AppState> {
+    // Many files can be uploaded at once, so the size limit is applied to each file instead of the whole request
     let upload_capable_routes = Router::new()
         .route("/upload", routing::post(submit))
-        .route_layer(upload_limit);
+        .route_layer(DefaultBodyLimit::disable());
     Router::new()
         .route("/upload", routing::get(view))
-        .route("/upload/preview", routing::get(preview))
         .merge(upload_capable_routes)
 }
 
@@ -52,6 +46,7 @@ struct UploadTemplate {
     active_tab: Tab,
     form: UploadForm,
     state: QueueState,
+    failures: Vec<Failure>,
     messages: Vec<Message>,
 }
 
@@ -61,103 +56,48 @@ async fn view(ctx: Context) -> WebResult<Html> {
         active_tab: Tab::Upload,
         form: UploadForm::initialize(),
         state: QueueState::Idle,
+        failures: Vec::new(),
         messages: Vec::new(),
     }
     .into_html()
 }
 
-#[derive(Deserialize)]
-struct PreviewParams {
-    url: String,
+struct Failure {
+    name: String,
+    error: ApiError,
 }
 
-#[derive(Template)]
-#[template(path = "pages/upload_preview.html")]
-struct PreviewTemplate {
-    url: String,
-}
-
-async fn preview(Query(PreviewParams { url }): Query<PreviewParams>) -> WebResult<Response> {
-    // Only the uploader sees this, so unlike on other pages the image can be loaded from another site
-    const CSP: &str = "default-src 'none'; img-src *; style-src 'unsafe-inline'; frame-ancestors 'self'";
-    // Some sites refuse to serve images to pages on other sites, which they detect using the referrer
-    let headers = [(CONTENT_SECURITY_POLICY, CSP), (REFERRER_POLICY, "no-referrer")];
-    PreviewTemplate { url }
-        .into_html()
-        .map(|html| (headers, html).into_response())
-}
-
-type SavedFile = ApiResult<UploadToken>;
-
-struct ParsedForm {
-    form: UploadForm,
-    new_files: Vec<(String, SavedFile)>,
-    held_files: HashMap<String, SavedFile>,
-}
-
-fn held_key(name: &str) -> Option<&str> {
-    name.strip_prefix("held[").and_then(|rest| rest.strip_suffix(']'))
-}
-
-async fn parse_form(ctx: &Context, multipart: Multipart) -> ApiResult<ParsedForm> {
-    const CONTENT_FIELD: &str = "content";
-
-    let is_file_field = |name: &str| name == CONTENT_FIELD || held_key(name).is_some();
-    let verify_upload = |_: &str| ctx.verify_privilege(Action::UploadCreate);
-    let MultipartForm { form, files } =
-        form::parse_multipart(&ctx.config, multipart, is_file_field, verify_upload).await?;
-
-    let mut new_files = Vec::new();
-    let mut held_files = HashMap::new();
-    for file in files {
-        match held_key(&file.field_name) {
-            Some(key) => {
-                held_files.insert(key.to_owned(), file.token);
-            }
-            None => new_files.push((file.file_name, file.token)),
+fn add_files(ctx: &Context, form: &mut UploadForm, files: Vec<UploadedFile>) -> Vec<Failure> {
+    let mut failures = Vec::new();
+    for UploadedFile { file_name, token, .. } in files {
+        match token {
+            Ok(token) => form.push_upload(Uploadable::new(file_name, token, ctx.client.is_anon())),
+            Err(error) => failures.push(Failure { name: file_name, error }),
         }
     }
-    Ok(ParsedForm {
-        form,
-        new_files,
-        held_files,
-    })
+    failures
 }
 
-fn add_to_queue(ctx: &Context, form: &mut UploadForm, new_files: Vec<(String, SavedFile)>) {
-    let anonymous = ctx.client.is_anon();
-    for (name, saved_file) in new_files {
-        form.push_upload(Uploadable::new(name, saved_file.into(), anonymous));
-    }
-
-    // Keys end up in element IDs and field names, so only those made up of simple characters are accepted
-    let is_valid_key = |key: &str| key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
-    for new_file in std::mem::take(&mut form.new_files) {
-        if is_valid_key(&new_file.key) {
-            form.push_upload(Uploadable::new(new_file.name, Content::Held(new_file.key), anonymous));
-        }
-    }
-
+async fn add_urls(ctx: &Context, form: &mut UploadForm) -> Vec<Failure> {
+    let mut failures = Vec::new();
     for url in std::mem::take(&mut form.urls).split_whitespace() {
-        let mut uploadable = Uploadable::new(url.to_owned(), Content::Url(url.to_owned()), anonymous);
-        uploadable.source = Some(url.to_owned());
-        form.push_upload(uploadable);
+        match form::download(ctx, url).await {
+            Ok(token) => {
+                let mut uploadable = Uploadable::new(url.to_owned(), token, ctx.client.is_anon());
+                uploadable.source = Some(url.to_owned());
+                form.push_upload(uploadable);
+            }
+            Err(error) => failures.push(Failure {
+                name: url.to_owned(),
+                error,
+            }),
+        }
     }
-}
 
-async fn content_token(ctx: &Context, uploadable: &mut Uploadable) -> Result<UploadToken, String> {
-    const MISSING_CONTENT_MESSAGE: &str = "This file is no longer available. Remove it and add it again.";
-    let url = match &uploadable.content {
-        Content::Token(token) => return Ok(token.clone()),
-        Content::Error(err) => return Err(err.clone()),
-        Content::Held(_) => return Err(MISSING_CONTENT_MESSAGE.to_owned()),
-        Content::Url(url) => Url::parse(url).map_err(|err| err.to_string())?,
-    };
-    let token = download::from_url(&ctx.to_api(), url)
-        .await
-        .map_err(|err| err.to_string())?;
-    uploadable.content = Content::Token(token.clone());
-    Ok(token)
+    // Failed URLs are left in the form so that they can be corrected or retried
+    let failed_urls: Vec<_> = failures.iter().map(|failure| failure.name.as_str()).collect();
+    form.urls = failed_urls.join(" ");
+    failures
 }
 
 enum Verdict {
@@ -169,7 +109,6 @@ enum Verdict {
 async fn check_for_similar(
     ctx: &Context,
     uploadable: &mut Uploadable,
-    token: &UploadToken,
     form: &UploadForm,
 ) -> Result<Verdict, NotRequested> {
     const FIELDS: [Field; 2] = [Field::Id, Field::ThumbnailUrl];
@@ -179,7 +118,7 @@ async fn check_for_similar(
     }
 
     let body = ReverseSearchBody {
-        content_token: Some(token.clone()),
+        content_token: Some(uploadable.token.clone()),
         content_url: None,
     };
     let search_result =
@@ -220,7 +159,7 @@ async fn check_for_similar(
     )))
 }
 
-async fn create_post(ctx: &Context, uploadable: &Uploadable, token: UploadToken) -> WebResult<()> {
+async fn create_post(ctx: &Context, uploadable: &Uploadable) -> WebResult<()> {
     let mut tags = Vec::new();
     let mut relations = Vec::new();
     for similar_post in &uploadable.similar_posts {
@@ -240,7 +179,7 @@ async fn create_post(ctx: &Context, uploadable: &Uploadable, token: UploadToken)
 
     let body = PostCreateBody {
         safety: uploadable.safety,
-        content_token: Some(token),
+        content_token: Some(uploadable.token.clone()),
         content_url: None,
         thumbnail_token: None,
         thumbnail_url: None,
@@ -259,19 +198,25 @@ async fn create_post(ctx: &Context, uploadable: &Uploadable, token: UploadToken)
 }
 
 async fn upload_one(ctx: &Context, form: &mut UploadForm, index: usize) -> WebResult<bool> {
+    const MISSING_CONTENT_MESSAGE: &str =
+        "This file is no longer available. It may have already been posted. If not, remove it and add it again.";
+
     let Some(mut uploadable) = form.uploads.remove(&index) else {
         return Ok(true);
     };
-    let result = match content_token(ctx, &mut uploadable).await {
-        Ok(token) => match check_for_similar(ctx, &mut uploadable, &token, form).await? {
-            Verdict::Proceed => match create_post(ctx, &uploadable, token).await {
-                Err(WebError::Template(err)) => return Err(err.into()),
-                result => result.map_err(|err| err.to_string()),
-            },
-            Verdict::Discard => Ok(()),
-            Verdict::Reject(message) => Err(message),
+    let is_missing = matches!(tokio::fs::try_exists(uploadable.token.path(&ctx.config)).await, Ok(false));
+    let verdict = if is_missing {
+        Verdict::Reject(MISSING_CONTENT_MESSAGE.to_owned())
+    } else {
+        check_for_similar(ctx, &mut uploadable, form).await?
+    };
+    let result = match verdict {
+        Verdict::Proceed => match create_post(ctx, &uploadable).await {
+            Err(WebError::Template(err)) => return Err(err.into()),
+            result => result.map_err(|err| err.to_string()),
         },
-        Err(message) => Err(message),
+        Verdict::Discard => Ok(()),
+        Verdict::Reject(message) => Err(message),
     };
     let succeeded = result.is_ok();
     if let Err(message) = result {
@@ -308,25 +253,20 @@ fn posts_redirect(hx: HxRequest, jar: CookieJar) -> Response {
 }
 
 async fn submit(ctx: Context, hx: HxRequest, jar: CookieJar, multipart: Multipart) -> WebResult<Response> {
-    let ParsedForm {
-        mut form,
-        new_files,
-        mut held_files,
-    } = parse_form(&ctx, multipart).await?;
+    let is_file_field = |field_name: &str| field_name == "content";
+    let verify_upload = |_: &str| ctx.verify_privilege(Action::UploadCreate);
+    let MultipartForm::<UploadForm> { mut form, files } =
+        form::parse_multipart(&ctx.config, multipart, is_file_field, verify_upload).await?;
 
     // The upload options are only rendered alongside a queue, so they keep their defaults until then
     if form.uploads.is_empty() {
         form.pause_on_error = PAUSE_ON_ERROR_DEFAULT;
     }
 
-    for uploadable in form.uploads.values_mut() {
-        if let Content::Held(key) = &uploadable.content
-            && let Some(saved_file) = held_files.remove(key)
-        {
-            uploadable.content = saved_file.into();
-        }
+    let mut failures = add_files(&ctx, &mut form, files);
+    if matches!(form.operation, Operation::Add | Operation::Upload) {
+        failures.extend(add_urls(&ctx, &mut form).await);
     }
-    add_to_queue(&ctx, &mut form, new_files);
 
     let mut messages = Vec::new();
     let mut state = QueueState::Idle;
@@ -336,6 +276,8 @@ async fn submit(ctx: Context, hx: HxRequest, jar: CookieJar, multipart: Multipar
         Operation::MoveUp(index) => form.move_upload_up(index),
         Operation::MoveDown(index) => form.move_upload_down(index),
         Operation::Add | Operation::Cancel => {}
+        // Starting to upload would replace the page before the failures could be read
+        Operation::Upload if !failures.is_empty() => {}
         Operation::Upload | Operation::Continue => {
             if let Operation::Upload = form.operation {
                 form.clear_upload_messages();
@@ -362,6 +304,7 @@ async fn submit(ctx: Context, hx: HxRequest, jar: CookieJar, multipart: Multipar
         active_tab: Tab::Upload,
         form,
         state,
+        failures,
         messages,
     }
     .into_response()

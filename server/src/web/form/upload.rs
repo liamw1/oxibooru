@@ -1,14 +1,11 @@
-use crate::api::error::ApiResult;
 use crate::content::upload::UploadToken;
 use crate::model::enums::{MimeType, PostSafety};
+use crate::web::form;
 use crate::web::handler::upload::PAUSE_ON_ERROR_DEFAULT;
-use crate::web::{form, url};
-use ::url::Url;
 use serde::{Deserialize, Deserializer};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ops::Bound;
-use std::path::Path;
 use std::str::FromStr;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -97,27 +94,9 @@ impl SimilarPost {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum Content {
-    Token(UploadToken),
-    Error(String),
-    Url(String),
-    Held(String),
-}
-
-impl From<ApiResult<UploadToken>> for Content {
-    fn from(saved_file: ApiResult<UploadToken>) -> Self {
-        match saved_file {
-            Ok(token) => Self::Token(token),
-            Err(err) => Self::Error(err.to_string()),
-        }
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "kebab-case")]
 pub struct Uploadable {
     pub name: String,
-    pub content: Content,
+    pub token: UploadToken,
     pub source: Option<String>,
     #[serde(default)]
     pub safety: PostSafety,
@@ -132,10 +111,10 @@ pub struct Uploadable {
 }
 
 impl Uploadable {
-    pub fn new(name: String, content: Content, anonymous: bool) -> Self {
+    pub fn new(name: String, token: UploadToken, anonymous: bool) -> Self {
         Self {
             name,
-            content,
+            token,
             source: None,
             safety: PostSafety::default(),
             anonymous,
@@ -144,38 +123,6 @@ impl Uploadable {
             message: None,
         }
     }
-
-    pub fn preview(&self) -> Preview {
-        match &self.content {
-            Content::Token(token) => Preview::from(token.mime_type()),
-            // Many sites leave the extension out of their URLs, in which case it's most likely an image
-            Content::Url(url) => Url::parse(url).map_or(Preview::None, |url| {
-                MimeType::from_path(Path::new(url.path())).map_or(Preview::Image, Preview::from)
-            }),
-            Content::Error(_) | Content::Held(_) => Preview::None,
-        }
-    }
-
-    pub fn preview_url(&self) -> String {
-        match &self.content {
-            Content::Token(token) => url::temporary_upload(token),
-            Content::Url(url) => url.clone(),
-            Content::Error(_) | Content::Held(_) => String::new(),
-        }
-    }
-
-    pub fn preview_mime_type(&self) -> Option<MimeType> {
-        match &self.content {
-            Content::Token(token) => Some(token.mime_type()),
-            Content::Error(_) | Content::Url(_) | Content::Held(_) => None,
-        }
-    }
-}
-
-#[derive(Deserialize)]
-pub struct NewFile {
-    pub key: String,
-    pub name: String,
 }
 
 #[derive(Deserialize)]
@@ -186,8 +133,6 @@ pub struct UploadForm {
     pub uploads: BTreeMap<usize, Uploadable>,
     #[serde(default)]
     pub urls: String,
-    #[serde(default)]
-    pub new_files: Vec<NewFile>,
     #[serde(default, deserialize_with = "form::checkbox_state")]
     pub skip_duplicates: bool,
     #[serde(default, deserialize_with = "form::checkbox_state")]
@@ -202,7 +147,6 @@ impl UploadForm {
             operation: Operation::Add,
             uploads: BTreeMap::new(),
             urls: String::new(),
-            new_files: Vec::new(),
             skip_duplicates: false,
             upload_similar: false,
             pause_on_error: PAUSE_ON_ERROR_DEFAULT,

@@ -207,7 +207,7 @@ pub fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
 /// Spawns an asynchronous task that periodically checks the temporary
 /// upload directory for stale file uploads and deletes them.
 pub fn spawn_temporary_uploads_cleanup_task(config: Arc<Config>) {
-    const SWEEP_INTERVAL: Duration = Duration::from_hours(1);
+    const SWEEP_INTERVAL: Duration = Duration::from_hours(4);
 
     tokio::spawn(async move {
         let mut uploads = HashMap::new();

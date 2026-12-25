@@ -6,6 +6,17 @@
         text-align: left;
     }
 
+    fieldset {
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+
+        &:disabled {
+            opacity: .6;
+        }
+    }
+
     .dropper-container {
         margin: 0 auto;
 
@@ -40,7 +51,7 @@
         margin-left: 1em;
     }
 
-    form>.messages {
+    fieldset>.messages {
         margin-top: 1em;
     }
 

@@ -6,6 +6,7 @@ use crate::filesystem;
 use crate::string::{self, SmallString};
 use crate::web::context::Context;
 use axum::extract::Multipart;
+use axum::extract::multipart::Field;
 use serde::de::{DeserializeOwned, IntoDeserializer};
 use serde::{Deserialize, Deserializer};
 use std::borrow::Cow;
@@ -167,12 +168,14 @@ pub async fn parse_multipart<T: DeserializeOwned>(
     is_file_field: impl Fn(&str) -> bool,
     verify_upload: impl Fn(&str) -> ApiResult<()>,
 ) -> ApiResult<MultipartForm<T>> {
+    let mut text_size = 0;
     let mut fields = Vec::new();
     let mut files = Vec::new();
     while let Some(field) = multipart.next_field().await? {
         let field_name = field.name().unwrap_or_default().to_owned();
         if !is_file_field(&field_name) {
-            fields.push((field_name, field.text().await?));
+            let value = read_text(field, &mut text_size).await?;
+            fields.push((field_name, value));
             continue;
         }
 
@@ -207,10 +210,31 @@ pub async fn download_url(ctx: &Context, url: &mut String, token: &mut Option<Up
         return Ok(());
     }
 
-    let parsed_url = Url::parse(url).map_err(|err| ApiError::FromStr(err.into()))?;
-    *token = Some(download::from_url(&ctx.to_api(), parsed_url).await?);
+    *token = Some(download(ctx, url).await?);
     url.clear();
     Ok(())
+}
+
+pub async fn download(ctx: &Context, url: &str) -> ApiResult<UploadToken> {
+    let url = Url::parse(url).map_err(|err| ApiError::FromStr(err.into()))?;
+    download::from_url(&ctx.to_api(), url).await
+}
+
+async fn read_text(mut field: Field<'_>, total_size: &mut usize) -> ApiResult<String> {
+    // Text is read into memory, so it needs its own limit on routes that don't limit the size of the request
+    const MB: usize = 1024 * 1024;
+    const MAX_TOTAL_SIZE: usize = 8 * MB;
+
+    let mut text = Vec::new();
+    *total_size += field.name().map_or(0, str::len);
+    while let Some(chunk) = field.chunk().await? {
+        *total_size += chunk.len();
+        if *total_size > MAX_TOTAL_SIZE {
+            return Err(ApiError::ContentTooLarge);
+        }
+        text.extend_from_slice(&chunk);
+    }
+    Ok(String::from_utf8_lossy(&text).into_owned())
 }
 
 fn some_default<T: Default>() -> Option<T> {
