@@ -47,17 +47,6 @@
                 }
             }
 
-            .thumbnail {
-                display: block;
-                width: 6em;
-                height: 6em;
-                margin-bottom: .5em;
-            }
-
-            input[type=file] {
-                width: 100%;
-            }
-
             &:after {
                 content: ' ';
                 display: block;

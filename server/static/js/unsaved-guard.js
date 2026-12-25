@@ -40,7 +40,9 @@
     document.addEventListener('htmx:before:request', (e) => {
         const { request, target } = e.detail.ctx;
         if (request.form?.matches(FORM)) {
-            released.add(request.form);
+            // Swapping only part of the form leaves the rest of its changes unsaved
+            const isPartial = target !== request.form && request.form.contains(target);
+            if (!isPartial) released.add(request.form);
             return;
         }
         if (!confirmLeave(guardedForms().filter((form) => target?.contains(form)))) e.preventDefault();

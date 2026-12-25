@@ -293,10 +293,7 @@
             }
         }
 
-        .post-content input[type=file],
-        .post-thumbnail input[type=file] {
-            display: block;
-            width: 100%;
+        .file-dropper-holder {
             margin-bottom: .4em;
         }
 

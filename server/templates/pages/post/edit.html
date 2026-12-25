@@ -24,7 +24,9 @@
 
         <button name="operation" value="save" data-shortcut="Mod+s">Save</button>
 
-        {% include "partials/message.html" %}
+        <div id="edit-message">
+            {% include "partials/message.html" %}
+        </div>
 
         <details class="expander" data-expander="basic-info" open>
             <summary>
@@ -243,9 +245,30 @@
             </summary>
             <div class="expander-content">
                 {% if ctx.has_privilege(Action::PostEditContent) %}
-                <section class="post-content">
+                <section id="edit-content" class="post-content">
                     <label id="new-content-label">Replace content</label>
-                    <input type="file" name="content">
+                    <div class="file-dropper-holder">
+                        <input type="file" id="post-edit-content" name="content" hx-post="{{ url }}"
+                            hx-trigger="change" hx-vals='{"operation": "upload"}' hx-target="#edit-content"
+                            hx-select="#edit-content" hx-select-oob="#edit-message" hx-swap="outerHTML"
+                            hx-sync="replace">
+                        <label class="file-dropper" for="post-edit-content" role="button">
+                            {% if let Some(token) = post.content_token %}
+                            {% match Preview::from(token.mime_type()) %}
+                            {% when Preview::Image %}
+                            <img class="preview" alt="New content" src="{{ url::temporary_upload(token) }}">
+                            {% when Preview::Video %}
+                            <video class="preview" muted preload="metadata">
+                                <source type="{{ token.mime_type() }}" src="{{ url::temporary_upload(token) }}">
+                            </video>
+                            {% when Preview::None %}
+                            No preview available for .{{ token.mime_type().extension() }} files
+                            {% endmatch %}
+                            {% else %}
+                            Drop file here!<br>Or just click on this box.
+                            {% endif %}
+                        </label>
+                    </div>
                     <input type="text" name="new-content-url" value="{{ post.new_content_url }}"
                         placeholder="…or URL to download from">
                     {% if let Some(token) = post.content_token %}
@@ -255,9 +278,21 @@
                 </section>
                 {% endif %}
                 {% if ctx.has_privilege(Action::PostEditThumbnail) %}
-                <section class="post-thumbnail">
+                <section class="post-thumbnail" id="edit-thumbnail">
                     <label id="new-thumbnail-label">Replace thumbnail</label>
-                    <input type="file" name="thumbnail">
+                    <div class="file-dropper-holder">
+                        <input type="file" id="post-edit-thumbnail" name="thumbnail" hx-post="{{ url }}"
+                            hx-trigger="change" hx-vals='{"operation": "upload"}' hx-target="#edit-thumbnail"
+                            hx-select="#edit-thumbnail" hx-select-oob="#edit-message" hx-swap="outerHTML"
+                            hx-sync="replace">
+                        <label class="file-dropper" for="post-edit-thumbnail" role="button">
+                            {% if let Some(token) = post.thumbnail_token %}
+                            <img class="preview" alt="New thumbnail" src="{{ url::temporary_upload(token) }}">
+                            {% else %}
+                            Drop file here!<br>Or just click on this box.
+                            {% endif %}
+                        </label>
+                    </div>
                     <input type="text" name="new-thumbnail-url" value="{{ post.new_thumbnail_url }}"
                         placeholder="…or URL to download from">
                     {% if let Some(token) = post.thumbnail_token %}

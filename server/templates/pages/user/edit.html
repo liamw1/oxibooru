@@ -8,7 +8,6 @@
         hx-swap="show:none" data-unsaved-guard {% if user.is_dirty() %} data-dirty {% endif %}>
         <input type="hidden" name="version" value="{{ user.version }}">
         <input type="hidden" name="target-rank" value="{{ user.target_rank }}">
-        <input type="hidden" name="avatar-url" value="{{ user.avatar_url }}">
 
         <ul class="input">
             {% if let Some(name_field) = user.name && ctx.can_edit_user_name(name, rank) %}
@@ -55,7 +54,7 @@
             {% endif %}
 
             {% if let Some(style) = user.avatar_style && ctx.can_edit_user_avatar(name, rank) %}
-            <li class="avatar">
+            <li class="avatar" id="edit-avatar">
                 <input type="hidden" name="avatar-style[original]" value="{{ style.original() }}">
                 {% if let Some(token) = user.avatar_token %}
                 <input type="hidden" name="avatar-token" value="{{ token }}">
@@ -75,17 +74,27 @@
                     </label>
                 </div>
                 <div id="avatar-content">
-                    {% let preview_url = user.avatar_preview_url() %}
-                    <span class="thumbnail" style="background-image: url('{{ preview_url }}')">
-                        <img alt="Avatar preview" src="{{ preview_url }}">
-                    </span>
-                    <input type="file" id="user-edit-avatar" name="avatar">
+                    <div class="file-dropper-holder">
+                        <input type="file" id="user-edit-avatar" name="avatar" hx-post="{{ url }}"
+                            hx-trigger="change" hx-vals='{"operation": "upload"}' hx-target="#edit-avatar"
+                            hx-select="#edit-avatar" hx-select-oob="#edit-message" hx-swap="outerHTML"
+                            hx-sync="replace">
+                        <label class="file-dropper" for="user-edit-avatar" role="button">
+                            {% if let Some(token) = user.avatar_token %}
+                            <img class="preview" alt="New avatar" src="{{ url::temporary_upload(token) }}">
+                            {% else %}
+                            Drop file here!<br>Or just click on this box.
+                            {% endif %}
+                        </label>
+                    </div>
                 </div>
             </li>
             {% endif %}
         </ul>
 
-        {% include "partials/message.html" %}
+        <div id="edit-message">
+            {% include "partials/message.html" %}
+        </div>
 
         <div class="buttons">
             <button data-shortcut="Mod+s">Save settings</button>

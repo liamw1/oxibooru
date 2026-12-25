@@ -29,6 +29,7 @@ pub enum Focus {
 #[derive(Debug, Clone, Copy)]
 pub enum Operation {
     Auto,
+    Upload,
     Save,
     Feature,
     Delete,
@@ -45,6 +46,7 @@ impl FromStr for Operation {
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
             "auto" => Some(Self::Auto),
+            "upload" => Some(Self::Upload),
             "save" => Some(Self::Save),
             "feature" => Some(Self::Feature),
             "delete" => Some(Self::Delete),

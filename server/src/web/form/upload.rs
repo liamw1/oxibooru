@@ -59,6 +59,23 @@ pub enum Preview {
     None,
 }
 
+impl From<MimeType> for Preview {
+    fn from(mime_type: MimeType) -> Self {
+        match mime_type {
+            MimeType::Avif
+            | MimeType::Bmp
+            | MimeType::Gif
+            | MimeType::Jpeg
+            | MimeType::Jxl
+            | MimeType::Png
+            | MimeType::Webp => Self::Image,
+            MimeType::Mov | MimeType::Mp4 | MimeType::Webm => Self::Video,
+            // TODO: Add preview support for PDF and SWF
+            MimeType::Pdf | MimeType::Swf => Self::None,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct SimilarPost {
@@ -136,20 +153,7 @@ impl Uploadable {
             }),
             Content::Error(_) | Content::Held(_) => None,
         };
-        match mime_type {
-            Some(
-                MimeType::Avif
-                | MimeType::Bmp
-                | MimeType::Gif
-                | MimeType::Jpeg
-                | MimeType::Jxl
-                | MimeType::Png
-                | MimeType::Webp,
-            ) => Preview::Image,
-            Some(MimeType::Mov | MimeType::Mp4 | MimeType::Webm) => Preview::Video,
-            // TODO: Add preview support for PDF and SWF
-            None | Some(MimeType::Pdf | MimeType::Swf) => Preview::None,
-        }
+        mime_type.map_or(Preview::None, Preview::from)
     }
 
     pub fn preview_url(&self) -> String {

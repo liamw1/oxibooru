@@ -15,6 +15,7 @@ use crate::web::context::Context;
 use crate::web::form::post::{
     EditPathForm, FitPathForm, Focus, MergePathForm, MergeSearchPathForm, Operation, Side, SocialForm, SocialOperation,
 };
+use crate::web::form::upload::Preview;
 use crate::web::form::{self, FormField, MultipartForm};
 use crate::web::handler::comment::{CommentState, EditTab, Location, NewDraft};
 use crate::web::{Html, IntoHtmlExt, Message, Tab, WebResult, markdown, url};
@@ -387,6 +388,7 @@ async fn edit_submit(
     let (updated_form, focus, message) = match form.operation {
         _ if let Some(err) = upload_error => (form, Focus::None, Message::Error(err)),
         Operation::Auto => form.auto_modify(ctx.clone()).await?,
+        Operation::Upload => (form, Focus::None, Message::None),
         Operation::AddTag => form.with_new_tags(ctx.clone()).await?,
         Operation::AddPool => form.with_new_pools(ctx.clone()).await?,
         Operation::RemoveTag(index) => form.with_tag_removed(index),

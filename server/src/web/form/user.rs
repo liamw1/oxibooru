@@ -8,16 +8,26 @@ use crate::resource::user::UserInfo;
 use crate::resource::user_token::UserTokenInfo;
 use crate::string::{SecretString, SmallString};
 use crate::time::DateTime;
+use crate::web::PathForm;
 use crate::web::form::{self, FormField, SelectField};
-use crate::web::{PathForm, url};
 use serde::Deserialize;
 use time::Date;
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum EditOperation {
+    #[default]
+    Save,
+    Upload,
+}
 
 pub type EditPathForm = PathForm<SmallString, EditForm>;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct EditForm {
+    #[serde(default)]
+    pub operation: EditOperation,
     pub version: DateTime,
     pub name: Option<FormField<SmallString>>,
     pub password: Option<SecretString>,
@@ -26,13 +36,13 @@ pub struct EditForm {
     pub avatar_style: Option<SelectField<AvatarStyle>>,
     pub avatar_token: Option<UploadToken>,
     pub target_rank: UserRank,
-    pub avatar_url: String,
 }
 
 impl EditPathForm {
     pub fn initialize(user: &UserInfo) -> Result<Self, NotRequested> {
         let path = user.name()?.clone();
         let form = EditForm {
+            operation: EditOperation::Save,
             version: user.version()?,
             name: Some(FormField::from(path.clone())),
             password: None,
@@ -44,7 +54,6 @@ impl EditPathForm {
             avatar_style: Some(SelectField::from(user.avatar_style()?)),
             avatar_token: None,
             target_rank: user.rank()?,
-            avatar_url: user.avatar_url()?.clone(),
         };
         Ok(Self { path, form })
     }
@@ -75,16 +84,6 @@ impl EditPathForm {
             };
         }
         self.avatar_token = Some(token);
-    }
-
-    pub fn avatar_preview_url(&self) -> String {
-        if let Some(token) = &self.avatar_token
-            && self.has_manual_avatar()
-        {
-            url::temporary_upload(token)
-        } else {
-            self.avatar_url.clone()
-        }
     }
 
     pub fn to_body(&self) -> UserUpdateBody {

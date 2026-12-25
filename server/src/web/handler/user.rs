@@ -11,7 +11,7 @@ use crate::string::SmallString;
 use crate::time::DateTime;
 use crate::web::context::Context;
 use crate::web::form::user::{
-    DeletePathForm, EditPathForm, TokenCreateForm, TokenCreatePathForm, TokenList, TokenRevokePathForm,
+    DeletePathForm, EditOperation, EditPathForm, TokenCreateForm, TokenCreatePathForm, TokenList, TokenRevokePathForm,
 };
 use crate::web::form::{self, MultipartForm};
 use crate::web::pager::{Page, Pager, ScrollParams};
@@ -57,13 +57,12 @@ const SUMMARY_FIELDS: [Field; 10] = [
     Field::DislikedPostCount,
     Field::FavoritePostCount,
 ];
-const EDIT_FIELDS: [Field; 6] = [
+const EDIT_FIELDS: [Field; 5] = [
     Field::Version,
     Field::Name,
     Field::Email,
     Field::Rank,
     Field::AvatarStyle,
-    Field::AvatarUrl,
 ];
 const RANK_FIELDS: [Field; 2] = [Field::Name, Field::Rank];
 const DELETE_FIELDS: [Field; 3] = [Field::Version, Field::Name, Field::Rank];
@@ -274,6 +273,13 @@ async fn edit_submit(
             Ok(token) => form.set_avatar(token),
             Err(err) => upload_error = Some(err),
         }
+    }
+
+    if form.operation == EditOperation::Upload {
+        let rank = form.target_rank;
+        let message = upload_error.map_or(Message::None, Message::Error);
+        let page_info = UserPage::with(ctx, UserTab::Edit, form, rank, message);
+        return render_edit(page_info, hx, jar);
     }
 
     // When editing self, a redirect may be needed due to top navigation changes
