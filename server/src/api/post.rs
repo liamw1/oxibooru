@@ -73,7 +73,7 @@ pub fn routes(upload_limit: DefaultBodyLimit) -> OpenApiRouter<AppState> {
 /// | `uploader`, `upload`, `submit`                               | uploaded by given user (accepts wildcards)                              |
 /// | `comment`                                                    | commented by given user (accepts wildcards)                             |
 /// | `fav`                                                        | favorited by given user (accepts wildcards)                             |
-/// | `pool`                                                       | belonging to pool with given name (accepts wildcards) or ID             |
+/// | `pool`                                                       | belonging to pool with given name (accepts wildcards)                   |
 /// | `pool-category`                                              | belonging to pools in the given pool category (accepts wildcards)       |
 /// | `tag-count`                                                  | having given number of tags                                             |
 /// | `comment-count`                                              | having given number of comments                                         |
@@ -1327,7 +1327,6 @@ mod test {
             let path = format!("post/list/{token}_sorted");
             verify_response(&query, &path).await?;
         }
-        verify_response(&format!("{QUERY}=-pool:Fantasy {PARAMS}"), "post/list/pool_name_filtered").await?;
         verify_response(&format!("{QUERY}=pool:*a*t* {PARAMS}"), "post/list/pool_name_wildcards_filtered").await?;
         verify_response(&format!("{QUERY}=special:liked {PARAMS}"), "post/list/liked_filtered").await?;
         verify_response(&format!("{QUERY}=special:disliked {PARAMS}"), "post/list/disliked_filtered").await?;

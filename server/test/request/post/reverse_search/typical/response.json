@@ -32,7 +32,6 @@
                     {
                         "category": "Setting",
                         "description": "",
-                        "id": 2,
                         "names": [
                             "fantasy"
                         ],
@@ -139,7 +138,6 @@
                     {
                         "category": "Setting",
                         "description": "",
-                        "id": 2,
                         "names": [
                             "fantasy"
                         ],
@@ -148,7 +146,6 @@
                     {
                         "category": "Setting",
                         "description": "",
-                        "id": 4,
                         "names": [
                             "cyberpunk"
                         ],
@@ -388,7 +385,6 @@
                     {
                         "category": "Style",
                         "description": "",
-                        "id": 5,
                         "names": [
                             "abstract"
                         ],
@@ -448,7 +444,6 @@
                     {
                         "category": "Setting",
                         "description": "",
-                        "id": 2,
                         "names": [
                             "fantasy"
                         ],
@@ -457,7 +452,6 @@
                     {
                         "category": "Style",
                         "description": "",
-                        "id": 6,
                         "names": [
                             "realistic"
                         ],

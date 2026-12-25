@@ -81,7 +81,6 @@
             ],
             "pools": [
                 {
-                    "id": 2,
                     "names": [
                         "fantasy"
                     ],
@@ -235,7 +234,6 @@
             ],
             "pools": [
                 {
-                    "id": 2,
                     "names": [
                         "fantasy"
                     ],
@@ -244,7 +242,6 @@
                     "postCount": 3
                 },
                 {
-                    "id": 4,
                     "names": [
                         "cyberpunk"
                     ],
@@ -379,7 +376,6 @@
             ],
             "pools": [
                 {
-                    "id": 5,
                     "names": [
                         "abstract"
                     ],
@@ -497,7 +493,6 @@
             ],
             "pools": [
                 {
-                    "id": 2,
                     "names": [
                         "fantasy"
                     ],
@@ -506,7 +501,6 @@
                     "postCount": 3
                 },
                 {
-                    "id": 6,
                     "names": [
                         "realistic"
                     ],

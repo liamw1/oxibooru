@@ -41,13 +41,7 @@ const SAVED_MESSAGE: &str = "Pool saved.";
 const MERGED_MESSAGE: &str = "Pool merged.";
 const DELETED_MESSAGE: &str = "Pool deleted.";
 
-const SUMMARY_FIELDS: [Field; 5] = [
-    Field::Id,
-    Field::Description,
-    Field::Category,
-    Field::Names,
-    Field::PostCount,
-];
+const SUMMARY_FIELDS: [Field; 4] = [Field::Description, Field::Category, Field::Names, Field::PostCount];
 const MERGE_FIELDS: [Field; 2] = [Field::Version, Field::Names];
 const DELETE_FIELDS: [Field; 3] = [Field::Version, Field::Names, Field::PostCount];
 
@@ -65,22 +59,8 @@ fn edit_response_fields(ctx: &Context) -> Mask<Field> {
     fields
 }
 
-async fn get_id(ctx: &Context, Path(name): Path<SmallString>) -> ApiResult<i64> {
-    ctx.connection_pool
-        .transaction(|conn| {
-            pool_name::table
-                .select(pool_name::pool_id)
-                .filter(pool_name::name.eq(name))
-                .first(conn)
-                .optional()?
-                .ok_or(ApiError::NotFound(ResourceType::Pool))
-        })
-        .await
-}
-
 async fn get_pool(ctx: Context, path: Path<SmallString>, fields: Mask<Field>) -> ApiResult<PoolInfo> {
-    let pool_id = get_id(&ctx, path).await?;
-    api::pool::get(ctx.to_api(), Path(pool_id), Query(fields.into()))
+    api::pool::get(ctx.to_api(), path, Query(fields.into()))
         .await
         .map(|Json(pool)| pool)
 }
@@ -153,14 +133,7 @@ async fn list(
     Query(offset): Query<Offset>,
     Query(ScrollParams { scroll }): Query<ScrollParams>,
 ) -> WebResult<Response> {
-    let fields = [
-        Field::Id,
-        Field::CreationTime,
-        Field::Category,
-        Field::Names,
-        Field::PostCount,
-    ]
-    .into();
+    let fields = [Field::CreationTime, Field::Category, Field::Names, Field::PostCount].into();
 
     let query = params.search_text.clone();
     let resource_params = Query(ResourceParams { query, fields });
@@ -310,7 +283,6 @@ async fn edit_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: EditPath
         let body = form.to_body().map(Json);
         async move || {
             let body = body?;
-            let path = get_id(&ctx, path).await.map(Path)?;
             api::pool::update(ctx.to_api(), path, Query(fields.into()), body).await
         }
     };
@@ -383,12 +355,10 @@ async fn merge_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest, jar: Co
 
 async fn merge_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: MergePathForm) -> WebResult<Response> {
     let merge_result = async {
-        let remove = get_id(&ctx, form.path()).await?;
-        let merge_to = get_id(&ctx, Path(form.target_pool.clone())).await?;
         let merge_to_version = fetch_target_version(&ctx, form.target_pool.clone()).await?;
         let body = MergeBody {
-            remove,
-            merge_to,
+            remove: form.path.clone(),
+            merge_to: form.target_pool.clone(),
             remove_version: form.version,
             merge_to_version,
         };
@@ -467,8 +437,7 @@ async fn delete_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest) -> Web
 }
 
 async fn delete_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: DeletePathForm) -> WebResult<Response> {
-    let pool_id = get_id(&ctx, form.path()).await?;
-    match api::pool::delete(ctx.to_api(), Path(pool_id), Json(form.to_body())).await {
+    match api::pool::delete(ctx.to_api(), form.path(), Json(form.to_body())).await {
         Ok(Json(())) => Ok(web::redirect_with_message("/pools", hx, jar, DELETED_MESSAGE)),
         Err(err) => {
             let message = Message::Error(err);

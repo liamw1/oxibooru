@@ -4,22 +4,34 @@
     "query": "sort:last-edit-time -sort:creation-time",
     "results": [
         {
-            "id": 6
+            "names": [
+                "realistic"
+            ]
         },
         {
-            "id": 5
+            "names": [
+                "abstract"
+            ]
         },
         {
-            "id": 4
+            "names": [
+                "cyberpunk"
+            ]
         },
         {
-            "id": 3
+            "names": [
+                "steampunk"
+            ]
         },
         {
-            "id": 2
+            "names": [
+                "fantasy"
+            ]
         },
         {
-            "id": 1
+            "names": [
+                "favs"
+            ]
         }
     ],
     "total": 6

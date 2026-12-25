@@ -28,6 +28,7 @@ impl SnapshotData {
         let names = pool_name::table
             .select(pool_name::name)
             .filter(pool_name::pool_id.eq(pool.id))
+            .order(pool_name::order)
             .load(conn)?;
         let posts = pool_post::table
             .select(pool_post::post_id)
@@ -48,13 +49,8 @@ impl SnapshotData {
     }
 }
 
-pub fn creation_snapshot(
-    conn: &mut PgConnection,
-    client: Client,
-    pool_id: i64,
-    pool_data: SnapshotData,
-) -> ApiResult<()> {
-    unary_snapshot(conn, client, pool_id, pool_data, ResourceOperation::Created)
+pub fn creation_snapshot(conn: &mut PgConnection, client: Client, pool_data: SnapshotData) -> ApiResult<()> {
+    unary_snapshot(conn, client, pool_data, ResourceOperation::Created)
 }
 
 pub fn new_name_snapshots(conn: &mut PgConnection, client: Client, new_names: Vec<SmallString>) -> ApiResult<usize> {
@@ -71,11 +67,7 @@ pub fn new_name_snapshots(conn: &mut PgConnection, client: Client, new_names: Ve
             posts: Vec::new(),
         })
         .map(|pool_data| {
-            let resource_id = pool_data
-                .names
-                .first()
-                .expect("A pool must have at least one name")
-                .clone();
+            let resource_id = pool_data.names.first().expect(POOL_NAME_PANIC_MESSAGE).clone();
             serde_json::to_value(pool_data).map(|data| NewSnapshot {
                 user_id: client.id,
                 operation: ResourceOperation::Created,
@@ -94,15 +86,15 @@ pub fn new_name_snapshots(conn: &mut PgConnection, client: Client, new_names: Ve
 pub fn merge_snapshot(
     conn: &mut PgConnection,
     client: Client,
-    absorbed_pool_id: i64,
-    merge_to_pool_id: i64,
+    absorbed_pool: SmallString,
+    merge_to_pool: &SmallString,
 ) -> QueryResult<()> {
-    let data = json!([ResourceType::Pool, merge_to_pool_id]);
+    let data = json!([ResourceType::Pool, merge_to_pool]);
     NewSnapshot {
         user_id: client.id,
         operation: ResourceOperation::Merged,
         resource_type: ResourceType::Pool,
-        resource_id: absorbed_pool_id.into(),
+        resource_id: absorbed_pool,
         data,
     }
     .insert(conn)
@@ -111,10 +103,11 @@ pub fn merge_snapshot(
 pub fn modification_snapshot(
     conn: &mut PgConnection,
     client: Client,
-    pool_id: i64,
     mut old: SnapshotData,
     mut new: SnapshotData,
 ) -> ApiResult<()> {
+    let resource_id = old.names.first().expect(POOL_NAME_PANIC_MESSAGE).clone();
+
     old.sort_fields();
     new.sort_fields();
     let old_data = serde_json::to_value(old)?;
@@ -124,7 +117,7 @@ pub fn modification_snapshot(
             user_id: client.id,
             operation: ResourceOperation::Modified,
             resource_type: ResourceType::Pool,
-            resource_id: pool_id.into(),
+            resource_id,
             data,
         }
         .insert(conn)?;
@@ -132,22 +125,17 @@ pub fn modification_snapshot(
     Ok(())
 }
 
-pub fn deletion_snapshot(
-    conn: &mut PgConnection,
-    client: Client,
-    pool_id: i64,
-    pool_data: SnapshotData,
-) -> ApiResult<()> {
-    unary_snapshot(conn, client, pool_id, pool_data, ResourceOperation::Deleted)
+pub fn deletion_snapshot(conn: &mut PgConnection, client: Client, pool_data: SnapshotData) -> ApiResult<()> {
+    unary_snapshot(conn, client, pool_data, ResourceOperation::Deleted)
 }
 
 fn unary_snapshot(
     conn: &mut PgConnection,
     client: Client,
-    pool_id: i64,
     mut pool_data: SnapshotData,
     operation: ResourceOperation,
 ) -> ApiResult<()> {
+    let resource_id = pool_data.names.first().expect(POOL_NAME_PANIC_MESSAGE).clone();
     pool_data.sort_fields();
     serde_json::to_value(pool_data)
         .map_err(ApiError::from)
@@ -156,10 +144,12 @@ fn unary_snapshot(
                 user_id: client.id,
                 operation,
                 resource_type: ResourceType::Pool,
-                resource_id: pool_id.into(),
+                resource_id,
                 data,
             }
             .insert(conn)
             .map_err(ApiError::from)
         })
 }
+
+const POOL_NAME_PANIC_MESSAGE: &str = "A pool must have at least one name";

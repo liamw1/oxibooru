@@ -53,7 +53,6 @@
     ],
     "pools": [
         {
-            "id": 2,
             "names": [
                 "fantasy"
             ],
@@ -62,7 +61,6 @@
             "postCount": 3
         },
         {
-            "id": 6,
             "names": [
                 "realistic"
             ],

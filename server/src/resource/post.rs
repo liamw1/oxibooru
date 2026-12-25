@@ -620,7 +620,6 @@ fn get_pools(conn: &mut PgConnection, posts: &[Post]) -> QueryResult<Vec<Vec<Mic
             pools_on_post
                 .into_iter()
                 .map(|(pool_post, category_id, post_count)| MicroPool {
-                    id: pool_post.pool_id,
                     names: Arc::clone(&names_map[&pool_post.pool_id]),
                     category: category_names[&category_id].clone(),
                     description: pool_descriptions[&pool_post.pool_id].clone(),

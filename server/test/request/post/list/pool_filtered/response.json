@@ -1,5 +1,5 @@
 {
-    "query": "-pool:2 -sort:id",
+    "query": "-pool:Fantasy -sort:id",
     "offset": 0,
     "limit": 40,
     "total": 2,

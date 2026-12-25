@@ -7,14 +7,13 @@ use crate::extract::{DeleteBody, Json, MergeBody, PageParams, PagedResponse, Pat
 use crate::model::enums::ResourceType;
 use crate::model::pool::{NewPool, Pool};
 use crate::resource::pool::{Field, PoolInfo};
-use crate::schema::{pool, pool_category};
+use crate::schema::{pool, pool_category, pool_name};
 use crate::search::Builder;
 use crate::search::pool::QueryBuilder;
 use crate::snapshot::pool::SnapshotData;
 use crate::string::{LargeString, SmallString};
 use crate::time::DateTime;
 use crate::{api, snapshot, update};
-use diesel::dsl::exists;
 use diesel::{ExpressionMethods, Insertable, OptionalExtension, PgConnection, QueryDsl, RunQueryDsl, SaveChangesDsl};
 use serde::Deserialize;
 use utoipa::ToSchema;
@@ -98,10 +97,10 @@ pub async fn list(
 /// Retrieves information about an existing pool.
 #[utoipa::path(
     get,
-    path = "/pool/{id}",
+    path = "/pool/{name}",
     tag = POOL_TAG,
     params(
-        ("id" = i64, Path, description = "Pool ID"),
+        ("name" = String, Path, description = "Pool name"),
         ResourceParams,
     ),
     responses(
@@ -112,16 +111,13 @@ pub async fn list(
 )]
 pub async fn get(
     ctx: Context,
-    Path(pool_id): Path<i64>,
+    Path(name): Path<SmallString>,
     Query(params): Query<ResourceParams<Field>>,
 ) -> ApiResult<Json<PoolInfo>> {
     ctx.verify_privilege(Action::PoolView)?;
 
     ctx.transaction(move |conn, ctx| {
-        let pool_exists: bool = diesel::select(exists(pool::table.find(pool_id))).first(conn)?;
-        if !pool_exists {
-            return Err(ApiError::NotFound(ResourceType::Pool));
-        }
+        let pool_id = get_id(conn, &name)?;
         PoolInfo::new_from_id(conn, ctx, pool_id, params.fields)
             .map(Json)
             .map_err(ApiError::from)
@@ -203,7 +199,7 @@ pub async fn create(
                 names: body.names,
                 posts,
             };
-            snapshot::pool::creation_snapshot(conn, ctx.client, pool.id, pool_data)?;
+            snapshot::pool::creation_snapshot(conn, ctx.client, pool_data)?;
             Ok::<_, ApiError>(pool)
         })
         .await?;
@@ -220,7 +216,7 @@ pub async fn create(
     path = "/pool-merge",
     tag = POOL_TAG,
     params(ResourceParams),
-    request_body = MergeBody<i64>,
+    request_body = MergeBody<SmallString>,
     responses(
         (status = 200, body = PoolInfo),
         (status = 403, description = "Privileges are too low"),
@@ -232,37 +228,38 @@ pub async fn create(
 pub async fn merge(
     ctx: Context,
     Query(params): Query<ResourceParams<Field>>,
-    Json(body): Json<MergeBody<i64>>,
+    Json(body): Json<MergeBody<SmallString>>,
 ) -> ApiResult<Json<PoolInfo>> {
     ctx.verify_privilege(Action::PoolView)?;
     ctx.verify_privilege(Action::PoolMerge)?;
 
-    let absorbed_id = body.remove;
-    let merge_to_id = body.merge_to;
-    if absorbed_id == merge_to_id {
-        return Err(ApiError::SelfMerge(ResourceType::Pool));
-    }
-
-    let get_pool_info = |conn: &mut PgConnection, id: i64| {
+    let get_pool_info = |conn: &mut PgConnection, name: &str| {
+        let pool_id = get_id(conn, name)?;
         pool::table
-            .find(id)
+            .find(pool_id)
             .select(pool::last_edit_time)
             .first(conn)
             .optional()?
             .ok_or(ApiError::NotFound(ResourceType::Pool))
+            .map(|last_edit_time| (pool_id, last_edit_time))
     };
 
-    ctx.transaction(move |conn, ctx| {
-        let remove_version = get_pool_info(conn, absorbed_id)?;
-        let merge_to_version = get_pool_info(conn, merge_to_id)?;
-        api::verify_version(remove_version, body.remove_version)?;
-        api::verify_version(merge_to_version, body.merge_to_version)?;
+    let merged_pool_id = ctx
+        .transaction(move |conn, ctx| {
+            let (absorbed_id, absorbed_version) = get_pool_info(conn, &body.remove)?;
+            let (merge_to_id, merge_to_version) = get_pool_info(conn, &body.merge_to)?;
+            if absorbed_id == merge_to_id {
+                return Err(ApiError::SelfMerge(ResourceType::Pool));
+            }
+            api::verify_version(absorbed_version, body.remove_version)?;
+            api::verify_version(merge_to_version, body.merge_to_version)?;
 
-        update::pool::merge(conn, absorbed_id, merge_to_id)?;
-        snapshot::pool::merge_snapshot(conn, ctx.client, absorbed_id, merge_to_id).map_err(ApiError::from)
-    })
-    .await?;
-    ctx.transaction(move |conn, ctx| PoolInfo::new_from_id(conn, ctx, merge_to_id, params.fields))
+            update::pool::merge(conn, absorbed_id, merge_to_id)?;
+            snapshot::pool::merge_snapshot(conn, ctx.client, body.remove, &body.merge_to)?;
+            Ok::<_, ApiError>(merge_to_id)
+        })
+        .await?;
+    ctx.transaction(move |conn, ctx| PoolInfo::new_from_id(conn, ctx, merged_pool_id, params.fields))
         .await
         .map(Json)
 }
@@ -293,10 +290,10 @@ pub struct PoolUpdateBody {
 /// All fields except `version` are optional - update concerns only provided fields.
 #[utoipa::path(
     put,
-    path = "/pool/{id}",
+    path = "/pool/{name}",
     tag = POOL_TAG,
     params(
-        ("id" = i64, Path, description = "Pool ID"),
+        ("name" = String, Path, description = "Pool name"),
         ResourceParams,
     ),
     request_body = PoolUpdateBody,
@@ -315,63 +312,65 @@ pub struct PoolUpdateBody {
 )]
 pub async fn update(
     ctx: Context,
-    Path(pool_id): Path<i64>,
+    Path(name): Path<SmallString>,
     Query(params): Query<ResourceParams<Field>>,
     Json(body): Json<PoolUpdateBody>,
 ) -> ApiResult<Json<PoolInfo>> {
     ctx.verify_privilege(Action::PoolView)?;
 
-    ctx.transaction(move |conn, ctx| {
-        let old_pool: Pool = pool::table
-            .find(pool_id)
-            .first(conn)
-            .optional()?
-            .ok_or(ApiError::NotFound(ResourceType::Pool))?;
-        api::verify_version(old_pool.last_edit_time, body.version)?;
-
-        let mut new_pool = old_pool.clone();
-        let old_snapshot_data = SnapshotData::retrieve(conn, old_pool)?;
-        let mut new_snapshot_data = old_snapshot_data.clone();
-
-        if let Some(category) = body.category {
-            ctx.verify_privilege(Action::PoolEditCategory)?;
-
-            let category_id: i64 = pool_category::table
-                .select(pool_category::id)
-                .filter(pool_category::name.eq(&category))
+    let pool_id = ctx
+        .transaction(move |conn, ctx| {
+            let pool_id = get_id(conn, &name)?;
+            let old_pool: Pool = pool::table
+                .find(pool_id)
                 .first(conn)
                 .optional()?
-                .ok_or(ApiError::NotFound(ResourceType::PoolCategory))?;
-            new_pool.category_id = category_id;
-            new_snapshot_data.category = category;
-        }
-        if let Some(description) = body.description {
-            ctx.verify_privilege(Action::PoolEditDescription)?;
-            new_pool.description = description.clone();
-            new_snapshot_data.description = description;
-        }
-        if let Some(names) = body.names {
-            ctx.verify_privilege(Action::PoolEditName)?;
-            if names.is_empty() {
-                return Err(ApiError::NoNamesGiven(ResourceType::Pool));
+                .ok_or(ApiError::NotFound(ResourceType::Pool))?;
+            api::verify_version(old_pool.last_edit_time, body.version)?;
+
+            let mut new_pool = old_pool.clone();
+            let old_snapshot_data = SnapshotData::retrieve(conn, old_pool)?;
+            let mut new_snapshot_data = old_snapshot_data.clone();
+
+            if let Some(category) = body.category {
+                ctx.verify_privilege(Action::PoolEditCategory)?;
+
+                let category_id: i64 = pool_category::table
+                    .select(pool_category::id)
+                    .filter(pool_category::name.eq(&category))
+                    .first(conn)
+                    .optional()?
+                    .ok_or(ApiError::NotFound(ResourceType::PoolCategory))?;
+                new_pool.category_id = category_id;
+                new_snapshot_data.category = category;
+            }
+            if let Some(description) = body.description {
+                ctx.verify_privilege(Action::PoolEditDescription)?;
+                new_pool.description = description.clone();
+                new_snapshot_data.description = description;
+            }
+            if let Some(names) = body.names {
+                ctx.verify_privilege(Action::PoolEditName)?;
+                if names.is_empty() {
+                    return Err(ApiError::NoNamesGiven(ResourceType::Pool));
+                }
+
+                update::pool::set_names(conn, &ctx.config, pool_id, &names)?;
+                new_snapshot_data.names = names;
+            }
+            if let Some(mut posts) = body.posts {
+                ctx.verify_privilege(Action::PoolEditPost)?;
+
+                update::pool::set_posts(conn, ctx, pool_id, &mut posts)?;
+                new_snapshot_data.posts = posts;
             }
 
-            update::pool::set_names(conn, &ctx.config, pool_id, &names)?;
-            new_snapshot_data.names = names;
-        }
-        if let Some(mut posts) = body.posts {
-            ctx.verify_privilege(Action::PoolEditPost)?;
-
-            update::pool::set_posts(conn, ctx, pool_id, &mut posts)?;
-            new_snapshot_data.posts = posts;
-        }
-
-        new_pool.last_edit_time = DateTime::now();
-        let _: Pool = new_pool.save_changes(conn)?;
-        snapshot::pool::modification_snapshot(conn, ctx.client, pool_id, old_snapshot_data, new_snapshot_data)?;
-        Ok(())
-    })
-    .await?;
+            new_pool.last_edit_time = DateTime::now();
+            let _: Pool = new_pool.save_changes(conn)?;
+            snapshot::pool::modification_snapshot(conn, ctx.client, old_snapshot_data, new_snapshot_data)?;
+            Ok(pool_id)
+        })
+        .await?;
     ctx.transaction(move |conn, ctx| PoolInfo::new_from_id(conn, ctx, pool_id, params.fields))
         .await
         .map(Json)
@@ -382,10 +381,10 @@ pub async fn update(
 /// All posts in the pool will only have their relation to the pool removed.
 #[utoipa::path(
     delete,
-    path = "/pool/{id}",
+    path = "/pool/{name}",
     tag = POOL_TAG,
     params(
-        ("id" = i64, Path, description = "Pool ID"),
+        ("name" = String, Path, description = "Pool name"),
     ),
     request_body = DeleteBody,
     responses(
@@ -397,12 +396,13 @@ pub async fn update(
 )]
 pub async fn delete(
     ctx: Context,
-    Path(pool_id): Path<i64>,
+    Path(name): Path<SmallString>,
     Json(client_version): Json<DeleteBody>,
 ) -> ApiResult<Json<()>> {
     ctx.verify_privilege(Action::PoolDelete)?;
 
     ctx.transaction(move |conn, ctx| {
+        let pool_id = get_id(conn, &name)?;
         let pool: Pool = pool::table
             .find(pool_id)
             .first(conn)
@@ -410,9 +410,8 @@ pub async fn delete(
             .ok_or(ApiError::NotFound(ResourceType::Pool))?;
         api::verify_version(pool.last_edit_time, *client_version)?;
 
-        let pool_id = pool.id;
         let pool_data = SnapshotData::retrieve(conn, pool)?;
-        snapshot::pool::deletion_snapshot(conn, ctx.client, pool_id, pool_data)?;
+        snapshot::pool::deletion_snapshot(conn, ctx.client, pool_data)?;
 
         diesel::delete(pool::table.find(pool_id)).execute(conn)?;
         Ok::<_, ApiError>(Json(()))
@@ -420,13 +419,23 @@ pub async fn delete(
     .await
 }
 
+fn get_id(conn: &mut PgConnection, name: &str) -> ApiResult<i64> {
+    pool_name::table
+        .select(pool_name::pool_id)
+        .filter(pool_name::name.eq(name))
+        .first(conn)
+        .optional()?
+        .ok_or(ApiError::NotFound(ResourceType::Pool))
+}
+
 #[cfg(test)]
 mod test {
     use crate::api::error::ApiResult;
     use crate::model::enums::{ResourceType, UserRank};
     use crate::model::pool::Pool;
-    use crate::schema::{database_statistics, pool, pool_statistics};
+    use crate::schema::{database_statistics, pool, pool_name, pool_statistics, snapshot};
     use crate::search::pool::Token;
+    use crate::string::SmallString;
     use crate::test::*;
     use crate::time::DateTime;
     use diesel::dsl::exists;
@@ -435,13 +444,13 @@ mod test {
     use strum::IntoEnumIterator;
 
     // Exclude fields that involve creation_time or last_edit_time
-    const FIELDS: &str = "&fields=id,description,category,names,posts,postCount";
+    const FIELDS: &str = "&fields=description,category,names,posts,postCount";
 
     #[tokio::test]
     #[parallel]
     async fn list() -> ApiResult<()> {
         const QUERY: &str = "GET /pools/?query";
-        const PARAMS: &str = "-sort:creation-time&limit=40&fields=id";
+        const PARAMS: &str = "-sort:creation-time&limit=40&fields=names";
         verify_response(&format!("{QUERY}=-sort:creation-time&limit=40{FIELDS}"), "pool/list/typical").await?;
 
         let filter_table = crate::search::pool::filter_table();
@@ -466,18 +475,19 @@ mod test {
     #[tokio::test]
     #[parallel]
     async fn get() -> ApiResult<()> {
-        const POOL_ID: i64 = 4;
+        const NAME: &str = "cyberpunk";
         let get_last_edit_time = |conn: &mut PgConnection| -> QueryResult<DateTime> {
             pool::table
                 .select(pool::last_edit_time)
-                .filter(pool::id.eq(POOL_ID))
+                .inner_join(pool_name::table)
+                .filter(pool_name::name.eq(NAME))
                 .first(conn)
         };
 
         let mut conn = get_connection()?;
         let last_edit_time = get_last_edit_time(&mut conn)?;
 
-        verify_response(&format!("GET /pool/{POOL_ID}/?{FIELDS}"), "pool/get/typical").await?;
+        verify_response(&format!("GET /pool/{NAME}/?{FIELDS}"), "pool/get/typical").await?;
 
         let new_last_edit_time = get_last_edit_time(&mut conn)?;
         assert_eq!(new_last_edit_time, last_edit_time);
@@ -498,7 +508,11 @@ mod test {
 
         verify_response(&format!("POST /pool/?{FIELDS}"), "pool/create/typical").await?;
 
-        let pool_id: i64 = pool::table.select(pool::id).order(pool::id.desc()).first(&mut conn)?;
+        let (pool_id, name): (i64, SmallString) = pool_name::table
+            .select((pool_name::pool_id, pool_name::name))
+            .order((pool_name::pool_id.desc(), pool_name::order))
+            .first(&mut conn)?;
+        assert_eq!(get_snapshot_resource_id(&mut conn)?, name);
 
         let new_pool_count = get_pool_count(&mut conn)?;
         let post_count: i64 = pool_statistics::table
@@ -508,7 +522,8 @@ mod test {
         assert_eq!(new_pool_count, pool_count + 1);
         assert_eq!(post_count, 2);
 
-        verify_response(&format!("DELETE /pool/{pool_id}/?{FIELDS}"), "pool/delete/typical").await?;
+        verify_response(&format!("DELETE /pool/{name}/?{FIELDS}"), "pool/delete/typical").await?;
+        assert_eq!(get_snapshot_resource_id(&mut conn)?, name);
 
         let new_pool_count = get_pool_count(&mut conn)?;
         let has_pool: bool = diesel::select(exists(pool::table.find(pool_id))).first(&mut conn)?;
@@ -520,25 +535,32 @@ mod test {
     #[tokio::test]
     #[serial]
     async fn merge() -> ApiResult<()> {
-        const REMOVE_ID: i64 = 2;
-        const MERGE_TO_ID: i64 = 5;
+        const REMOVE: &str = "fantasy";
+        const MERGE_TO: &str = "abstract";
         let get_pool_info = |conn: &mut PgConnection| -> QueryResult<(Pool, i64)> {
             pool::table
                 .inner_join(pool_statistics::table)
+                .inner_join(pool_name::table)
                 .select((Pool::as_select(), pool_statistics::post_count))
-                .filter(pool::id.eq(MERGE_TO_ID))
+                .filter(pool_name::name.eq(MERGE_TO))
                 .first(conn)
         };
 
         let mut conn = get_connection()?;
         let (pool, post_count) = get_pool_info(&mut conn)?;
+        let remove_id: i64 = pool_name::table
+            .select(pool_name::pool_id)
+            .filter(pool_name::name.eq(REMOVE))
+            .first(&mut conn)?;
 
         verify_response(&format!("POST /pool-merge/?{FIELDS}"), "pool/merge/typical").await?;
+        assert_eq!(&*get_snapshot_resource_id(&mut conn)?, REMOVE);
 
-        let has_pool: bool = diesel::select(exists(pool::table.find(REMOVE_ID))).first(&mut conn)?;
+        let has_pool: bool = diesel::select(exists(pool::table.find(remove_id))).first(&mut conn)?;
         assert!(!has_pool);
 
         let (new_pool, new_post_count) = get_pool_info(&mut conn)?;
+        assert_eq!(new_pool.id, pool.id);
         assert_eq!(new_pool.category_id, pool.category_id);
         assert_eq!(new_pool.description, pool.description);
         assert_eq!(new_pool.creation_time, pool.creation_time);
@@ -551,30 +573,36 @@ mod test {
     #[tokio::test]
     #[serial]
     async fn update() -> ApiResult<()> {
-        const POOL_ID: i64 = 2;
-        let get_pool_info = |conn: &mut PgConnection| -> QueryResult<(Pool, i64)> {
+        const NAME: &str = "fantasy";
+        const NEW_NAME: &str = "cool";
+        let get_pool_info = |conn: &mut PgConnection, name: &str| -> QueryResult<(Pool, i64)> {
             pool::table
                 .inner_join(pool_statistics::table)
+                .inner_join(pool_name::table)
                 .select((Pool::as_select(), pool_statistics::post_count))
-                .filter(pool::id.eq(POOL_ID))
+                .filter(pool_name::name.eq(name))
                 .first(conn)
         };
 
         let mut conn = get_connection()?;
-        let (pool, post_count) = get_pool_info(&mut conn)?;
+        let (pool, post_count) = get_pool_info(&mut conn, NAME)?;
 
-        verify_response(&format!("PUT /pool/{POOL_ID}/?{FIELDS}"), "pool/edit/typical").await?;
+        verify_response(&format!("PUT /pool/{NAME}/?{FIELDS}"), "pool/edit/typical").await?;
+        assert_eq!(&*get_snapshot_resource_id(&mut conn)?, NAME);
 
-        let (new_pool, new_post_count) = get_pool_info(&mut conn)?;
+        let (new_pool, new_post_count) = get_pool_info(&mut conn, NEW_NAME)?;
+        assert_eq!(new_pool.id, pool.id);
         assert_ne!(new_pool.category_id, pool.category_id);
         assert_ne!(new_pool.description, pool.description);
         assert_eq!(new_pool.creation_time, pool.creation_time);
         assert!(new_pool.last_edit_time > pool.last_edit_time);
         assert_ne!(new_post_count, post_count);
 
-        verify_response(&format!("PUT /pool/{POOL_ID}/?{FIELDS}"), "pool/edit/restore").await?;
+        verify_response(&format!("PUT /pool/{NEW_NAME}/?{FIELDS}"), "pool/edit/restore").await?;
+        assert_eq!(&*get_snapshot_resource_id(&mut conn)?, NEW_NAME);
 
-        let (new_pool, new_post_count) = get_pool_info(&mut conn)?;
+        let (new_pool, new_post_count) = get_pool_info(&mut conn, NAME)?;
+        assert_eq!(new_pool.id, pool.id);
         assert_eq!(new_pool.category_id, pool.category_id);
         assert_eq!(new_pool.description, pool.description);
         assert_eq!(new_pool.creation_time, pool.creation_time);
@@ -588,13 +616,13 @@ mod test {
     async fn preferences() -> ApiResult<()> {
         verify_response_with_user(
             UserRank::Anonymous,
-            "GET /pools/?query=-sort:creation-time&limit=40&fields=id,posts,postCount",
+            "GET /pools/?query=-sort:creation-time&limit=40&fields=names,posts,postCount",
             "pool/list/with_preferences",
         )
         .await?;
         verify_response_with_user(
             UserRank::Anonymous,
-            "PUT /pool/2/?fields=id,posts,postCount",
+            "PUT /pool/fantasy/?fields=names,posts,postCount",
             "pool/edit/with_preferences",
         )
         .await?;
@@ -606,11 +634,11 @@ mod test {
     #[tokio::test]
     #[parallel]
     async fn error() -> ApiResult<()> {
-        verify_response("GET /pool/99", "pool/get/nonexistent").await?;
+        verify_response("GET /pool/nonexistent", "pool/get/nonexistent").await?;
         verify_response("POST /pool-merge", "pool/merge/to_nonexistent").await?;
         verify_response("POST /pool-merge", "pool/merge/with_nonexistent").await?;
-        verify_response("PUT /pool/99", "pool/edit/nonexistent").await?;
-        verify_response("DELETE /pool/99", "pool/delete/nonexistent").await?;
+        verify_response("PUT /pool/nonexistent", "pool/edit/nonexistent").await?;
+        verify_response("DELETE /pool/nonexistent", "pool/delete/nonexistent").await?;
 
         verify_response("POST /pool", "pool/create/nameless").await?;
         verify_response("POST /pool", "pool/create/name_clash").await?;
@@ -620,12 +648,12 @@ mod test {
         verify_response("POST /pool", "pool/create/duplicate_post").await?;
         verify_response("POST /pool-merge", "pool/merge/with_self").await?;
 
-        verify_response("PUT /pool/1", "pool/edit/nameless").await?;
-        verify_response("PUT /pool/1", "pool/edit/name_clash").await?;
-        verify_response("PUT /pool/1", "pool/edit/invalid_name").await?;
-        verify_response("PUT /pool/1", "pool/edit/invalid_post").await?;
-        verify_response("PUT /pool/1", "pool/edit/invalid_category").await?;
-        verify_response("PUT /pool/1", "pool/edit/duplicate_post").await?;
+        verify_response("PUT /pool/favs", "pool/edit/nameless").await?;
+        verify_response("PUT /pool/favs", "pool/edit/name_clash").await?;
+        verify_response("PUT /pool/favs", "pool/edit/invalid_name").await?;
+        verify_response("PUT /pool/favs", "pool/edit/invalid_post").await?;
+        verify_response("PUT /pool/favs", "pool/edit/invalid_category").await?;
+        verify_response("PUT /pool/favs", "pool/edit/duplicate_post").await?;
 
         reset_sequence(ResourceType::Pool)
     }
@@ -636,19 +664,19 @@ mod test {
         const USER: UserRank = UserRank::Regular;
 
         verify_response_with_user(USER, "GET /pools?limit=1", "pool/list/unauthorized").await?;
-        verify_response_with_user(USER, "GET /pool/1", "pool/get/unauthorized").await?;
+        verify_response_with_user(USER, "GET /pool/favs", "pool/get/unauthorized").await?;
         verify_response_with_user(USER, "POST /pool", "pool/create/unauthorized").await?;
         verify_response_with_user(USER, "POST /pool-merge", "pool/merge/unauthorized").await?;
-        verify_response_with_user(USER, "PUT /pool/1", "pool/edit/name_unauthorized").await?;
-        verify_response_with_user(USER, "PUT /pool/1", "pool/edit/category_unauthorized").await?;
-        verify_response_with_user(USER, "PUT /pool/1", "pool/edit/description_unauthorized").await?;
-        verify_response_with_user(USER, "PUT /pool/1", "pool/edit/post_unauthorized").await?;
-        verify_response_with_user(USER, "DELETE /pool/1", "pool/delete/unauthorized").await?;
+        verify_response_with_user(USER, "PUT /pool/favs", "pool/edit/name_unauthorized").await?;
+        verify_response_with_user(USER, "PUT /pool/favs", "pool/edit/category_unauthorized").await?;
+        verify_response_with_user(USER, "PUT /pool/favs", "pool/edit/description_unauthorized").await?;
+        verify_response_with_user(USER, "PUT /pool/favs", "pool/edit/post_unauthorized").await?;
+        verify_response_with_user(USER, "DELETE /pool/favs", "pool/delete/unauthorized").await?;
 
         // Ensure users can't get around lack of view privileges via other actions
         verify_response_with_user(USER, "GET /pools?limit=1", "pool/list/view_unauthorized").await?;
         verify_response_with_user(USER, "POST /pool-merge", "pool/merge/view_unauthorized").await?;
-        verify_response_with_user(USER, "PUT /pool/1", "pool/edit/view_unauthorized").await
+        verify_response_with_user(USER, "PUT /pool/favs", "pool/edit/view_unauthorized").await
     }
 
     #[tokio::test]
@@ -658,5 +686,12 @@ mod test {
 
         reset_database();
         Ok(())
+    }
+
+    fn get_snapshot_resource_id(conn: &mut PgConnection) -> QueryResult<SmallString> {
+        snapshot::table
+            .select(snapshot::resource_id)
+            .order(snapshot::id.desc())
+            .first(conn)
     }
 }

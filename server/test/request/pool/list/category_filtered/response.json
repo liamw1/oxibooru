@@ -4,13 +4,19 @@
     "query": "category:Setting -sort:creation-time",
     "results": [
         {
-            "id": 2
+            "names": [
+                "fantasy"
+            ]
         },
         {
-            "id": 3
+            "names": [
+                "steampunk"
+            ]
         },
         {
-            "id": 4
+            "names": [
+                "cyberpunk"
+            ]
         }
     ],
     "total": 3

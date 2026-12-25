@@ -153,7 +153,6 @@
     ],
     "pools": [
         {
-            "id": 2,
             "names": [
                 "fantasy"
             ],
@@ -162,7 +161,6 @@
             "postCount": 2
         },
         {
-            "id": 4,
             "names": [
                 "cyberpunk"
             ],

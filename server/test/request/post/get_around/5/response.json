@@ -27,7 +27,6 @@
         ],
         "pools": [
             {
-                "id": 5,
                 "names": [
                     "abstract"
                 ],

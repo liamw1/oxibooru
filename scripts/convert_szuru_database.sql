@@ -650,6 +650,39 @@ WHERE "json_data" IS NULL;
 INSERT INTO oxi."snapshot" ("id", "user_id", "operation", "resource_type", "resource_id", "data", "creation_time") OVERRIDING SYSTEM VALUE
 SELECT "id", "user_id", "operation", "resource_type", "resource_name", "json_data", "creation_time" AT TIME ZONE 'UTC' FROM public."snapshot";
 
+-- Pool snapshots are identified by name in Oxibooru rather than by id
+CREATE TEMPORARY TABLE "snapshot_pool_name" AS
+SELECT DISTINCT ON ("pool_id") "pool_id", "name"
+FROM (
+    SELECT "pool_id"::TEXT, "name"::TEXT, NULL::BIGINT AS "snapshot_id"
+    FROM oxi."pool_name"
+    WHERE "order" = 0
+    UNION ALL
+    SELECT "resource_id", "data"->'names'->>0, "id"
+    FROM oxi."snapshot"
+    WHERE "resource_type" = 1
+      AND "operation" IN (0, 3)
+      AND "data"->'names'->>0 IS NOT NULL
+      AND ("data"->'names' ? "resource_id") IS NOT TRUE
+) AS "candidate"
+ORDER BY "pool_id", "snapshot_id" DESC NULLS FIRST;
+
+UPDATE oxi."snapshot"
+SET "data" = jsonb_set("data", '{1}', to_jsonb("name"))
+FROM "snapshot_pool_name"
+WHERE "resource_type" = 1
+  AND "operation" = 2
+  AND "data"->>1 = "pool_id";
+
+UPDATE oxi."snapshot"
+SET "resource_id" = "name"
+FROM "snapshot_pool_name"
+WHERE "resource_type" = 1
+  AND "resource_id" = "pool_id"
+  AND ("data"->'names' ? "resource_id") IS NOT TRUE;
+
+DROP TABLE "snapshot_pool_name";
+
 -- Update sequence
 SELECT setval(pg_get_serial_sequence('oxi.snapshot', 'id'), GREATEST((SELECT MAX("id") FROM oxi."snapshot"), 1));
 

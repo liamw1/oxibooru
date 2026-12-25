@@ -5,10 +5,14 @@
     "total": 2,
     "results": [
         {
-            "id": 3
+            "names": [
+                "steampunk"
+            ]
         },
         {
-            "id": 4
+            "names": [
+                "cyberpunk"
+            ]
         }
     ]
 }

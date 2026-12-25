@@ -361,20 +361,13 @@ fn apply_pool_filter(
     filter: UnparsedFilter<Token>,
     state: &mut CacheState,
 ) -> ApiResult<BoxedQuery> {
-    if parse::condition::<i64>(filter.condition).is_ok() {
-        let pool_posts = pool_post::table.select(pool_post::post_id).into_boxed();
-        let pool_posts = apply_distinct_if_multivalued!(pool_posts, filter);
-        let filtered_posts = apply_filter!(pool_posts, pool_post::pool_id, filter.unnegated(), i64)?;
-        update_filter_cache!(conn, filtered_posts, pool_post::post_id, filter, state)?;
-    } else {
-        let pool_posts = pool_post::table
-            .inner_join(pool_name::table.on(pool_name::pool_id.eq(pool_post::pool_id)))
-            .select(pool_post::post_id)
-            .into_boxed();
-        let pool_posts = apply_distinct_if_multivalued!(pool_posts, filter);
-        let filtered_posts = apply_str_filter!(pool_posts, pool_name::name, filter.unnegated());
-        update_filter_cache!(conn, filtered_posts, pool_post::post_id, filter, state)?;
-    }
+    let pool_posts = pool_post::table
+        .inner_join(pool_name::table.on(pool_name::pool_id.eq(pool_post::pool_id)))
+        .select(pool_post::post_id)
+        .into_boxed();
+    let pool_posts = apply_distinct_if_multivalued!(pool_posts, filter);
+    let filtered_posts = apply_str_filter!(pool_posts, pool_name::name, filter.unnegated());
+    update_filter_cache!(conn, filtered_posts, pool_post::post_id, filter, state)?;
     Ok(query)
 }
 
@@ -544,7 +537,7 @@ pub fn filter_table() -> TokenTable<&'static str> {
         _last_edit_time: "2012",
         _tag: "-plant,sky,tagme",
         _tag_category: "s*",
-        _pool: "-2",
+        _pool: "-Fantasy",
         _pool_category: "style",
         _uploader: "-restricted_user",
         _fav: "*user*",

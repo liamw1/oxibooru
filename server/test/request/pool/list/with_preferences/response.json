@@ -4,12 +4,16 @@
     "query": "-sort:creation-time",
     "results": [
         {
-            "id": 1,
+            "names": [
+                "favs"
+            ],
             "postCount": 0,
             "posts": []
         },
         {
-            "id": 2,
+            "names": [
+                "fantasy"
+            ],
             "postCount": 3,
             "posts": [
                 {
@@ -23,12 +27,16 @@
             ]
         },
         {
-            "id": 3,
+            "names": [
+                "steampunk"
+            ],
             "postCount": 0,
             "posts": []
         },
         {
-            "id": 4,
+            "names": [
+                "cyberpunk"
+            ],
             "postCount": 1,
             "posts": [
                 {
@@ -38,12 +46,16 @@
             ]
         },
         {
-            "id": 5,
+            "names": [
+                "abstract"
+            ],
             "postCount": 1,
             "posts": []
         },
         {
-            "id": 6,
+            "names": [
+                "realistic"
+            ],
             "postCount": 1,
             "posts": [
                 {

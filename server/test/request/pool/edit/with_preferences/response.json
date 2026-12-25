@@ -1,5 +1,7 @@
 {
-    "id": 2,
+    "names": [
+        "fantasy"
+    ],
     "posts": [
         {
             "id": 2,

@@ -23,8 +23,6 @@ use utoipa::ToSchema;
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct MicroPool {
-    /// Resource version. See [versioning](#Versioning).
-    pub id: i64,
     /// List of pool names (aliases).
     #[schema(value_type = Vec<SmallString>)]
     pub names: Arc<[SmallString]>,
@@ -46,7 +44,6 @@ impl MicroPool {
 #[strum(serialize_all = "camelCase")]
 pub enum Field {
     Version,
-    Id,
     Description,
     CreationTime,
     LastEditTime,
@@ -69,8 +66,6 @@ impl From<Field> for u64 {
 pub struct PoolInfo {
     /// Resource version. See [versioning](#Versioning).
     pub version: DateTime,
-    /// The pool identifier.
-    pub id: i64,
     /// The pool description (instructions how to use, history etc.). The client should render it as Markdown.
     pub description: LargeString,
     /// Time the pool was created.
@@ -117,7 +112,6 @@ impl PoolInfo {
             .rev()
             .map(|pool| Self {
                 version: fields[Field::Version].then_some(pool.last_edit_time),
-                id: fields[Field::Id].then_some(pool.id),
                 description: fields[Field::Description].then_some(pool.description),
                 creation_time: fields[Field::CreationTime].then_some(pool.creation_time),
                 last_edit_time: fields[Field::LastEditTime].then_some(pool.last_edit_time),

@@ -4,22 +4,34 @@
     "query": "sort:name -sort:creation-time",
     "results": [
         {
-            "id": 3
+            "names": [
+                "steampunk"
+            ]
         },
         {
-            "id": 6
+            "names": [
+                "realistic"
+            ]
         },
         {
-            "id": 1
+            "names": [
+                "favs"
+            ]
         },
         {
-            "id": 2
+            "names": [
+                "fantasy"
+            ]
         },
         {
-            "id": 4
+            "names": [
+                "cyberpunk"
+            ]
         },
         {
-            "id": 5
+            "names": [
+                "abstract"
+            ]
         }
     ],
     "total": 6
