@@ -300,6 +300,13 @@
         }
     }
 
+    button.safety {
+        /* As tall as the other buttons, in whole pixels so that rounding can't make it wider than it is tall */
+        width: round(1lh + .4em + 4px, 1px);
+        aspect-ratio: 1;
+        padding: 0;
+    }
+
     button.safety::before {
         content: "\200B";
     }
