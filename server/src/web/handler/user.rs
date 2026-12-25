@@ -275,7 +275,16 @@ async fn edit_submit(
         }
     }
 
-    if form.operation == EditOperation::Upload {
+    let adds_url = match form.operation {
+        EditOperation::AddAvatarUrl => true,
+        EditOperation::Auto => !form.new_avatar_url.trim().is_empty(),
+        EditOperation::Save | EditOperation::Upload => false,
+    };
+    if adds_url && let Err(err) = form.download_avatar(&ctx).await {
+        upload_error = Some(err);
+    }
+
+    if adds_url || form.operation == EditOperation::Upload {
         let rank = form.target_rank;
         let message = upload_error.map_or(Message::None, Message::Error);
         let page_info = UserPage::with(ctx, UserTab::Edit, form, rank, message);

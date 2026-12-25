@@ -16,9 +16,11 @@ use crate::{api, web};
 use ::url::Url;
 use askama::Template;
 use axum::extract::{DefaultBodyLimit, Multipart};
+use axum::http::header::{CONTENT_SECURITY_POLICY, REFERRER_POLICY};
 use axum::response::{IntoResponse, Response};
 use axum::{Router, routing};
 use axum_extra::extract::CookieJar;
+use serde::Deserialize;
 use std::collections::HashMap;
 use strum::IntoEnumIterator;
 
@@ -32,6 +34,7 @@ pub fn routes(upload_limit: DefaultBodyLimit) -> Router<AppState> {
         .route_layer(upload_limit);
     Router::new()
         .route("/upload", routing::get(view))
+        .route("/upload/preview", routing::get(preview))
         .merge(upload_capable_routes)
 }
 
@@ -61,6 +64,27 @@ async fn view(ctx: Context) -> WebResult<Html> {
         messages: Vec::new(),
     }
     .into_html()
+}
+
+#[derive(Deserialize)]
+struct PreviewParams {
+    url: String,
+}
+
+#[derive(Template)]
+#[template(path = "pages/upload_preview.html")]
+struct PreviewTemplate {
+    url: String,
+}
+
+async fn preview(Query(PreviewParams { url }): Query<PreviewParams>) -> WebResult<Response> {
+    // Only the uploader sees this, so unlike on other pages the image can be loaded from another site
+    const CSP: &str = "default-src 'none'; img-src *; style-src 'unsafe-inline'; frame-ancestors 'self'";
+    // Some sites refuse to serve images to pages on other sites, which they detect using the referrer
+    let headers = [(CONTENT_SECURITY_POLICY, CSP), (REFERRER_POLICY, "no-referrer")];
+    PreviewTemplate { url }
+        .into_html()
+        .map(|html| (headers, html).into_response())
 }
 
 type SavedFile = ApiResult<UploadToken>;

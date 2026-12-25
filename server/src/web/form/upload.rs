@@ -8,6 +8,7 @@ use serde::{Deserialize, Deserializer};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ops::Bound;
+use std::path::Path;
 use std::str::FromStr;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -145,15 +146,14 @@ impl Uploadable {
     }
 
     pub fn preview(&self) -> Preview {
-        let mime_type = match &self.content {
-            Content::Token(token) => Some(token.mime_type()),
-            Content::Url(url) => Url::parse(url).ok().and_then(|url| {
-                let (_, extension) = url.path().rsplit_once('.')?;
-                MimeType::from_extension(extension).ok()
+        match &self.content {
+            Content::Token(token) => Preview::from(token.mime_type()),
+            // Many sites leave the extension out of their URLs, in which case it's most likely an image
+            Content::Url(url) => Url::parse(url).map_or(Preview::None, |url| {
+                MimeType::from_path(Path::new(url.path())).map_or(Preview::Image, Preview::from)
             }),
-            Content::Error(_) | Content::Held(_) => None,
-        };
-        mime_type.map_or(Preview::None, Preview::from)
+            Content::Error(_) | Content::Held(_) => Preview::None,
+        }
     }
 
     pub fn preview_url(&self) -> String {

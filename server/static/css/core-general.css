@@ -368,6 +368,12 @@ nav#top-navigation {
     }
 }
 
+iframe.thumbnail {
+    border: 0;
+    /* Frames are only transparent if they have the same color scheme as their content */
+    color-scheme: light;
+}
+
 .flexbox-dummy {
     height: 0 !important;
     padding-top: 0 !important;

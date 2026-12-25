@@ -297,7 +297,7 @@
             margin-bottom: .4em;
         }
 
-        .post-thumbnail input[type=text],
+        .post-thumbnail .url-holder,
         .post-thumbnail .hint {
             margin-bottom: .6em;
         }

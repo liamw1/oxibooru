@@ -9,6 +9,9 @@
         <input type="hidden" name="version" value="{{ user.version }}">
         <input type="hidden" name="target-rank" value="{{ user.target_rank }}">
 
+        {# Invisible button at top of form for when user presses Enter #}
+        <button class="visually-hidden" name="operation" value="auto" tabindex="-1" aria-hidden="true"></button>
+
         <ul class="input">
             {% if let Some(name_field) = user.name && ctx.can_edit_user_name(name, rank) %}
             <li>
@@ -54,7 +57,9 @@
             {% endif %}
 
             {% if let Some(style) = user.avatar_style && ctx.can_edit_user_avatar(name, rank) %}
-            <li class="avatar" id="edit-avatar">
+            <li class="avatar" id="edit-avatar" hx-target:inherited="#edit-avatar" hx-select:inherited="#edit-avatar"
+                hx-select-oob:inherited="#edit-message" hx-swap:inherited="outerHTML"
+                hx-sync:inherited="closest li:replace">
                 <input type="hidden" name="avatar-style[original]" value="{{ style.original() }}">
                 {% if let Some(token) = user.avatar_token %}
                 <input type="hidden" name="avatar-token" value="{{ token }}">
@@ -76,9 +81,7 @@
                 <div id="avatar-content">
                     <div class="file-dropper-holder">
                         <input type="file" id="user-edit-avatar" name="avatar" hx-post="{{ url }}"
-                            hx-trigger="change" hx-vals='{"operation": "upload"}' hx-target="#edit-avatar"
-                            hx-select="#edit-avatar" hx-select-oob="#edit-message" hx-swap="outerHTML"
-                            hx-sync="replace">
+                            hx-vals='{"operation": "upload"}'>
                         <label class="file-dropper" for="user-edit-avatar" role="button">
                             {% if let Some(token) = user.avatar_token %}
                             <img class="preview" alt="New avatar" src="{{ url::temporary_upload(token) }}">
@@ -86,6 +89,12 @@
                             Drop file here!<br>Or just click on this box.
                             {% endif %}
                         </label>
+                    </div>
+                    <div class="url-holder">
+                        <input type="text" name="new-avatar-url" value="{{ user.new_avatar_url }}"
+                            placeholder="…or URL to download from">
+                        <button name="operation" value="add-avatar-url" hx-post="{{ url }}"
+                            hx-vals='{"operation": "add-avatar-url"}'>Add</button>
                     </div>
                 </div>
             </li>

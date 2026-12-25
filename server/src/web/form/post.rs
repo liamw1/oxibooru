@@ -1,4 +1,4 @@
-use crate::api::error::{ApiError, ApiResult};
+use crate::api::error::ApiResult;
 use crate::api::post::{FeatureBody, PostMergeBody, PostUpdateBody};
 use crate::content::upload::UploadToken;
 use crate::extract::{DeleteBody, MergeBody};
@@ -16,7 +16,6 @@ use crate::web::{Message, PathForm, WebResult};
 use serde::{Deserialize, Deserializer};
 use std::str::FromStr;
 use strum::Display;
-use url::Url;
 
 #[derive(PartialEq, Eq)]
 pub enum Focus {
@@ -33,6 +32,8 @@ pub enum Operation {
     Save,
     Feature,
     Delete,
+    AddContentUrl,
+    AddThumbnailUrl,
     AddTag,
     AddPool,
     AddNote,
@@ -50,6 +51,8 @@ impl FromStr for Operation {
             "save" => Some(Self::Save),
             "feature" => Some(Self::Feature),
             "delete" => Some(Self::Delete),
+            "add-content-url" => Some(Self::AddContentUrl),
+            "add-thumbnail-url" => Some(Self::AddThumbnailUrl),
             "add-tag" => Some(Self::AddTag),
             "add-pool" => Some(Self::AddPool),
             "add-note" => Some(Self::AddNote),
@@ -296,22 +299,18 @@ impl EditPathForm {
                 .transpose()?,
             flags: self.flags.as_ref().and_then(FormField::form_value_cloned),
             content_token: self.content_token.clone(),
-            content_url: parse_url(&self.new_content_url)?,
+            content_url: None,
             thumbnail_token: if self.remove_thumbnail {
                 Some(None)
             } else {
                 self.thumbnail_token.clone().map(Some)
             },
-            thumbnail_url: parse_url(&self.new_thumbnail_url)?,
+            thumbnail_url: None,
         })
     }
 
     pub fn replaces_media(&self) -> bool {
-        self.content_token.is_some()
-            || self.thumbnail_token.is_some()
-            || self.remove_thumbnail
-            || !self.new_content_url.trim().is_empty()
-            || !self.new_thumbnail_url.trim().is_empty()
+        self.content_token.is_some() || self.thumbnail_token.is_some() || self.remove_thumbnail
     }
 
     pub fn to_feature_body(&self) -> FeatureBody {
@@ -395,6 +394,16 @@ impl EditPathForm {
         Ok((self, Focus::None, Message::None))
     }
 
+    pub async fn with_downloaded_content(mut self, ctx: &Context) -> (Self, Focus, Message) {
+        let result = form::download_url(ctx, &mut self.form.new_content_url, &mut self.form.content_token).await;
+        (self, Focus::None, result.map_or_else(Message::Error, |()| Message::None))
+    }
+
+    pub async fn with_downloaded_thumbnail(mut self, ctx: &Context) -> (Self, Focus, Message) {
+        let result = form::download_url(ctx, &mut self.form.new_thumbnail_url, &mut self.form.thumbnail_token).await;
+        (self, Focus::None, result.map_or_else(Message::Error, |()| Message::None))
+    }
+
     pub async fn auto_modify(self, ctx: Context) -> WebResult<(Self, Focus, Message)> {
         let has_tag_input = !self.new_tags.as_deref().is_none_or(str::is_empty);
         let has_pool_input = !self.new_pools.as_deref().is_none_or(str::is_empty);
@@ -405,8 +414,14 @@ impl EditPathForm {
         };
 
         let (form, ..) = self.with_new_tags(ctx.clone()).await?;
-        let (form, ..) = form.with_new_pools(ctx).await?;
-        Ok((form, focus, Message::None))
+        let (form, ..) = form.with_new_pools(ctx.clone()).await?;
+        let (form, _, content_message) = form.with_downloaded_content(&ctx).await;
+        let (form, _, thumbnail_message) = form.with_downloaded_thumbnail(&ctx).await;
+        let message = match content_message {
+            Message::None => thumbnail_message,
+            message => message,
+        };
+        Ok((form, focus, message))
     }
 }
 
@@ -463,12 +478,4 @@ impl MergePathForm {
 
 fn note_elements(notes: Vec<Note>) -> Vec<NoteElement> {
     notes.into_iter().map(NoteElement::from).collect()
-}
-
-fn parse_url(url: &str) -> ApiResult<Option<Url>> {
-    let url = url.trim();
-    if url.is_empty() {
-        return Ok(None);
-    }
-    Url::parse(url).map(Some).map_err(|err| ApiError::FromStr(err.into()))
 }

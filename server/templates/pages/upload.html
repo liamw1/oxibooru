@@ -113,11 +113,16 @@
                 <div class="thumbnail-wrapper">
                     {% match uploadable.preview() %}
                     {% when Preview::Image %}
+                    {% if let Content::Url(url) = uploadable.content %}
+                    {# This page's Content-Security-Policy blocks images from other sites, but the frame has its own #}
+                    <iframe class="thumbnail empty" title="thumbnail" src="{{ url::upload_preview(url) }}"></iframe>
+                    {% else %}
                     <a href="{{ uploadable.preview_url() }}">
                         <span class="thumbnail" style="background-image: url('{{ uploadable.preview_url() }}')">
                             <img alt="thumbnail" src="{{ uploadable.preview_url() }}">
                         </span>
                     </a>
+                    {% endif %}
                     {% when Preview::Video %}
                     <div class="thumbnail">
                         <a href="{{ uploadable.preview_url() }}">

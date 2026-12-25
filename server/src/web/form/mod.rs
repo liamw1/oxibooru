@@ -1,8 +1,10 @@
 use crate::api::error::{ApiError, ApiResult};
 use crate::config::Config;
+use crate::content::download;
 use crate::content::upload::UploadToken;
 use crate::filesystem;
 use crate::string::{self, SmallString};
+use crate::web::context::Context;
 use axum::extract::Multipart;
 use serde::de::{DeserializeOwned, IntoDeserializer};
 use serde::{Deserialize, Deserializer};
@@ -11,7 +13,7 @@ use std::num::ParseIntError;
 use std::ops::Deref;
 use strum::Display;
 use time::Date;
-use url::form_urlencoded;
+use url::{Url, form_urlencoded};
 
 pub mod comment;
 pub mod gallery;
@@ -198,6 +200,17 @@ pub async fn parse_multipart<T: DeserializeOwned>(
         .deserialize_str(&encoded_fields)
         .map_err(|err| ApiError::FromStr(err.into()))
         .map(|form| MultipartForm { form, files })
+}
+
+pub async fn download_url(ctx: &Context, url: &mut String, token: &mut Option<UploadToken>) -> ApiResult<()> {
+    if url.trim().is_empty() {
+        return Ok(());
+    }
+
+    let parsed_url = Url::parse(url).map_err(|err| ApiError::FromStr(err.into()))?;
+    *token = Some(download::from_url(&ctx.to_api(), parsed_url).await?);
+    url.clear();
+    Ok(())
 }
 
 fn some_default<T: Default>() -> Option<T> {

@@ -389,6 +389,8 @@ async fn edit_submit(
         _ if let Some(err) = upload_error => (form, Focus::None, Message::Error(err)),
         Operation::Auto => form.auto_modify(ctx.clone()).await?,
         Operation::Upload => (form, Focus::None, Message::None),
+        Operation::AddContentUrl => form.with_downloaded_content(&ctx).await,
+        Operation::AddThumbnailUrl => form.with_downloaded_thumbnail(&ctx).await,
         Operation::AddTag => form.with_new_tags(ctx.clone()).await?,
         Operation::AddPool => form.with_new_pools(ctx.clone()).await?,
         Operation::RemoveTag(index) => form.with_tag_removed(index),
