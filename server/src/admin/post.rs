@@ -7,6 +7,7 @@ use crate::content::hash::{Checksum, PostHash};
 use crate::content::signature::SIGNATURE_VERSION;
 use crate::content::thumbnail::{ThumbnailCategory, ThumbnailType};
 use crate::content::{decode, hash, signature, thumbnail};
+use crate::model::enums::MimeType;
 use crate::model::post::{CompressedSignature, NewPostSignature, Post, PostTag};
 use crate::schema::{database_statistics, post, post_signature, post_tag};
 use crate::search::Builder;
@@ -103,6 +104,18 @@ pub fn recompute_post_types(state: &AppState, editor: &mut PostEditor) {
         post_ids
             .into_par_iter()
             .try_for_each(|post_id| recompute_post_type_in_parallel(state, post_id, &progress))
+    });
+}
+
+pub fn recompute_flash_dimensions(state: &AppState, editor: &mut PostEditor) {
+    input::user_input_loop(state, editor, |state: &AppState, editor: &mut PostEditor| {
+        let post_ids = user_query(state, editor)?;
+
+        let _timer = Timer::new("recompute_flash_dimensions");
+        let progress = ProgressReporter::new(Level::INFO, "Flash dimensions computed", PRINT_INTERVAL);
+        post_ids
+            .into_par_iter()
+            .try_for_each(|post_id| recompute_flash_dimensions_in_parallel(state, post_id, &progress))
     });
 }
 
@@ -360,6 +373,52 @@ fn recompute_post_type_in_parallel(state: &AppState, post_id: i64, progress: &Pr
     {
         Ok(_) => progress.increment(),
         Err(err) => error!("Type update failed for post {post_id}. Reason: {err}"),
+    }
+    Ok(())
+}
+
+fn recompute_flash_dimensions_in_parallel(
+    state: &AppState,
+    post_id: i64,
+    progress: &ProgressReporter,
+) -> AdminResult<()> {
+    admin::is_cancelled()?;
+
+    let mut conn = state.connection_pool.get_blocking()?;
+    let custom_thumbnail_size = match post::table
+        .find(post_id)
+        .filter(post::mime_type.eq(MimeType::Swf))
+        .select(post::custom_thumbnail_size)
+        .first(&mut conn)
+        .optional()
+    {
+        Ok(Some(size)) => size,
+        Ok(None) => return Ok(()), // Not a Flash post, or deleted after starting task
+        Err(err) => {
+            error!("Cannot retrieve metadata for post {post_id}. Reason: {err}");
+            return Ok(());
+        }
+    };
+
+    let content_path = PostHash::new(&state.config, post_id, Some(custom_thumbnail_size)).content_path(MimeType::Swf);
+    let stage_size = match decode::swf_stage_size(&content_path) {
+        Ok(size) => size.and_then(|(width, height)| i32::try_from(width).ok().zip(i32::try_from(height).ok())),
+        Err(err) => {
+            error!("Cannot read stage size of post {post_id}. Reason: {err}");
+            return Ok(());
+        }
+    };
+    let Some((width, height)) = stage_size else {
+        warn!("Post {post_id} does not have a valid stage size, skipping");
+        return Ok(());
+    };
+
+    match diesel::update(post::table.find(post_id))
+        .set((post::width.eq(width), post::height.eq(height)))
+        .execute(&mut conn)
+    {
+        Ok(_) => progress.increment(),
+        Err(err) => error!("Dimension update failed for post {post_id}. Reason: {err}"),
     }
     Ok(())
 }

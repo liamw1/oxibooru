@@ -31,6 +31,10 @@ pub fn comments(offset: u64) -> String {
     }
 }
 
+pub fn flash_player(url: &str) -> String {
+    format!("flash-player?url={}", encode(url))
+}
+
 pub fn login(next: Option<&str>) -> String {
     match next {
         Some(next) => format!("login?next={}", encode(next)),

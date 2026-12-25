@@ -16,7 +16,7 @@ use std::str::FromStr;
 use std::sync::mpsc::{RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
-use swf::Tag;
+use swf::{Tag, Twips};
 use tracing::{error, warn};
 
 /// Returns a representative image for the given content.
@@ -81,6 +81,21 @@ pub fn swf_has_audio(path: &Path) -> ApiResult<bool> {
                 | Tag::StartSound2 { .. }
         )
     }))
+}
+
+pub fn swf_stage_size(path: &Path) -> ApiResult<Option<(u32, u32)>> {
+    let file = File::open(path)?;
+    let reader = BufReader::new(file);
+    let swf_buf = swf::decompress_swf(reader)?;
+
+    let length = |min: Twips, max: Twips| {
+        let twips = i64::from(max.get()) - i64::from(min.get());
+        u32::try_from(twips / i64::from(Twips::TWIPS_PER_PIXEL))
+            .ok()
+            .filter(|&pixels| pixels > 0)
+    };
+    let stage = swf_buf.header.stage_size();
+    Ok(length(stage.x_min, stage.x_max).zip(length(stage.y_min, stage.y_max)))
 }
 
 /// Returns the post type based on file content.

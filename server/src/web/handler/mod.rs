@@ -3,6 +3,7 @@ use axum::Router;
 use axum::extract::DefaultBodyLimit;
 
 pub mod comment;
+pub mod flash_player;
 pub mod gallery;
 pub mod help;
 pub mod home;
@@ -21,6 +22,7 @@ pub mod user;
 pub fn routes(upload_limit: DefaultBodyLimit) -> Router<AppState> {
     help::routes()
         .merge(comment::routes())
+        .merge(flash_player::routes())
         .merge(gallery::routes())
         .merge(home::routes())
         .merge(login::routes())

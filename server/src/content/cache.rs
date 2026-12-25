@@ -95,12 +95,13 @@ fn compute_properties_no_cache(ctx: &Context, token: UploadToken) -> ApiResult<C
     };
 
     let image = decode::representative_image(&ctx.config, &temp_path, mime_type)?;
-    let width = i32::try_from(image.width())
-        .ok()
-        .ok_or(LimitErrorKind::DimensionError)?;
-    let height = i32::try_from(image.height())
-        .ok()
-        .ok_or(LimitErrorKind::DimensionError)?;
+    let stage_size = match post_type {
+        PostType::Flash => decode::swf_stage_size(&temp_path)?,
+        PostType::Image | PostType::Animation | PostType::Video | PostType::Document => None,
+    };
+    let (width, height) = stage_size.unwrap_or((image.width(), image.height()));
+    let width = i32::try_from(width).ok().ok_or(LimitErrorKind::DimensionError)?;
+    let height = i32::try_from(height).ok().ok_or(LimitErrorKind::DimensionError)?;
     Ok(CachedProperties {
         token,
         checksum,

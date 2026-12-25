@@ -16,13 +16,21 @@
         position: relative;
         width: var(--canvas-width);
         max-width: 100%;
+        background-size: cover;
+        background-repeat: no-repeat;
 
-        > :is(img, video, object) {
+        > :is(img, video, iframe) {
             display: block;
             width: 100%;
             height: auto;
             aspect-ratio: var(--aspect-ratio);
             image-orientation: from-image;
+        }
+
+        > iframe {
+            border: 0;
+            /* Frames are only transparent if they have the same color scheme as their content */
+            color-scheme: light;
         }
     }
 }

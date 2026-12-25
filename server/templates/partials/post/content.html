@@ -8,13 +8,8 @@
         height="{{ post.canvas_height()? }}">
 
     {% when PostType::Flash %}
-    <object width="{{ post.canvas_width()? }}" height="{{ post.canvas_height()? }}" data="{{ post.content_url()? }}">
-        <param name="wmode" value="transparent">
-        <param name="movie" value="{{ post.content_url()? }}">
-        <div class="messages">
-            <div class="message error">Your browser does not support Flash.</div>
-        </div>
-    </object>
+    <iframe title="Flash player" src="{{ url::flash_player(post.content_url()?) }}" allowfullscreen
+        width="{{ post.canvas_width()? }}" height="{{ post.canvas_height()? }}"></iframe>
 
     {% when PostType::Video %}
     <video controls {% if post.flags()?.contains(PostFlag::Loop) %}loop{% endif %} {% if ctx.settings.autoplay_videos

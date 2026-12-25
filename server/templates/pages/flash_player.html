@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <title>Flash player</title>
+    <style>
+        body {
+            margin: 0;
+        }
+
+        object,
+        ruffle-object {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        p {
+            margin: 0;
+            padding: 1em;
+            background: white;
+            font-family: sans-serif;
+            text-align: center;
+        }
+    </style>
+    <script src="static/js/flash-player.js"
+        data-autoplay="{% if ctx.settings.autoplay_videos %}auto{% else %}off{% endif %}"></script>
+    <script src="static/ruffle/ruffle.js"></script>
+</head>
+
+<body>
+    <object type="application/x-shockwave-flash" data="{{ url }}">
+        <param name="allowScriptAccess" value="never">
+        <param name="allowNetworking" value="internal">
+        <param name="wmode" value="transparent">
+        <p>Flash posts can't be played without JavaScript.</p>
+    </object>
+</body>
+
+</html>

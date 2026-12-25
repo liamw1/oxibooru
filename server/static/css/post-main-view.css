@@ -59,11 +59,6 @@
     .post-container {
         margin-bottom: .6em;
         overflow-x: auto;
-
-        .post-content {
-            background-size: cover;
-            background-repeat: no-repeat;
-        }
     }
 
     .description-container {

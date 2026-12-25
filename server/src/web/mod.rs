@@ -82,7 +82,7 @@ pub fn routes(state: AppState) -> Router {
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::session))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::slow))
         .nest_service("/data", ServeDir::new(&data_dir))
-        .nest_service("/static", ServeDir::new(&static_dir))
+        .nest_service("/static", ServeDir::new(&static_dir).precompressed_gzip())
         .with_state(state)
 }
 
