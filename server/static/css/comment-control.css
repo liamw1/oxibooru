@@ -194,6 +194,10 @@
                     min-height: 150px;
                 }
             }
+
+            nav.edit {
+                margin-top: 1em;
+            }
         }
 
         .messages {
