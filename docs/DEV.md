@@ -18,6 +18,13 @@ sudo apt update && sudo apt install -y build-essential perl
 
 Note: Although development could technically be done without this setup by using `docker compose build`, I don't recommend this as the main development loop as the Docker build is much slower than building locally.
 
+## Development
+
+1. copy `example.env` to `.env`
+2. cd `server/` and run `cargo run`, your client will be up at `http://localhost:8080`.
+
+You can change the port with `SERVER_PORT=<port> cargo run`
+
 ## Rust Basics
 
 ### Compiling
