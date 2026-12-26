@@ -27,7 +27,8 @@
         {% endif %}
 
         <section class="zoom">
-            <form method="post" action="{{ url::post_fit(post.id()?) }}">
+            {# Morphing keeps the post from being reloaded #}
+            <form method="post" action="{{ url::post_fit(post.id()?) }}" hx-swap="innerMorph show:none">
                 {% if let Some(query) = params.query.as_deref() %}
                 <input type="hidden" name="query" value="{{ query }}">
                 {% endif %}

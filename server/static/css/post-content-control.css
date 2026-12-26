@@ -16,6 +16,8 @@
         position: relative;
         width: var(--canvas-width);
         max-width: 100%;
+        /* Browsers may collapse objects while they load, so the space is reserved here */
+        aspect-ratio: var(--aspect-ratio);
         background-size: cover;
         background-repeat: no-repeat;
 
