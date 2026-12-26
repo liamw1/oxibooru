@@ -19,7 +19,7 @@
         background-size: cover;
         background-repeat: no-repeat;
 
-        > :is(img, video, iframe) {
+        > :is(img, video, iframe, object) {
             display: block;
             width: 100%;
             height: auto;
@@ -31,6 +31,11 @@
             border: 0;
             /* Frames are only transparent if they have the same color scheme as their content */
             color-scheme: light;
+        }
+
+        > object img {
+            display: block;
+            width: 100%;
         }
     }
 }

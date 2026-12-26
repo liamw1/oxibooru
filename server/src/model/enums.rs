@@ -93,11 +93,11 @@ pub enum PostType {
 }
 
 impl PostType {
-    /// Videos and flash are excluded so that notes don't cover their controls.
+    /// Videos, flash, and documents are excluded so that notes don't cover their controls.
     pub fn supports_notes(self) -> bool {
         match self {
-            Self::Image | Self::Animation | Self::Document => true,
-            Self::Video | Self::Flash => false,
+            Self::Image | Self::Animation => true,
+            Self::Video | Self::Flash | Self::Document => false,
         }
     }
 }
