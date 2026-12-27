@@ -536,6 +536,7 @@ mod test {
     #[parallel]
     async fn blacklisted() -> ApiResult<()> {
         verify_response_with_user(UserRank::Anonymous, "GET /comment/1", "comment/get/blacklisted").await?;
+        verify_response_with_user(UserRank::Anonymous, "PUT /comment/1", "comment/edit/blacklisted").await?;
         verify_response_with_user(UserRank::Regular, "PUT /comment/1/score", "comment/rate/blacklisted").await?;
         verify_response_with_user(UserRank::Anonymous, "DELETE /comment/1", "comment/delete/blacklisted").await
     }
