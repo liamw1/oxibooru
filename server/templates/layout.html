@@ -10,8 +10,9 @@
     <meta id="keyboard-shortcuts-state" name="keyboard-shortcuts"
         content="{% if ctx.settings.keyboard_shortcuts %}on{% else %}off{% endif %}">
 
-    {# TEMP: Fixes HTMX clobbering focused input #}
-    <meta name="htmx-config" content='{"defaultSettleDelay": 0}'>
+    {# TEMP: Settle delay of 0 fixes HTMX clobbering focused input #}
+    {# HTMX cancels requests after 60 seconds by default, which is too short for large uploads #}
+    <meta name="htmx-config" content='{"defaultSettleDelay": 0, "defaultTimeout": 0}'>
 
     {# TODO: Generalize #}
     <base href="/">
