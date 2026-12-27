@@ -1,14 +1,15 @@
 {%- let post_id = post.id()? -%}
 <li id="post-{{ post_id }}" data-post-id="{{ post_id }}">
     {% let url = url::post_with_params(post.id()?, &params.to_main_params(safety))? %}
-    <a class="thumbnail-wrapper {% if post.tags()?.is_empty() %}no-tags{% else %}tags{% endif %}"
-        title="{{ post.title()? }}" {% if ctx.has_privilege(Action::PostView) %} href="{{ url }}" {% endif %}
-        data-shortcut="p" data-shortcut-focus>
+    {% let post_type = post.type_()? %}
+    <a class="thumbnail-wrapper preload-content {% if post.tags()?.is_empty() %}no-tags{% else %}tags{% endif %}"
+        title="{{ post.title()? }}" data-shortcut="p" data-shortcut-focus {%- if ctx.has_privilege(Action::PostView) %}
+        href="{{ url }}" {%- if matches!(post_type, PostType::Image | PostType::Animation) %}
+        style="--content-url: url({{ post.content_url()? }})" {%- endif -%}{%- endif -%}>
         <span class="thumbnail" style="background-image: url({{ post.thumbnail_url()? }})">
             <img alt="thumbnail" src="{{ post.thumbnail_url()? }}">
         </span>
 
-        {% let post_type = post.type_()? %}
         <span class="type" data-type="{{ post_type }}">
             {% match post_type %}
             {% when PostType::Video | PostType::Flash | PostType::Animation %}

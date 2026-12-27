@@ -91,7 +91,10 @@
         <ul>
             {%- for related_post in post.relations()? -%}
             <li>
-                <a href="{{ url::post_with_params(related_post.id, params)? }}">
+                <a class="preload-content" href="{{ url::post_with_params(related_post.id, params)? }}"
+                    {%- if matches!(related_post.type_, PostType::Image | PostType::Animation) %}
+                    style="--content-url: url({{ related_post.content_url }})"
+                    {%- endif -%}>
                     <span class="thumbnail" style="background-image: url({{ related_post.thumbnail_url }})">
                         <img alt="thumbnail" src="{{ related_post.thumbnail_url }}">
                     </span>

@@ -1,0 +1,21 @@
+{# Preloads content when a link is hovered or focused. Must be inline, as a relative
+--content-url resolves against wherever var() is used, which would be static/css/ in a
+stylesheet. This is an animation because browsers don't wait for a transition's delay. #}
+{# TODO: Move to a stylesheet once base URL is configurable, by making --content-url absolute #}
+<style>
+    @keyframes preload-content {
+        to { background-image: var(--content-url); }
+    }
+    .preload-content::after {
+        content: "";
+        position: absolute;
+    }
+    .preload-content:focus-visible::after {
+        animation: preload-content 0s 150ms forwards;
+    }
+    @media (hover: hover) {
+        .preload-content:hover::after {
+            animation: preload-content 0s 150ms forwards;
+        }
+    }
+</style>

@@ -1,16 +1,17 @@
 use crate::api::context::Context;
-use crate::content::hash::PostHash;
+use crate::model::enums::{MimeType, PostType};
 use crate::model::pool::{Pool, PoolName, PoolPost};
 use crate::resource;
 use crate::resource::NotRequested;
 use crate::resource::field::{Batcher, Mask};
 use crate::resource::post::MicroPost;
-use crate::schema::{pool, pool_category, pool_name, pool_post, pool_statistics};
+use crate::schema::{pool, pool_category, pool_name, pool_post, pool_statistics, post};
 use crate::string::{LargeString, SmallString};
 use crate::time::DateTime;
 use diesel::dsl::{exists, not};
 use diesel::{
     BelongingToDsl, ExpressionMethods, GroupedBy, Identifiable, PgConnection, QueryDsl, QueryResult, RunQueryDsl,
+    SelectableHelper,
 };
 use serde::Serialize;
 use server_macros::resource;
@@ -164,7 +165,11 @@ fn get_names(conn: &mut PgConnection, pools: &[Pool]) -> QueryResult<Vec<Vec<Sma
 }
 
 fn get_posts(conn: &mut PgConnection, ctx: &Context, pools: &[Pool]) -> QueryResult<Vec<Vec<MicroPost>>> {
-    let mut pool_posts = PoolPost::belonging_to(pools).order(pool_post::order).into_boxed();
+    let mut pool_posts = PoolPost::belonging_to(pools)
+        .inner_join(post::table)
+        .select((PoolPost::as_select(), post::type_, post::mime_type, post::custom_thumbnail_size))
+        .order(pool_post::order)
+        .into_boxed();
 
     // Apply preference filters to pool posts
     if let Some(hidden_posts) = ctx.preferences().hidden_posts(pool_post::post_id) {
@@ -172,15 +177,14 @@ fn get_posts(conn: &mut PgConnection, ctx: &Context, pools: &[Pool]) -> QueryRes
     }
 
     Ok(pool_posts
-        .load::<PoolPost>(conn)?
+        .load::<(PoolPost, PostType, MimeType, i64)>(conn)?
         .grouped_by(pools)
         .into_iter()
         .map(|posts_in_pool| {
             posts_in_pool
                 .into_iter()
-                .map(|pool_post| MicroPost {
-                    id: pool_post.post_id,
-                    thumbnail_url: PostHash::new(&ctx.config, pool_post.post_id, None).thumbnail_url(),
+                .map(|(pool_post, type_, mime_type, custom_thumbnail_size)| {
+                    MicroPost::new(&ctx.config, pool_post.post_id, type_, mime_type, custom_thumbnail_size)
                 })
                 .collect()
         })

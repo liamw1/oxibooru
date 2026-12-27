@@ -24,8 +24,8 @@ use crate::string::{LargeString, SmallString, lower};
 use crate::time::DateTime;
 use diesel::dsl::{exists, not};
 use diesel::{
-    BelongingToDsl, ExpressionMethods, GroupedBy, Identifiable, NullableExpressionMethods, PgConnection, QueryDsl,
-    QueryResult, RunQueryDsl, SelectableHelper,
+    BelongingToDsl, ExpressionMethods, GroupedBy, Identifiable, JoinOnDsl, NullableExpressionMethods, PgConnection,
+    QueryDsl, QueryResult, RunQueryDsl, SelectableHelper,
 };
 use serde::{Deserialize, Serialize};
 use server_macros::resource;
@@ -157,14 +157,30 @@ impl Note {
     }
 }
 
-/// A post resource stripped down to `id` and `thumbnailUrl` fields.
+/// A post resource stripped down to `id`, `type`, `contentUrl` and `thumbnailUrl` fields.
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct MicroPost {
     /// The post identifier.
     pub id: i64,
+    /// The type of the post.
+    pub type_: PostType,
+    /// Where the post content is located.
+    pub content_url: String,
     /// Where the post thumbnail is located.
     pub thumbnail_url: String,
+}
+
+impl MicroPost {
+    pub fn new(config: &Config, id: i64, type_: PostType, mime_type: MimeType, custom_thumbnail_size: i64) -> Self {
+        let post_hash = PostHash::new(config, id, Some(custom_thumbnail_size));
+        Self {
+            id,
+            type_,
+            content_url: post_hash.content_url(mime_type),
+            thumbnail_url: post_hash.thumbnail_url(),
+        }
+    }
 }
 
 impl JoinExt for Vec<MicroPost> {
@@ -562,6 +578,8 @@ fn get_comments(conn: &mut PgConnection, ctx: &Context, posts: &[Post]) -> Query
 
 fn get_relations(conn: &mut PgConnection, ctx: &Context, posts: &[Post]) -> QueryResult<Vec<Vec<MicroPost>>> {
     let mut related_posts = PostRelation::belonging_to(posts)
+        .inner_join(post::table.on(post::id.eq(post_relation::child_id)))
+        .select((PostRelation::as_select(), post::type_, post::mime_type, post::custom_thumbnail_size))
         .order(post_relation::child_id)
         .into_boxed();
 
@@ -571,15 +589,14 @@ fn get_relations(conn: &mut PgConnection, ctx: &Context, posts: &[Post]) -> Quer
     }
 
     Ok(related_posts
-        .load::<PostRelation>(conn)?
+        .load::<(PostRelation, PostType, MimeType, i64)>(conn)?
         .grouped_by(posts)
         .into_iter()
         .map(|post_relations| {
             post_relations
                 .into_iter()
-                .map(|relation| MicroPost {
-                    id: relation.child_id,
-                    thumbnail_url: PostHash::new(&ctx.config, relation.child_id, None).thumbnail_url(),
+                .map(|(relation, type_, mime_type, custom_thumbnail_size)| {
+                    MicroPost::new(&ctx.config, relation.child_id, type_, mime_type, custom_thumbnail_size)
                 })
                 .collect()
         })

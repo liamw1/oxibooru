@@ -8,6 +8,7 @@
     .tag-{{ category.name()? }} { color: {{ category.color()? }}; }
     {% endfor %}
 </style>
+{% include "partials/post/preload_style.html" %}
 
 <div class="pager">
     {% include "partials/post/header.html" %}

@@ -39,9 +39,10 @@ pub fn routes() -> Router<AppState> {
         .route("/post/{post_id}/bulk", routing::post(bulk_edit))
 }
 
-const GALLERY_FIELDS: [Field; 8] = [
+const GALLERY_FIELDS: [Field; 9] = [
     Field::Id,
     Field::Tags,
+    Field::ContentUrl,
     Field::ThumbnailUrl,
     Field::Type,
     Field::Safety,
