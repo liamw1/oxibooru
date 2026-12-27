@@ -4,6 +4,7 @@ use crate::content::cache::RingCache;
 use crate::db::AsyncConnectionPool;
 use crate::{admin, api, db, filesystem, web};
 use axum::Router;
+use blake3::KEY_LEN;
 use reqwest::Client as HttpClient;
 use std::error::Error;
 use std::fmt::Display;
@@ -27,6 +28,7 @@ pub struct AppState {
     pub downloader: HttpClient,
     pub connection_pool: AsyncConnectionPool,
     pub content_cache: Arc<Mutex<RingCache>>,
+    pub content_key: [u8; KEY_LEN],
 }
 
 impl AppState {
@@ -39,12 +41,15 @@ impl AppState {
         /// Max number of elements in the content cache. Should be roughly as large
         /// as the number of files expected to be queued for upload at once.
         const CONTENT_CACHE_SIZE: usize = 100;
+
+        let content_key = blake3::derive_key("Oxibooru content hash", config.content_secret.as_bytes());
         Self {
             env,
             config,
             downloader,
             connection_pool,
             content_cache: Arc::new(Mutex::new(RingCache::new(CONTENT_CACHE_SIZE))),
+            content_key,
         }
     }
 

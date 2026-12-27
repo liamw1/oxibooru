@@ -72,6 +72,11 @@ http {
                 proxy_pass http://backend;
             }
 
+            # Content of deleted posts is kept on disk, but shouldn't be public
+            location /data/deleted-posts/ {
+                return 404;
+            }
+
             rewrite ^/data/(.*) /$1 break;
             root /data;
 

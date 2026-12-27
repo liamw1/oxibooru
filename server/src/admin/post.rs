@@ -5,7 +5,7 @@ use crate::api::error::ApiResult;
 use crate::app::AppState;
 use crate::content::hash::{Checksum, PostHash};
 use crate::content::signature::SIGNATURE_VERSION;
-use crate::content::thumbnail::{ThumbnailCategory, ThumbnailType};
+use crate::content::thumbnail::ThumbnailType;
 use crate::content::{decode, hash, signature, thumbnail};
 use crate::model::enums::MimeType;
 use crate::model::post::{CompressedSignature, NewPostSignature, Post, PostTag};
@@ -155,9 +155,9 @@ fn check_integrity_in_parallel(
     admin::is_cancelled()?;
 
     let mut conn = state.connection_pool.get_blocking()?;
-    let (mime_type, checksum, custom_thumbnail_size): (_, Checksum, _) = match post::table
+    let (mime_type, checksum): (_, Checksum) = match post::table
         .find(post_id)
-        .select((post::mime_type, post::checksum, post::custom_thumbnail_size))
+        .select((post::mime_type, post::checksum))
         .first(&mut conn)
         .optional()
     {
@@ -169,7 +169,7 @@ fn check_integrity_in_parallel(
         }
     };
 
-    let content_path = PostHash::new(&state.config, post_id, Some(custom_thumbnail_size)).content_path(mime_type);
+    let content_path = PostHash::new(state, post_id, checksum, None).content_path(mime_type);
     let file_checksum = match hash::compute_checksums(&content_path) {
         Ok((checksum, _)) => checksum,
         Err(err) => {
@@ -219,22 +219,23 @@ fn recompute_checksum_in_parallel(
     admin::is_cancelled()?;
 
     let mut conn = state.connection_pool.get_blocking()?;
-    let (mime_type, custom_thumbnail_size) = match post::table
+    let (mime_type, old_checksum) = match post::table
         .find(post_id)
-        .select((post::mime_type, post::custom_thumbnail_size))
+        .select((post::mime_type, post::checksum))
         .first(&mut conn)
         .optional()
     {
-        Ok(Some(mime_type)) => mime_type,
+        Ok(Some(metadata)) => metadata,
         Ok(None) => return Ok(()), // Post must have been deleted after starting task, skip
         Err(err) => {
-            error!("Cannot retrieve MIME type for post {post_id}. Reason: {err}");
+            error!("Cannot retrieve metadata for post {post_id}. Reason: {err}");
             return Ok(());
         }
     };
 
-    let image_path = PostHash::new(&state.config, post_id, Some(custom_thumbnail_size)).content_path(mime_type);
-    let (checksum, md5_checksum) = match hash::compute_checksums(&image_path) {
+    let old_hash = PostHash::new(state, post_id, old_checksum, None);
+    let old_path = old_hash.content_path(mime_type);
+    let (checksum, md5_checksum) = match hash::compute_checksums(&old_path) {
         Ok(checksums) => checksums,
         Err(err) => {
             error!("Unable to compute checksum for post {post_id}. Reason: {err}");
@@ -261,7 +262,16 @@ fn recompute_checksum_in_parallel(
         return Ok(());
     }
 
-    match diesel::update(post::table.find(post_id))
+    let new_hash = PostHash::new(state, post_id, checksum, None);
+    let new_path = new_hash.content_path(mime_type);
+    if new_path != old_path
+        && let Err(err) = filesystem::link_or_copy_file(&old_path, &new_path)
+    {
+        error!("Unable to rename content of post {post_id}. Reason: {err}");
+        return Ok(());
+    }
+
+    if let Err(err) = diesel::update(post::table.find(post_id))
         .set((
             post::checksum.eq(checksum),
             post::checksum_md5.eq(md5_checksum),
@@ -269,9 +279,21 @@ fn recompute_checksum_in_parallel(
         ))
         .execute(&mut conn)
     {
-        Ok(_) => progress.increment(),
-        Err(err) => error!("Checksum update failed for post {post_id}. Reason: {err}"),
+        error!("Checksum update failed for post {post_id}. Reason: {err}");
+        return Ok(());
     }
+
+    if new_path != old_path {
+        if let Err(err) = filesystem::remove_if_exists(&old_path) {
+            warn!("Unable to remove old content file of post {post_id}. Reason: {err}");
+        }
+        if let Err(err) =
+            filesystem::move_file(&old_hash.generated_thumbnail_path(), &new_hash.generated_thumbnail_path())
+        {
+            warn!("Unable to rename generated thumbnail of post {post_id}. Reason: {err}");
+        }
+    }
+    progress.increment();
     Ok(())
 }
 
@@ -280,21 +302,21 @@ fn recompute_signature_in_parallel(state: &AppState, post_id: i64, progress: &Pr
     admin::is_cancelled()?;
 
     let mut conn = state.connection_pool.get_blocking()?;
-    let (mime_type, custom_thumbnail_size) = match post::table
+    let (mime_type, checksum) = match post::table
         .find(post_id)
-        .select((post::mime_type, post::custom_thumbnail_size))
+        .select((post::mime_type, post::checksum))
         .first(&mut conn)
         .optional()
     {
-        Ok(Some(mime_type)) => mime_type,
+        Ok(Some(metadata)) => metadata,
         Ok(None) => return Ok(()), // Post must have been deleted after starting task, skip
         Err(err) => {
-            error!("Cannot retrieve MIME type for post {post_id}. Reason: {err}");
+            error!("Cannot retrieve metadata for post {post_id}. Reason: {err}");
             return Ok(());
         }
     };
 
-    let content_path = PostHash::new(&state.config, post_id, Some(custom_thumbnail_size)).content_path(mime_type);
+    let content_path = PostHash::new(state, post_id, checksum, None).content_path(mime_type);
     let image = match decode::representative_image(&state.config, &content_path, mime_type) {
         Ok(image) => image,
         Err(err) => {
@@ -343,21 +365,21 @@ fn recompute_post_type_in_parallel(state: &AppState, post_id: i64, progress: &Pr
     admin::is_cancelled()?;
 
     let mut conn = state.connection_pool.get_blocking()?;
-    let (mime_type, custom_thumbnail_size) = match post::table
+    let (mime_type, checksum) = match post::table
         .find(post_id)
-        .select((post::mime_type, post::custom_thumbnail_size))
+        .select((post::mime_type, post::checksum))
         .first(&mut conn)
         .optional()
     {
-        Ok(Some(mime_type)) => mime_type,
+        Ok(Some(metadata)) => metadata,
         Ok(None) => return Ok(()), // Post must have been deleted after starting task, skip
         Err(err) => {
-            error!("Cannot retrieve MIME type for post {post_id}. Reason: {err}");
+            error!("Cannot retrieve metadata for post {post_id}. Reason: {err}");
             return Ok(());
         }
     };
 
-    let post_hash = PostHash::new(&state.config, post_id, Some(custom_thumbnail_size));
+    let post_hash = PostHash::new(state, post_id, checksum, None);
     let content_path = post_hash.content_path(mime_type);
     let post_type = match decode::detect_post_type(&state.config, &content_path, mime_type) {
         Ok(type_) => type_,
@@ -385,14 +407,14 @@ fn recompute_flash_dimensions_in_parallel(
     admin::is_cancelled()?;
 
     let mut conn = state.connection_pool.get_blocking()?;
-    let custom_thumbnail_size = match post::table
+    let checksum = match post::table
         .find(post_id)
         .filter(post::mime_type.eq(MimeType::Swf))
-        .select(post::custom_thumbnail_size)
+        .select(post::checksum)
         .first(&mut conn)
         .optional()
     {
-        Ok(Some(size)) => size,
+        Ok(Some(metadata)) => metadata,
         Ok(None) => return Ok(()), // Not a Flash post, or deleted after starting task
         Err(err) => {
             error!("Cannot retrieve metadata for post {post_id}. Reason: {err}");
@@ -400,7 +422,7 @@ fn recompute_flash_dimensions_in_parallel(
         }
     };
 
-    let content_path = PostHash::new(&state.config, post_id, Some(custom_thumbnail_size)).content_path(MimeType::Swf);
+    let content_path = PostHash::new(state, post_id, checksum, None).content_path(MimeType::Swf);
     let stage_size = match decode::swf_stage_size(&content_path) {
         Ok(size) => size.and_then(|(width, height)| i32::try_from(width).ok().zip(i32::try_from(height).ok())),
         Err(err) => {
@@ -428,21 +450,21 @@ fn regenerate_thumbnail_in_parallel(state: &AppState, post_id: i64, progress: &P
     admin::is_cancelled()?;
 
     let mut conn = state.connection_pool.get_blocking()?;
-    let (mime_type, custom_thumbnail_size) = match post::table
+    let (mime_type, checksum) = match post::table
         .find(post_id)
-        .select((post::mime_type, post::custom_thumbnail_size))
+        .select((post::mime_type, post::checksum))
         .first(&mut conn)
         .optional()
     {
-        Ok(Some(mime_type)) => mime_type,
+        Ok(Some(metadata)) => metadata,
         Ok(None) => return Ok(()), // Post must have been deleted after starting task, skip
         Err(err) => {
-            error!("Cannot retrieve MIME type for post {post_id}. Reason: {err}");
+            error!("Cannot retrieve metadata for post {post_id}. Reason: {err}");
             return Ok(());
         }
     };
 
-    let post_hash = PostHash::new(&state.config, post_id, Some(custom_thumbnail_size));
+    let post_hash = PostHash::new(state, post_id, checksum, None);
     let content_path = post_hash.content_path(mime_type);
     let thumbnail = match decode::representative_image(&state.config, &content_path, mime_type) {
         Ok(image) => thumbnail::create(&state.config, image, ThumbnailType::Post),
@@ -451,7 +473,7 @@ fn regenerate_thumbnail_in_parallel(state: &AppState, post_id: i64, progress: &P
             return Ok(());
         }
     };
-    let thumbnail_size = match filesystem::save_post_thumbnail(&post_hash, thumbnail, ThumbnailCategory::Generated) {
+    let thumbnail_size = match filesystem::save_generated_thumbnail(&post_hash, thumbnail) {
         Ok(size) => size,
         Err(err) => {
             error!("Cannot save thumbnail for post {post_id}. Reason: {err}");

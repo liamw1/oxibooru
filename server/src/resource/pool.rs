@@ -1,4 +1,5 @@
 use crate::api::context::Context;
+use crate::content::hash::{Checksum, PostHash};
 use crate::model::enums::{MimeType, PostType};
 use crate::model::pool::{Pool, PoolName, PoolPost};
 use crate::resource;
@@ -167,7 +168,7 @@ fn get_names(conn: &mut PgConnection, pools: &[Pool]) -> QueryResult<Vec<Vec<Sma
 fn get_posts(conn: &mut PgConnection, ctx: &Context, pools: &[Pool]) -> QueryResult<Vec<Vec<MicroPost>>> {
     let mut pool_posts = PoolPost::belonging_to(pools)
         .inner_join(post::table)
-        .select((PoolPost::as_select(), post::type_, post::mime_type, post::custom_thumbnail_size))
+        .select((PoolPost::as_select(), post::type_, post::mime_type, post::checksum, post::custom_thumbnail_size))
         .order(pool_post::order)
         .into_boxed();
 
@@ -177,14 +178,15 @@ fn get_posts(conn: &mut PgConnection, ctx: &Context, pools: &[Pool]) -> QueryRes
     }
 
     Ok(pool_posts
-        .load::<(PoolPost, PostType, MimeType, i64)>(conn)?
+        .load::<(PoolPost, PostType, MimeType, Checksum, i64)>(conn)?
         .grouped_by(pools)
         .into_iter()
         .map(|posts_in_pool| {
             posts_in_pool
                 .into_iter()
-                .map(|(pool_post, type_, mime_type, custom_thumbnail_size)| {
-                    MicroPost::new(&ctx.config, pool_post.post_id, type_, mime_type, custom_thumbnail_size)
+                .map(|(pool_post, type_, mime_type, checksum, custom_thumbnail_size)| {
+                    let post_hash = PostHash::new(ctx, pool_post.post_id, checksum, Some(custom_thumbnail_size));
+                    MicroPost::new(&post_hash, type_, mime_type)
                 })
                 .collect()
         })

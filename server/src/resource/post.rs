@@ -172,10 +172,9 @@ pub struct MicroPost {
 }
 
 impl MicroPost {
-    pub fn new(config: &Config, id: i64, type_: PostType, mime_type: MimeType, custom_thumbnail_size: i64) -> Self {
-        let post_hash = PostHash::new(config, id, Some(custom_thumbnail_size));
+    pub fn new(post_hash: &PostHash, type_: PostType, mime_type: MimeType) -> Self {
         Self {
-            id,
+            id: post_hash.post_id(),
             type_,
             content_url: post_hash.content_url(mime_type),
             thumbnail_url: post_hash.thumbnail_url(),
@@ -362,8 +361,8 @@ impl PostInfo {
 
         let f = Batcher::new(fields, posts.len());
         let mut owners = f.exec(Field::User, || get_owners(conn, &ctx.config, &posts))?;
-        let Ok(mut content_urls) = f.exec(Field::ContentUrl, || get_content_urls(&ctx.config, &posts));
-        let Ok(mut thumbnail_urls) = f.exec(Field::ThumbnailUrl, || get_thumbnail_urls(&ctx.config, &posts));
+        let Ok(mut content_urls) = f.exec(Field::ContentUrl, || get_content_urls(ctx, &posts));
+        let Ok(mut thumbnail_urls) = f.exec(Field::ThumbnailUrl, || get_thumbnail_urls(ctx, &posts));
         let mut tags = f.exec(Field::Tags, || get_tags(conn, &posts))?;
         let mut comments = f.exec(Field::Comments, || get_comments(conn, ctx, &posts))?;
         let mut relations = f.exec(Field::Relations, || get_relations(conn, ctx, &posts))?;
@@ -421,7 +420,7 @@ impl PostInfo {
                 comments: comments.pop(),
                 pools: pools.pop(),
                 has_custom_thumbnail: fields[Field::HasCustomThumbnail].then(|| {
-                    PostHash::new(&ctx.config, post.id, Some(post.custom_thumbnail_size))
+                    PostHash::new(ctx, post.id, post.checksum, None)
                         .custom_thumbnail_path()
                         .exists()
                 }),
@@ -463,18 +462,20 @@ fn get_owners(conn: &mut PgConnection, config: &Config, posts: &[Post]) -> Query
 }
 
 #[allow(clippy::unnecessary_wraps)]
-fn get_content_urls(config: &Config, posts: &[Post]) -> Result<Vec<String>, !> {
+fn get_content_urls(ctx: &Context, posts: &[Post]) -> Result<Vec<String>, !> {
     Ok(posts
         .iter()
-        .map(|post| PostHash::new(config, post.id, Some(post.custom_thumbnail_size)).content_url(post.mime_type))
+        .map(|post| {
+            PostHash::new(ctx, post.id, post.checksum, Some(post.custom_thumbnail_size)).content_url(post.mime_type)
+        })
         .collect())
 }
 
 #[allow(clippy::unnecessary_wraps)]
-fn get_thumbnail_urls(config: &Config, posts: &[Post]) -> Result<Vec<String>, !> {
+fn get_thumbnail_urls(ctx: &Context, posts: &[Post]) -> Result<Vec<String>, !> {
     Ok(posts
         .iter()
-        .map(|post| PostHash::new(config, post.id, Some(post.custom_thumbnail_size)).thumbnail_url())
+        .map(|post| PostHash::new(ctx, post.id, post.checksum, Some(post.custom_thumbnail_size)).thumbnail_url())
         .collect())
 }
 
@@ -579,7 +580,7 @@ fn get_comments(conn: &mut PgConnection, ctx: &Context, posts: &[Post]) -> Query
 fn get_relations(conn: &mut PgConnection, ctx: &Context, posts: &[Post]) -> QueryResult<Vec<Vec<MicroPost>>> {
     let mut related_posts = PostRelation::belonging_to(posts)
         .inner_join(post::table.on(post::id.eq(post_relation::child_id)))
-        .select((PostRelation::as_select(), post::type_, post::mime_type, post::custom_thumbnail_size))
+        .select((PostRelation::as_select(), post::type_, post::mime_type, post::checksum, post::custom_thumbnail_size))
         .order(post_relation::child_id)
         .into_boxed();
 
@@ -589,14 +590,15 @@ fn get_relations(conn: &mut PgConnection, ctx: &Context, posts: &[Post]) -> Quer
     }
 
     Ok(related_posts
-        .load::<(PostRelation, PostType, MimeType, i64)>(conn)?
+        .load::<(PostRelation, PostType, MimeType, Checksum, i64)>(conn)?
         .grouped_by(posts)
         .into_iter()
         .map(|post_relations| {
             post_relations
                 .into_iter()
-                .map(|(relation, type_, mime_type, custom_thumbnail_size)| {
-                    MicroPost::new(&ctx.config, relation.child_id, type_, mime_type, custom_thumbnail_size)
+                .map(|(relation, type_, mime_type, checksum, custom_thumbnail_size)| {
+                    let post_hash = PostHash::new(ctx, relation.child_id, checksum, Some(custom_thumbnail_size));
+                    MicroPost::new(&post_hash, type_, mime_type)
                 })
                 .collect()
         })

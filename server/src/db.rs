@@ -155,8 +155,8 @@ pub fn run_server_migrations(
         return Ok(());
     }
 
-    // Update filenames if migrating primary keys to BIGINT
-    if migration_range.contains(&12) {
+    // Migrate to current filename format. This has to be done first because later steps expect it.
+    if migration_range.contains(&22) {
         admin::database::reset_filenames_impl(state)?;
     }
 
@@ -165,9 +165,8 @@ pub fn run_server_migrations(
         admin::database::reset_thumbnail_sizes_impl(state)?;
     }
 
-    // Migrate to new post storage structure and fix checksum bug
+    // Fix checksum bug
     if migration_range.contains(&21) {
-        admin::database::reset_filenames_impl(state)?;
         admin::post::recompute_checksums(state, &mut admin::mock_editor());
     }
 

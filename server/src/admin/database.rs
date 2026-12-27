@@ -1,6 +1,6 @@
 use crate::admin::{AdminResult, PRINT_INTERVAL, ProgressReporter};
 use crate::app::AppState;
-use crate::content::hash::PostHash;
+use crate::content::hash::{Checksum, PostHash};
 use crate::filesystem::Directory;
 use crate::model::enums::MimeType;
 use crate::schema::{
@@ -12,9 +12,9 @@ use crate::schema::{
 use crate::time::{DateTime, Timer};
 use crate::{admin, filesystem};
 use diesel::dsl::{count, max, sum};
-use diesel::{ExpressionMethods, NullableExpressionMethods, QueryDsl, RunQueryDsl};
+use diesel::{ExpressionMethods, NullableExpressionMethods, OptionalExtension, QueryDsl, RunQueryDsl};
 use std::ffi::OsStr;
-use tracing::{Level, error, warn};
+use tracing::{Level, debug, error, trace};
 use walkdir::WalkDir;
 
 /// Renames post files and thumbnails.
@@ -27,6 +27,8 @@ pub fn reset_filenames(state: &AppState) {
 
 pub fn reset_filenames_impl(state: &AppState) -> AdminResult<()> {
     let _timer = Timer::new("reset_filenames");
+    let mut conn = state.connection_pool.get_blocking()?;
+
     if state.config.path(Directory::GeneratedThumbnails).try_exists()? {
         let progress = ProgressReporter::new(Level::INFO, "Generated thumbnails renamed", PRINT_INTERVAL);
         for entry in WalkDir::new(state.config.path(Directory::GeneratedThumbnails)) {
@@ -43,7 +45,17 @@ pub fn reset_filenames_impl(state: &AppState) -> AdminResult<()> {
                 continue;
             };
 
-            let new_path = PostHash::new(&state.config, post_id, None).generated_thumbnail_path();
+            let Some(checksum): Option<Checksum> = post::table
+                .find(post_id)
+                .select(post::checksum)
+                .first(&mut conn)
+                .optional()?
+            else {
+                trace!("Orphaned generated thumbnail: {}", path.display());
+                continue; // Post was deleted, so its thumbnail doesn't need a valid name
+            };
+
+            let new_path = PostHash::new(state, post_id, checksum, None).generated_thumbnail_path();
             if path != new_path {
                 if let Err(err) = filesystem::move_file(path, &new_path) {
                     error!("Could not move {} to {}. Reason: {err}", path.display(), new_path.display());
@@ -68,7 +80,17 @@ pub fn reset_filenames_impl(state: &AppState) -> AdminResult<()> {
                 continue;
             };
 
-            let new_path = PostHash::new(&state.config, post_id, None).custom_thumbnail_path();
+            let Some(checksum): Option<Checksum> = post::table
+                .find(post_id)
+                .select(post::checksum)
+                .first(&mut conn)
+                .optional()?
+            else {
+                trace!("Orphaned custom thumbnail: {}", path.display());
+                continue; // Post was deleted, so its thumbnail doesn't need a valid name
+            };
+
+            let new_path = PostHash::new(state, post_id, checksum, None).custom_thumbnail_path();
             if path != new_path {
                 if let Err(err) = filesystem::move_file(path, &new_path) {
                     error!("Could not move {} to {}. Reason: {err}", path.display(), new_path.display());
@@ -77,9 +99,11 @@ pub fn reset_filenames_impl(state: &AppState) -> AdminResult<()> {
             }
         }
     }
-    if state.config.path(Directory::Posts).try_exists()? {
+
+    let posts_directory = state.config.path(Directory::Posts);
+    if posts_directory.try_exists()? {
         let progress = ProgressReporter::new(Level::INFO, "Posts renamed", PRINT_INTERVAL);
-        for entry in WalkDir::new(state.config.path(Directory::Posts)) {
+        for entry in WalkDir::new(&posts_directory) {
             admin::is_cancelled()?;
 
             let entry = entry?;
@@ -93,20 +117,24 @@ pub fn reset_filenames_impl(state: &AppState) -> AdminResult<()> {
                 continue;
             };
 
-            let new_path = if let Some(mime_type) = MimeType::from_path(path) {
-                PostHash::new(&state.config, post_id, None).content_path(mime_type)
-            } else {
-                if let Some(extension) = path.extension().map(OsStr::to_string_lossy) {
-                    warn!("Post {post_id} has unsupported file extension {extension}");
+            let Some((checksum, mime_type)): Option<(Checksum, MimeType)> = post::table
+                .find(post_id)
+                .select((post::checksum, post::mime_type))
+                .first(&mut conn)
+                .optional()?
+            else {
+                let relative_path = path.strip_prefix(&posts_directory).map_err(|err| err.to_string())?;
+                let new_path = state.config.path(Directory::DeletedPosts).join(relative_path);
+                if let Err(err) = filesystem::move_file(path, &new_path) {
+                    error!("Could not move {} to {}. Reason: {err}", path.display(), new_path.display());
                 } else {
-                    warn!("Post {post_id} has no file extension");
+                    debug!("Orphaned post content moved to {}", new_path.display());
                 }
-
-                let mut new_path = PostHash::new(&state.config, post_id, None).content_path(MimeType::Png);
-                new_path.set_extension(path.extension().unwrap_or(OsStr::new("")));
-                new_path
+                progress.increment();
+                continue;
             };
 
+            let new_path = PostHash::new(state, post_id, checksum, None).content_path(mime_type);
             if path != new_path {
                 if let Err(err) = filesystem::move_file(path, &new_path) {
                     error!("Could not move {} to {}. Reason: {err}", path.display(), new_path.display());

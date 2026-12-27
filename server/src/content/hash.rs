@@ -1,9 +1,10 @@
+use crate::app::AppState;
 use crate::config::Config;
 use crate::filesystem::Directory;
 use crate::model::enums::MimeType;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use blake3::{Hash, KEY_LEN};
+use blake3::{Hash, Hasher};
 use diesel::deserialize::FromSql;
 use diesel::expression::AsExpression;
 use diesel::pg::{Pg, PgValue};
@@ -20,11 +21,13 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use utoipa::ToSchema;
 
-/// Stores a `post_id` and cached post `hash`.
+pub const THUMBNAIL_EXTENSION: &str = "jpg";
+
+/// Stores a `post_id` and the cached `file_stem` of its content and generated thumbnail.
 pub struct PostHash<'a> {
+    state: &'a AppState,
     post_id: i64,
-    hash: String,
-    config: &'a Config,
+    file_stem: String,
     has_custom_thumbnail: Cell<Option<bool>>,
 }
 
@@ -33,56 +36,59 @@ impl<'a> PostHash<'a> {
     /// up the generation of thumbnail URLs, as it allows for quickly determining if the custom
     /// or generated thumbnail should be used. If this value is not known `thumbnail_url` will
     /// fall back to checking the filesystem.
-    pub fn new(config: &'a Config, post_id: i64, custom_thumbnail_size: Option<i64>) -> Self {
-        // This should probably be changed to `blake3::derive_key("Oxibooru content hash", secret.as_bytes())`,
-        // but changing it would be a significant breaking change. Maybe something to change for a 1.0 release. (TODO?)
-        let key: [u8; KEY_LEN] = std::array::from_fn(|i| config.content_secret.as_bytes().get(i).copied().unwrap_or(0));
-        let hash = blake3::keyed_hash(&key, &post_id.to_le_bytes());
+    pub fn new(state: &'a AppState, post_id: i64, checksum: Checksum, custom_thumbnail_size: Option<i64>) -> Self {
         Self {
-            hash: URL_SAFE_NO_PAD.encode(hash.as_bytes()),
+            state,
             post_id,
-            config,
+            file_stem: file_stem(state, post_id, checksum.as_ref()),
             has_custom_thumbnail: Cell::new(custom_thumbnail_size.map(|size| size > 0)),
         }
+    }
+
+    pub fn post_id(&self) -> i64 {
+        self.post_id
     }
 
     /// Returns URL to post content.
     pub fn content_url(&self, content_type: MimeType) -> String {
         const POSTS_DIRECTORY: Directory = Directory::Posts;
-        format!(
-            "{}/{POSTS_DIRECTORY}/{self}.{}",
-            self.config.data_url.trim_end_matches('/'),
-            content_type.extension()
-        )
+        let data_url = self.state.config.data_url.trim_end_matches('/');
+        format!("{data_url}/{POSTS_DIRECTORY}/{}.{}", self.file_stem, content_type.extension())
     }
 
     /// Returns URL to post thumbnail. Will be a generated thumbnail by default or
     /// a custom thumbnail if it exists.
     pub fn thumbnail_url(&self) -> String {
-        let thumbnail_folder = if self.has_custom_thumbnail() {
-            Directory::CustomThumbnails
+        let (thumbnail_folder, file_stem) = if self.has_custom_thumbnail() {
+            (Directory::CustomThumbnails, &custom_thumbnail_stem(self.state, self.post_id))
         } else {
-            Directory::GeneratedThumbnails
+            (Directory::GeneratedThumbnails, &self.file_stem)
         };
-        format!("{}/{thumbnail_folder}/{self}.{THUMBNAIL_EXTENSION}", self.config.data_url.trim_end_matches('/'))
+        let data_url = self.state.config.data_url.trim_end_matches('/');
+        format!("{data_url}/{thumbnail_folder}/{file_stem}.{THUMBNAIL_EXTENSION}")
     }
 
     /// Returns path to post content on disk.
     pub fn content_path(&self, content_type: MimeType) -> PathBuf {
-        let filename = format!("{self}.{}", content_type.extension());
-        self.config.path(Directory::Posts).join(filename)
+        let filename = format!("{}.{}", self.file_stem, content_type.extension());
+        self.state.config.path(Directory::Posts).join(filename)
+    }
+
+    pub fn deleted_content_path(&self, content_type: MimeType) -> PathBuf {
+        let filename = format!("{}.{}", self.file_stem, content_type.extension());
+        self.state.config.path(Directory::DeletedPosts).join(filename)
     }
 
     /// Returns path to generated post thumbnail on disk.
     pub fn generated_thumbnail_path(&self) -> PathBuf {
-        let filename = format!("{self}.{THUMBNAIL_EXTENSION}");
-        self.config.path(Directory::GeneratedThumbnails).join(filename)
+        let filename = format!("{}.{THUMBNAIL_EXTENSION}", self.file_stem);
+        self.state.config.path(Directory::GeneratedThumbnails).join(filename)
     }
 
     /// Returns path to custom post thumbnail on disk.
     pub fn custom_thumbnail_path(&self) -> PathBuf {
-        let filename = format!("{self}.{THUMBNAIL_EXTENSION}");
-        self.config.path(Directory::CustomThumbnails).join(filename)
+        let filename = format!("{}.{THUMBNAIL_EXTENSION}", custom_thumbnail_stem(self.state, self.post_id));
+        self.state.config.path(Directory::CustomThumbnails).join(filename)
     }
 
     fn has_custom_thumbnail(&self) -> bool {
@@ -92,14 +98,6 @@ impl<'a> PostHash<'a> {
             self.has_custom_thumbnail.replace(Some(custom_thumbnail_exists));
             custom_thumbnail_exists
         })
-    }
-}
-
-impl Display for PostHash<'_> {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        let outer_bucket = self.post_id / 1_000_000;
-        let inner_bucket = (self.post_id / 10_000) % 100;
-        write!(f, "{outer_bucket:06}/{inner_bucket:02}/{}_{}", self.post_id, self.hash)
     }
 }
 
@@ -225,4 +223,18 @@ pub fn compute_url_safe_hash(content: &[u8]) -> String {
     URL_SAFE_NO_PAD.encode(hash.as_bytes())
 }
 
-const THUMBNAIL_EXTENSION: &str = "jpg";
+fn custom_thumbnail_stem(state: &AppState, post_id: i64) -> String {
+    file_stem(state, post_id, &[])
+}
+
+fn file_stem(state: &AppState, post_id: i64, extra_hash_input: &[u8]) -> String {
+    let hash = Hasher::new_keyed(&state.content_key)
+        .update(&post_id.to_le_bytes())
+        .update(extra_hash_input)
+        .finalize();
+    let encoded_hash = URL_SAFE_NO_PAD.encode(hash.as_bytes());
+
+    let outer_bucket = post_id / 1_000_000;
+    let inner_bucket = (post_id / 10_000) % 100;
+    format!("{outer_bucket:06}/{inner_bucket:02}/{post_id}_{encoded_hash}")
+}

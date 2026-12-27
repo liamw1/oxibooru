@@ -2,7 +2,6 @@ use crate::api::error::{ApiError, ApiResult};
 use crate::config::Config;
 use crate::content::decode;
 use crate::content::hash::PostHash;
-use crate::content::thumbnail::ThumbnailCategory;
 use crate::content::upload::UploadToken;
 use crate::model::enums::MimeType;
 use axum::body::Bytes;
@@ -11,13 +10,11 @@ use image::error::ImageError;
 use image::{DynamicImage, ImageResult};
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
-use std::ffi::{OsStr, OsString};
 use std::io::ErrorKind;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::pin::pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use strum::{Display, IntoStaticStr};
 use tokio::fs::File;
@@ -26,13 +23,14 @@ use tokio::time::MissedTickBehavior;
 use tracing::warn;
 
 /// Represents important data directories.
-#[derive(Clone, Copy, Display, IntoStaticStr)]
+#[derive(Clone, Copy, PartialEq, Eq, Display, IntoStaticStr)]
 #[strum(serialize_all = "kebab-case")]
 pub enum Directory {
     Avatars,
-    Posts,
-    GeneratedThumbnails,
     CustomThumbnails,
+    DeletedPosts,
+    GeneratedThumbnails,
+    Posts,
     TemporaryUploads,
 }
 
@@ -120,22 +118,14 @@ pub fn delete_custom_avatar(config: &Config, lowercase_username: &str) -> std::i
     remove_if_exists(&custom_avatar_path)
 }
 
-/// Saves `post` `thumbnail` to disk. Can be custom or automatically generated.
-/// Returns size of the thumbnail in bytes.
-pub fn save_post_thumbnail(
-    post: &PostHash,
-    thumbnail: DynamicImage,
-    thumbnail_type: ThumbnailCategory,
-) -> ImageResult<i64> {
-    let thumbnail_path = match thumbnail_type {
-        ThumbnailCategory::Generated => post.generated_thumbnail_path(),
-        ThumbnailCategory::Custom => post.custom_thumbnail_path(),
-    };
-    remove_if_exists(&thumbnail_path)?;
-    std::fs::create_dir_all(thumbnail_path.parent().unwrap_or(Path::new("")))?;
+/// Saves generated `thumbnail` of `post` to disk. Returns size of the thumbnail in bytes.
+pub fn save_generated_thumbnail(post: &PostHash, thumbnail: DynamicImage) -> ImageResult<i64> {
+    save_post_thumbnail(&post.generated_thumbnail_path(), thumbnail)
+}
 
-    thumbnail.into_rgb8().save(&thumbnail_path)?;
-    file_size(&thumbnail_path).map_err(ImageError::from)
+/// Saves custom `thumbnail` of `post` to disk. Returns size of the thumbnail in bytes.
+pub fn save_custom_thumbnail(post: &PostHash, thumbnail: DynamicImage) -> ImageResult<i64> {
+    save_post_thumbnail(&post.custom_thumbnail_path(), thumbnail)
 }
 
 /// Delete custom thumbnail of `post` from disk.
@@ -143,47 +133,20 @@ pub fn delete_custom_thumbnail(post: &PostHash) -> std::io::Result<()> {
     remove_if_exists(&post.custom_thumbnail_path())
 }
 
-/// Deletes `post` content from disk.
-pub fn delete_content(post: &PostHash, mime_type: MimeType) -> std::io::Result<()> {
-    let content_path = post.content_path(mime_type);
-    remove_if_exists(&content_path)
-}
-
-/// Deletes `post` thumbnails and content from disk.
-pub fn delete_post(post: &PostHash, mime_type: MimeType) -> std::io::Result<()> {
+/// Deletes generated and custom thumbnails of `post` from disk.
+pub fn delete_thumbnails(post: &PostHash) -> std::io::Result<()> {
     remove_if_exists(&post.generated_thumbnail_path())?;
-    remove_if_exists(&post.custom_thumbnail_path())?;
-    delete_content(post, mime_type)
+    delete_custom_thumbnail(post)
 }
 
-/// Renames the contents and thumbnails of two posts as if they had swapped ids.
-pub fn swap_posts(
-    post_a: &PostHash,
-    mime_type_a: MimeType,
-    post_b: &PostHash,
-    mime_type_b: MimeType,
-) -> std::io::Result<()> {
-    // No special cases needed here because generated thumbnails always exists and their type is always .jpg
-    swap_files(&post_a.generated_thumbnail_path(), &post_b.generated_thumbnail_path())?;
-
-    // Handle the four distinct cases of custom thumbnails existing/not existing
-    let custom_thumbnail_path_a = post_a.custom_thumbnail_path();
-    let custom_thumbnail_path_b = post_b.custom_thumbnail_path();
-    match (custom_thumbnail_path_a.try_exists()?, custom_thumbnail_path_b.try_exists()?) {
-        (true, true) => swap_files(&custom_thumbnail_path_a, &custom_thumbnail_path_b)?,
-        (true, false) => move_file(&custom_thumbnail_path_a, &custom_thumbnail_path_b)?,
-        (false, true) => move_file(&custom_thumbnail_path_b, &custom_thumbnail_path_a)?,
-        (false, false) => (),
-    }
-
-    // Contents can have same MIME type or different MIME types
-    let old_image_path_a = post_a.content_path(mime_type_a);
-    let old_image_path_b = post_b.content_path(mime_type_b);
-    if mime_type_a == mime_type_b {
-        swap_files(&old_image_path_a, &old_image_path_b)
+pub fn delete_content(config: &Config, post: &PostHash, mime_type: MimeType) -> std::io::Result<()> {
+    let content_path = post.content_path(mime_type);
+    if config.delete_source_files {
+        remove_if_exists(&content_path)
+    } else if content_path.try_exists()? {
+        move_file(&content_path, &post.deleted_content_path(mime_type))
     } else {
-        move_file(&old_image_path_a, &post_b.content_path(mime_type_a))?;
-        move_file(&old_image_path_b, &post_a.content_path(mime_type_b))
+        Ok(())
     }
 }
 
@@ -209,6 +172,27 @@ pub fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+pub fn link_or_copy_file(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to.parent().unwrap_or(Path::new("")))?;
+    remove_if_exists(to)?;
+    // Not all file systems support hard links
+    if std::fs::hard_link(from, to).is_err() {
+        std::fs::copy(from, to)?;
+    }
+    Ok(())
+}
+
+/// Removes `file` if it exists.
+pub fn remove_if_exists(file: &Path) -> std::io::Result<()> {
+    if let Err(err) = std::fs::remove_file(file)
+        && err.kind() != std::io::ErrorKind::NotFound
+    {
+        Err(err)
+    } else {
+        Ok(())
+    }
+}
+
 /// Spawns an asynchronous task that periodically checks the temporary
 /// upload directory for stale file uploads and deletes them.
 pub fn spawn_temporary_uploads_cleanup_task(config: Arc<Config>) {
@@ -225,15 +209,12 @@ pub fn spawn_temporary_uploads_cleanup_task(config: Arc<Config>) {
     });
 }
 
-/// Removes `file` if it exists.
-fn remove_if_exists(file: &Path) -> std::io::Result<()> {
-    if let Err(err) = std::fs::remove_file(file)
-        && err.kind() != std::io::ErrorKind::NotFound
-    {
-        Err(err)
-    } else {
-        Ok(())
-    }
+fn save_post_thumbnail(path: &Path, thumbnail: DynamicImage) -> ImageResult<i64> {
+    remove_if_exists(path)?;
+    std::fs::create_dir_all(path.parent().unwrap_or(Path::new("")))?;
+
+    thumbnail.into_rgb8().save(path)?;
+    file_size(path).map_err(ImageError::from)
 }
 
 /// Removes any stale files in the temporary uploads directory that are contained within `uploads`.
@@ -294,23 +275,6 @@ fn remove_stale_uploads(config: &Config, uploads: &mut HashMap<PathBuf, u64>) {
 
     // Drop entries for files that no longer exist
     uploads.retain(|path, _| seen_files.contains(path));
-}
-
-/// Swaps the names of two files.
-fn swap_files(file_a: &Path, file_b: &Path) -> std::io::Result<()> {
-    // Monotonic counter to guarantee uniqueness across concurrent swaps
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-
-    let id = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let pid = std::process::id();
-    let prefix = OsString::from(format!(".swap-{pid}-{id}-"));
-    let file_a_name = file_a.file_name().unwrap_or(OsStr::new("post"));
-    let temp_name: OsString = [&prefix, file_a_name].into_iter().collect();
-
-    let temp_path = file_a.with_file_name(temp_name);
-    move_file(file_a, &temp_path)?;
-    move_file(file_b, file_a)?;
-    move_file(&temp_path, file_b)
 }
 
 /// Makes `path` readable to world. Used to avoid permissions issues on some systems.

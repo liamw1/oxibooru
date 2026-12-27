@@ -1,6 +1,5 @@
 use crate::api::context::Context;
 use crate::api::error::{self, ApiResult};
-use crate::config::Config;
 use crate::content::hash::PostHash;
 use crate::filesystem;
 use crate::model::comment::OrphanedComment;
@@ -145,15 +144,13 @@ pub fn set_notes(conn: &mut PgConnection, post_id: i64, notes: &[Note]) -> ApiRe
 /// these triggers only fire when inserting or deleting rows.
 pub fn merge(
     conn: &mut PgConnection,
-    config: &Config,
+    ctx: &Context,
     absorbed_post: &Post,
     merge_to_post: &Post,
     replace_content: bool,
 ) -> ApiResult<()> {
     let absorbed_id = absorbed_post.id;
     let merge_to_id = merge_to_post.id;
-    let absorbed_hash = PostHash::new(config, absorbed_id, Some(absorbed_post.custom_thumbnail_size));
-    let merge_to_hash = PostHash::new(config, merge_to_id, Some(merge_to_post.custom_thumbnail_size));
 
     // Merge relations
     let involved_relations: Vec<PostRelation> = post_relation::table
@@ -308,7 +305,15 @@ pub fn merge(
     diesel::delete(post::table.find(absorbed_id)).execute(conn)?;
 
     if replace_content {
-        filesystem::swap_posts(&absorbed_hash, absorbed_post.mime_type, &merge_to_hash, merge_to_post.mime_type)?;
+        // Existing files stay in place until the merge is committed, after which
+        // they are handled by `clean_up_merged_files`.
+        let old_hash = PostHash::new(ctx, absorbed_id, absorbed_post.checksum, None);
+        let new_hash = PostHash::new(ctx, merge_to_id, absorbed_post.checksum, None);
+        filesystem::link_or_copy_file(
+            &old_hash.content_path(absorbed_post.mime_type),
+            &new_hash.content_path(absorbed_post.mime_type),
+        )?;
+        filesystem::link_or_copy_file(&old_hash.generated_thumbnail_path(), &new_hash.generated_thumbnail_path())?;
 
         // If replacing content, update metadata. This needs to be done after deletion because checksum has UNIQUE constraint
         diesel::update(post::table.find(merge_to_post.id))
@@ -328,14 +333,36 @@ pub fn merge(
             .execute(conn)?;
     }
 
-    if config.delete_source_files {
-        let deleted_content_type = if replace_content {
-            merge_to_post.mime_type
-        } else {
-            absorbed_post.mime_type
-        };
-        filesystem::delete_post(&absorbed_hash, deleted_content_type)?;
-    }
     last_edit_time(conn, merge_to_id)?;
     Ok(())
+}
+
+pub fn clean_up_merged_files(
+    ctx: &Context,
+    absorbed_post: &Post,
+    merge_to_post: &Post,
+    replace_content: bool,
+) -> std::io::Result<()> {
+    let absorbed_hash = PostHash::new(ctx, absorbed_post.id, absorbed_post.checksum, None);
+    let merge_to_hash = PostHash::new(ctx, merge_to_post.id, merge_to_post.checksum, None);
+
+    let (unused_hash, unused_mime_type) = if replace_content {
+        // Cleanup old thumbnails
+        let custom_thumbnail_path = absorbed_hash.custom_thumbnail_path();
+        if custom_thumbnail_path.try_exists()? {
+            filesystem::move_file(&custom_thumbnail_path, &merge_to_hash.custom_thumbnail_path())?;
+        } else {
+            filesystem::delete_custom_thumbnail(&merge_to_hash)?;
+        }
+        filesystem::remove_if_exists(&merge_to_hash.generated_thumbnail_path())?;
+
+        // This content was already linked to the surviving post in `merge`, so only the old name is removed
+        filesystem::remove_if_exists(&absorbed_hash.content_path(absorbed_post.mime_type))?;
+        (&merge_to_hash, merge_to_post.mime_type)
+    } else {
+        (&absorbed_hash, absorbed_post.mime_type)
+    };
+
+    filesystem::delete_thumbnails(&absorbed_hash)?;
+    filesystem::delete_content(&ctx.config, unused_hash, unused_mime_type)
 }

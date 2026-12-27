@@ -5,7 +5,7 @@ use crate::app::AppState;
 use crate::config::Action;
 use crate::content::hash::PostHash;
 use crate::content::signature::SignatureCache;
-use crate::content::thumbnail::{ThumbnailCategory, ThumbnailType};
+use crate::content::thumbnail::ThumbnailType;
 use crate::content::upload::{PartName, UploadToken};
 use crate::content::{Content, signature, upload};
 use crate::extract::{
@@ -33,7 +33,7 @@ use diesel::{
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 use tokio::sync::Mutex as AsyncMutex;
-use tracing::info;
+use tracing::{info, warn};
 use url::Url;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
@@ -623,7 +623,7 @@ pub async fn merge(
         return Err(ApiError::SelfMerge(ResourceType::Post));
     }
 
-    tagging_update(&ctx, true, move |conn, ctx| {
+    let (absorbed_post, merge_to_post) = tagging_update(&ctx, true, move |conn, ctx| {
         let absorbed_post: Post = post::table
             .find(absorbed_id)
             .first(conn)
@@ -639,11 +639,14 @@ pub async fn merge(
         api::verify_version(absorbed_post.last_edit_time, body.post_info.remove_version)?;
         api::verify_version(merge_to_post.last_edit_time, body.post_info.merge_to_version)?;
 
-        update::post::merge(conn, &ctx.config, &absorbed_post, &merge_to_post, body.replace_content)?;
+        update::post::merge(conn, ctx, &absorbed_post, &merge_to_post, body.replace_content)?;
         snapshot::post::merge_snapshot(conn, ctx.client, absorbed_id, merge_to_id)?;
-        Ok(())
+        Ok((absorbed_post, merge_to_post))
     })
     .await?;
+    if let Err(err) = update::post::clean_up_merged_files(&ctx, &absorbed_post, &merge_to_post, body.replace_content) {
+        warn!("Failed to clean up files after merging post {absorbed_id} to post {merge_to_id}. Reason: {err}");
+    }
     ctx.transaction(move |conn, ctx| PostInfo::new_from_id(conn, ctx, body.post_info.merge_to, params.fields))
         .await
         .map(Json)
@@ -874,7 +877,7 @@ pub async fn delete(
         _lock = ANTI_DEADLOCK_MUTEX.lock().await;
     }
 
-    let (mime_type, custom_thumbnail_size) = ctx
+    let (checksum, mime_type, custom_thumbnail_size) = ctx
         .transaction(move |conn, ctx| {
             verify_visibility(conn, ctx, post_id)?;
 
@@ -885,19 +888,20 @@ pub async fn delete(
                 .ok_or(ApiError::NotFound(ResourceType::Post))?;
             api::verify_version(post.last_edit_time, *client_version)?;
 
+            let checksum = post.checksum;
             let mime_type = post.mime_type;
             let custom_thumbnail_size = post.custom_thumbnail_size;
             let post_data = SnapshotData::retrieve(conn, post)?;
             snapshot::post::deletion_snapshot(conn, ctx.client, post_id, post_data)?;
 
             diesel::delete(post::table.find(post_id)).execute(conn)?;
-            Ok::<_, ApiError>((mime_type, custom_thumbnail_size))
+            Ok::<_, ApiError>((checksum, mime_type, custom_thumbnail_size))
         })
         .await?;
-    if ctx.config.delete_source_files {
-        let post_hash = PostHash::new(&ctx.config, post_id, Some(custom_thumbnail_size));
-        filesystem::delete_post(&post_hash, mime_type)?;
-    }
+
+    let post_hash = PostHash::new(&ctx, post_id, checksum, Some(custom_thumbnail_size));
+    filesystem::delete_thumbnails(&post_hash)?;
+    filesystem::delete_content(&ctx.config, &post_hash, mime_type)?;
     Ok(Json(()))
 }
 
@@ -1087,7 +1091,7 @@ async fn create_impl(ctx: Context, params: ResourceParams<Field>, body: PostCrea
         .get_result(conn)
         .optional()?
         .ok_or(ApiError::AlreadyExists(ResourceProperty::PostContent))?;
-        let post_hash = PostHash::new(&ctx.config, post.id, Some(post.custom_thumbnail_size));
+        let post_hash = PostHash::new(ctx, post.id, post.checksum, Some(post.custom_thumbnail_size));
 
         // Add tags, relations, and notes
         update::post::set_tags(conn, post.id, &tag_ids)?;
@@ -1104,18 +1108,17 @@ async fn create_impl(ctx: Context, params: ResourceParams<Field>, body: PostCrea
 
         // Move content to permanent location
         let temp_path = content_properties.token.path(&ctx.config);
-        filesystem::move_file(&temp_path, &post_hash.content_path(content_properties.mime_type))?;
+        filesystem::move_file(&temp_path, &post_hash.content_path(post.mime_type))?;
 
         // Create thumbnails
         if let Some(thumbnail) = custom_thumbnail {
             ctx.verify_privilege(Action::PostEditThumbnail)?;
-            let thumbnail_size = filesystem::save_post_thumbnail(&post_hash, thumbnail, ThumbnailCategory::Custom)?;
+            let thumbnail_size = filesystem::save_custom_thumbnail(&post_hash, thumbnail)?;
             diesel::update(post::table.find(post.id))
                 .set(post::custom_thumbnail_size.eq(thumbnail_size))
                 .execute(conn)?;
         }
-        let thumbnail_size =
-            filesystem::save_post_thumbnail(&post_hash, content_properties.thumbnail, ThumbnailCategory::Generated)?;
+        let thumbnail_size = filesystem::save_generated_thumbnail(&post_hash, content_properties.thumbnail)?;
         diesel::update(post::table.find(post.id))
             .set(post::generated_thumbnail_size.eq(thumbnail_size))
             .execute(conn)?;
@@ -1156,7 +1159,7 @@ async fn update_impl(
         Some(content) => Some(content.thumbnail(ctx.clone(), ThumbnailType::Post).await?),
         None => None,
     };
-    tagging_update(&ctx, body.tags.is_some(), move |conn, ctx| {
+    let replaced_content = tagging_update(&ctx, body.tags.is_some(), move |conn, ctx| {
         verify_visibility(conn, ctx, post_id)?;
 
         let old_post: Post = post::table
@@ -1164,10 +1167,12 @@ async fn update_impl(
             .first(conn)
             .optional()?
             .ok_or(ApiError::NotFound(ResourceType::Post))?;
-        let old_mime_type = old_post.mime_type;
         api::verify_version(old_post.last_edit_time, body.version)?;
 
-        let post_hash = PostHash::new(&ctx.config, post_id, Some(old_post.custom_thumbnail_size));
+        let old_checksum = old_post.checksum;
+        let old_mime_type = old_post.mime_type;
+        let old_hash = PostHash::new(ctx, post_id, old_checksum, Some(old_post.custom_thumbnail_size));
+        let mut replaced_content = None;
 
         let mut new_post = old_post.clone();
         let old_snapshot_data = SnapshotData::retrieve(conn, old_post)?;
@@ -1259,36 +1264,43 @@ async fn update_impl(
             diesel::delete(post_signature::table.find(post_id)).execute(conn)?;
             new_post_signature.insert_into(post_signature::table).execute(conn)?;
 
-            // Replace content
             let temp_path = content_properties.token.path(&ctx.config);
-            filesystem::delete_content(&post_hash, old_mime_type)?;
-            filesystem::move_file(&temp_path, &post_hash.content_path(content_properties.mime_type))?;
+            let new_hash = PostHash::new(ctx, post_id, new_post.checksum, Some(new_post.custom_thumbnail_size));
+            filesystem::move_file(&temp_path, &new_hash.content_path(new_post.mime_type))?;
+            new_post.generated_thumbnail_size =
+                filesystem::save_generated_thumbnail(&new_hash, content_properties.thumbnail)?;
 
-            // Replace generated thumbnail
-            new_post.generated_thumbnail_size = filesystem::save_post_thumbnail(
-                &post_hash,
-                content_properties.thumbnail,
-                ThumbnailCategory::Generated,
-            )?;
+            // Old files are only deleted after the transaction commits.
+            if new_post.checksum != old_checksum {
+                replaced_content = Some((old_checksum, old_mime_type));
+            }
         }
         if let Some(thumbnail) = custom_thumbnail {
             ctx.verify_privilege(Action::PostEditThumbnail)?;
 
-            let thumbnail_size = filesystem::save_post_thumbnail(&post_hash, thumbnail, ThumbnailCategory::Custom)?;
-            new_post.custom_thumbnail_size = thumbnail_size;
+            new_post.custom_thumbnail_size = filesystem::save_custom_thumbnail(&old_hash, thumbnail)?;
         } else if remove_custom_thumbnail {
             ctx.verify_privilege(Action::PostEditThumbnail)?;
 
-            filesystem::delete_custom_thumbnail(&post_hash)?;
+            filesystem::delete_custom_thumbnail(&old_hash)?;
             new_post.custom_thumbnail_size = 0;
         }
 
         new_post.last_edit_time = DateTime::now();
         let _: Post = error::map_unique_violation(new_post.save_changes(conn), ResourceProperty::PostContent)?;
         snapshot::post::modification_snapshot(conn, ctx.client, post_id, old_snapshot_data, new_snapshot_data)?;
-        Ok(())
+        Ok(replaced_content)
     })
     .await?;
+    if let Some((checksum, mime_type)) = replaced_content {
+        let replaced_hash = PostHash::new(&ctx, post_id, checksum, None);
+        if let Err(err) = filesystem::remove_if_exists(&replaced_hash.generated_thumbnail_path()) {
+            warn!("Failed to delete replaced thumbnail of post {post_id}. Reason: {err}");
+        }
+        if let Err(err) = filesystem::delete_content(&ctx.config, &replaced_hash, mime_type) {
+            warn!("Failed to delete replaced content of post {post_id}. Reason: {err}");
+        }
+    }
     ctx.transaction(move |conn, ctx| PostInfo::new_from_id(conn, ctx, post_id, params.fields))
         .await
         .map(Json)
@@ -1297,9 +1309,8 @@ async fn update_impl(
 #[cfg(test)]
 mod test {
     use crate::api::error::ApiResult;
-    use crate::content::hash::PostHash;
-    use crate::filesystem::{self, Directory};
-    use crate::model::enums::{MimeType, ResourceType, UserRank};
+    use crate::filesystem;
+    use crate::model::enums::{ResourceType, UserRank};
     use crate::model::post::Post;
     use crate::schema::{post, post_feature, post_statistics, tag, tag_name, user, user_statistics};
     use crate::search::post::Token;
@@ -1308,12 +1319,20 @@ mod test {
     use diesel::dsl::exists;
     use diesel::{ExpressionMethods, PgConnection, QueryDsl, QueryResult, RunQueryDsl, SelectableHelper};
     use serial_test::{parallel, serial};
+    use std::path::PathBuf;
     use strum::IntoEnumIterator;
 
     // Exclude fields that involve creation_time or last_edit_time
     const FIELDS: &str = "&fields=id,user,fileSize,canvasWidth,canvasHeight,safety,type,mimeType,checksum,checksumMd5,\
     flags,source,description,contentUrl,thumbnailUrl,tags,relations,pools,notes,score,ownScore,ownFavorite,tagCount,commentCount,\
     relationCount,noteCount,favoriteCount,featureCount,favoritedBy,hasCustomThumbnail";
+
+    fn create_custom_thumbnail(conn: &mut PgConnection, post_id: i64) -> ApiResult<PathBuf> {
+        let path = get_file_paths(conn, post_id)?.custom_thumbnail;
+        std::fs::create_dir_all(path.parent().unwrap())?;
+        std::fs::copy(media_path("1_pixel.png"), &path)?;
+        Ok(path)
+    }
 
     #[tokio::test]
     #[parallel]
@@ -1425,14 +1444,17 @@ mod test {
         simulate_upload("1_pixel.png", "cool_post.png")?;
         verify_response(&format!("POST /posts/?{FIELDS}"), "post/create/typical").await?;
 
-        let state = get_state();
-        let post_path = state.config.path(Directory::Posts);
-        let thumbnail_path = state.config.path(Directory::GeneratedThumbnails);
-
-        assert!(post_path.exists());
-        assert!(thumbnail_path.exists());
+        let mut conn = get_connection()?;
+        let paths = get_file_paths(&mut conn, 6)?;
+        let custom_thumbnail_path = create_custom_thumbnail(&mut conn, 6)?;
+        assert!(paths.content.exists());
+        assert!(paths.generated_thumbnail.exists());
 
         verify_response("DELETE /post/6", "post/delete/typical").await?;
+        assert!(!paths.content.exists());
+        assert!(!paths.deleted_content.exists());
+        assert!(!paths.generated_thumbnail.exists());
+        assert!(!custom_thumbnail_path.exists());
 
         simulate_upload("1_pixel.png", "cool_post.png")?;
         verify_response(&format!("POST /posts/?{FIELDS}"), "post/create/anonymous").await?;
@@ -1440,6 +1462,14 @@ mod test {
         simulate_upload("1_pixel.png", "duplicate.png")?;
         verify_response("POST /posts", "post/create/duplicate").await?;
         verify_response("PUT /post/1", "post/edit/duplicate").await?;
+
+        let paths = get_file_paths(&mut conn, 7)?;
+        let custom_thumbnail_path = create_custom_thumbnail(&mut conn, 7)?;
+        verify_response("DELETE /post/7", "post/delete/keep_source_files").await?;
+        assert!(!paths.content.exists());
+        assert!(paths.deleted_content.exists());
+        assert!(!paths.generated_thumbnail.exists());
+        assert!(!custom_thumbnail_path.exists());
 
         reset_database();
         Ok(())
@@ -1459,11 +1489,27 @@ mod test {
 
         let mut conn = get_connection()?;
         let post = get_post(&mut conn)?;
+        let absorbed_paths = get_file_paths(&mut conn, REMOVE_ID)?;
+        let absorbed_content = std::fs::read(&absorbed_paths.content)?;
+        let absorbed_thumbnail = std::fs::read(&absorbed_paths.generated_thumbnail)?;
+        let replaced_paths = get_file_paths(&mut conn, MERGE_TO_ID)?;
+        let replaced_custom_thumbnail_path = create_custom_thumbnail(&mut conn, MERGE_TO_ID)?;
 
         verify_response(&format!("POST /post-merge/?{FIELDS}"), "post/merge/typical").await?;
 
         let has_post: bool = diesel::select(exists(post::table.find(REMOVE_ID))).first(&mut conn)?;
         assert!(!has_post);
+
+        let merged_paths = get_file_paths(&mut conn, MERGE_TO_ID)?;
+        assert_eq!(std::fs::read(merged_paths.content)?, absorbed_content);
+        assert_eq!(std::fs::read(merged_paths.generated_thumbnail)?, absorbed_thumbnail);
+        assert!(!absorbed_paths.content.exists());
+        assert!(!absorbed_paths.generated_thumbnail.exists());
+        assert!(!replaced_paths.content.exists());
+        assert!(!replaced_paths.generated_thumbnail.exists());
+        assert!(!replaced_custom_thumbnail_path.exists());
+        assert!(!absorbed_paths.deleted_content.exists());
+        assert!(!replaced_paths.deleted_content.exists());
 
         let new_post = get_post(&mut conn)?;
         assert_eq!(new_post.user_id, post.user_id);
@@ -1480,6 +1526,51 @@ mod test {
         assert_eq!(new_post.description, post.description);
         assert_eq!(new_post.creation_time, post.creation_time);
         assert!(new_post.last_edit_time > post.last_edit_time);
+
+        reset_database();
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn merge_unused_files() -> ApiResult<()> {
+        const MERGE_TO_ID: i64 = 1;
+        let mut conn = get_connection()?;
+
+        // Without replacing content, only the content of the absorbed post becomes unused
+        let absorbed_paths = get_file_paths(&mut conn, 3)?;
+        let absorbed_custom_thumbnail_path = create_custom_thumbnail(&mut conn, 3)?;
+        let kept_paths = get_file_paths(&mut conn, 4)?;
+        verify_response("POST /post-merge/?fields=id,hasCustomThumbnail", "post/merge/without_replacing").await?;
+        assert!(!absorbed_paths.content.exists());
+        assert!(absorbed_paths.deleted_content.exists());
+        assert!(!absorbed_paths.generated_thumbnail.exists());
+        assert!(!absorbed_custom_thumbnail_path.exists());
+        assert_eq!(get_file_paths(&mut conn, 4)?, kept_paths);
+        assert!(kept_paths.content.exists());
+        assert!(kept_paths.generated_thumbnail.exists());
+
+        // Custom thumbnails should follow the content they were made for
+        let absorbed_paths = get_file_paths(&mut conn, 4)?;
+        let replaced_paths = get_file_paths(&mut conn, MERGE_TO_ID)?;
+        let absorbed_custom_thumbnail_path = create_custom_thumbnail(&mut conn, 4)?;
+        verify_response("POST /post-merge/?fields=id,hasCustomThumbnail", "post/merge/custom_thumbnail").await?;
+        assert!(!absorbed_custom_thumbnail_path.exists());
+
+        // Only the replaced content should be kept when source files aren't deleted
+        assert!(!replaced_paths.content.exists());
+        assert!(replaced_paths.deleted_content.exists());
+        assert!(!absorbed_paths.content.exists());
+        assert!(!absorbed_paths.deleted_content.exists());
+
+        // If both posts have a custom thumbnail, the one from the absorbed post should be used
+        let replaced_custom_thumbnail_path = create_custom_thumbnail(&mut conn, MERGE_TO_ID)?;
+        let absorbed_custom_thumbnail_path = create_custom_thumbnail(&mut conn, 5)?;
+        std::fs::write(&absorbed_custom_thumbnail_path, "absorbed thumbnail")?;
+        verify_response("POST /post-merge/?fields=id,hasCustomThumbnail", "post/merge/both_custom_thumbnails").await?;
+        assert!(!absorbed_custom_thumbnail_path.exists());
+        assert_eq!(std::fs::read(&replaced_custom_thumbnail_path)?, b"absorbed thumbnail");
+
         reset_database();
         Ok(())
     }
@@ -1626,35 +1717,70 @@ mod test {
     async fn update_content() -> ApiResult<()> {
         const POST_ID: i64 = 2;
         const OTHER_POST_ID: i64 = 1;
-        let state = get_state();
 
-        let post_hash = PostHash::new(&state.config, POST_ID, None);
-        let old_content_path = post_hash.content_path(MimeType::Gif);
-        assert!(old_content_path.exists());
+        let mut conn = get_connection()?;
+        let old_paths = get_file_paths(&mut conn, POST_ID)?;
+        assert!(old_paths.content.exists());
+        assert!(old_paths.generated_thumbnail.exists());
 
-        simulate_upload("png.png", "new_content.png")?;
-        simulate_upload("1_pixel.png", "new_thumbnail.png")?;
-        verify_response(
-            &format!("PUT /post/{POST_ID}/?fields=type,mimeType,fileSize,canvasWidth,canvasHeight,hasCustomThumbnail"),
-            "post/edit/content",
-        )
-        .await?;
-        assert!(!old_content_path.exists());
-        assert_eq!(std::fs::read(post_hash.content_path(MimeType::Png))?, std::fs::read(media_path("png.png"))?);
+        // Second iteration replaces content with itself, which shouldn't delete it
+        for _ in 0..2 {
+            simulate_upload("png.png", "new_content.png")?;
+            simulate_upload("1_pixel.png", "new_thumbnail.png")?;
+            verify_response(
+                &format!(
+                    "PUT /post/{POST_ID}/?fields=type,mimeType,fileSize,canvasWidth,canvasHeight,hasCustomThumbnail"
+                ),
+                "post/edit/content",
+            )
+            .await?;
+            assert!(!old_paths.content.exists());
+            assert!(!old_paths.generated_thumbnail.exists());
+            assert!(old_paths.deleted_content.exists());
+            let new_paths = get_file_paths(&mut conn, POST_ID)?;
+            assert_eq!(std::fs::read(&new_paths.content)?, std::fs::read(media_path("png.png"))?);
+            assert!(new_paths.generated_thumbnail.exists());
+            assert!(!new_paths.deleted_content.exists());
+        }
 
         let (generated_thumbnail_size, custom_thumbnail_size): (i64, i64) = post::table
             .find(POST_ID)
             .select((post::generated_thumbnail_size, post::custom_thumbnail_size))
-            .first(&mut get_connection()?)?;
-        assert_eq!(generated_thumbnail_size, filesystem::file_size(&post_hash.generated_thumbnail_path())?);
-        assert_eq!(custom_thumbnail_size, filesystem::file_size(&post_hash.custom_thumbnail_path())?);
+            .first(&mut conn)?;
+        let paths = get_file_paths(&mut conn, POST_ID)?;
+        assert_eq!(generated_thumbnail_size, filesystem::file_size(&paths.generated_thumbnail)?);
+        assert_eq!(custom_thumbnail_size, filesystem::file_size(&paths.custom_thumbnail)?);
 
         // Rejected content shouldn't replace the original
-        let original_path = PostHash::new(&state.config, OTHER_POST_ID, None).content_path(MimeType::Jpeg);
-        assert!(original_path.exists());
+        let original_paths = get_file_paths(&mut conn, OTHER_POST_ID)?;
+        let original_content = std::fs::read(&original_paths.content)?;
+        let original_thumbnail = std::fs::read(&original_paths.generated_thumbnail)?;
         simulate_upload("png.png", "duplicate.png")?;
         verify_response(&format!("PUT /post/{OTHER_POST_ID}"), "post/edit/duplicate").await?;
-        assert!(original_path.exists());
+        assert_eq!(get_file_paths(&mut conn, OTHER_POST_ID)?, original_paths);
+        assert_eq!(std::fs::read(&original_paths.content)?, original_content);
+        assert_eq!(std::fs::read(&original_paths.generated_thumbnail)?, original_thumbnail);
+
+        // Neither should content that was accepted before the rest of the edit failed
+        simulate_upload("gradient.png", "rolled_back_content.png")?;
+        simulate_upload("1_pixel.png", "rolled_back_thumbnail.png")?;
+        verify_response_with_user(
+            UserRank::Moderator,
+            &format!("PUT /post/{OTHER_POST_ID}"),
+            "post/edit/content_rolled_back",
+        )
+        .await?;
+        assert_eq!(get_file_paths(&mut conn, OTHER_POST_ID)?, original_paths);
+        assert_eq!(std::fs::read(&original_paths.content)?, original_content);
+        assert_eq!(std::fs::read(&original_paths.generated_thumbnail)?, original_thumbnail);
+
+        // Replaced content shouldn't be kept when deleting source files
+        simulate_upload("monochrome.png", "replacement.png")?;
+        verify_response(&format!("PUT /post/{OTHER_POST_ID}/?fields=id"), "post/edit/content_deleted").await?;
+        assert_ne!(get_file_paths(&mut conn, OTHER_POST_ID)?, original_paths);
+        assert!(!original_paths.content.exists());
+        assert!(!original_paths.generated_thumbnail.exists());
+        assert!(!original_paths.deleted_content.exists());
 
         reset_database();
         Ok(())

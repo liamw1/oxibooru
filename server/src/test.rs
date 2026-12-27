@@ -47,6 +47,14 @@ pub const TEST_PASSWORD: &str = "test_password";
 pub const TEST_SALT: &str = "test_salt";
 pub const TEST_HASH: &str = "$argon2id$v=19$m=19456,t=2,p=1$dGVzdF9zYWx0$voqGcDZhS6JWiMJy9q12zBgrC6OTBKa9dL8k0O8gD4M";
 
+#[derive(Debug, PartialEq, Eq)]
+pub struct FilePaths {
+    pub content: PathBuf,
+    pub deleted_content: PathBuf,
+    pub generated_thumbnail: PathBuf,
+    pub custom_thumbnail: PathBuf,
+}
+
 pub fn test_token(username: &str) -> String {
     format!("{username}_token")
 }
@@ -88,6 +96,21 @@ pub fn reset_sequence(table: ResourceType) -> ApiResult<()> {
     let mut conn = get_connection()?;
     diesel::sql_query(query).execute(&mut conn)?;
     Ok(())
+}
+
+pub fn get_file_paths(conn: &mut PgConnection, post_id: i64) -> QueryResult<FilePaths> {
+    let (checksum, mime_type) = post::table
+        .find(post_id)
+        .select((post::checksum, post::mime_type))
+        .first(conn)?;
+    let state = get_state();
+    let post_hash = PostHash::new(&state, post_id, checksum, None);
+    Ok(FilePaths {
+        content: post_hash.content_path(mime_type),
+        deleted_content: post_hash.deleted_content_path(mime_type),
+        generated_thumbnail: post_hash.generated_thumbnail_path(),
+        custom_thumbnail: post_hash.custom_thumbnail_path(),
+    })
 }
 
 /// Returns path to test media.
@@ -472,11 +495,12 @@ fn recreate_database() -> AdminResult<AppState> {
     let test_connection_pool = db::create_test_connection_pool(&test_url);
     db::run_database_migrations(&test_connection_pool).expect("Must be able to run test migrations");
 
-    let mut conn = test_connection_pool.get_blocking()?;
-    populate_database(&mut conn, &test_config)?;
-
     let downloader = download::create_client(&test_config).expect("Must be able to create downloader client");
-    Ok(AppState::new(downloader, test_connection_pool, env, Arc::new(test_config)))
+    let state = AppState::new(downloader, test_connection_pool, env, Arc::new(test_config));
+
+    let mut conn = state.connection_pool.get_blocking()?;
+    populate_database(&mut conn, &state)?;
+    Ok(state)
 }
 
 const fn new_user(name: &'static str, email: Option<&'static str>, rank: UserRank) -> NewUser<'static> {
@@ -581,16 +605,16 @@ fn create_pools(conn: &mut PgConnection) -> QueryResult<()> {
     Ok(())
 }
 
-fn create_posts(conn: &mut PgConnection, config: &Config) -> AdminResult<()> {
+fn create_posts(conn: &mut PgConnection, state: &AppState) -> AdminResult<()> {
     for new_post in POSTS {
-        let (post_id, mime_type, source, custom_thumbnail_size): (_, _, String, _) = new_post
+        let (post_id, mime_type, checksum, source, custom_thumbnail_size): (_, _, _, String, _) = new_post
             .insert_into(post::table)
-            .returning((post::id, post::mime_type, post::source, post::custom_thumbnail_size))
+            .returning((post::id, post::mime_type, post::checksum, post::source, post::custom_thumbnail_size))
             .get_result(conn)?;
 
         // Simulate uploads
         let image_path = media_path("1_pixel.png");
-        let image = decode::representative_image(config, &image_path, MimeType::Png).unwrap();
+        let image = decode::representative_image(&state.config, &image_path, MimeType::Png).unwrap();
         let signature = signature::compute(&image);
         let words = signature::generate_indexes(&signature);
 
@@ -603,7 +627,7 @@ fn create_posts(conn: &mut PgConnection, config: &Config) -> AdminResult<()> {
             .values(post_signature)
             .execute(conn)?;
 
-        let post_hash = PostHash::new(config, post_id, Some(custom_thumbnail_size));
+        let post_hash = PostHash::new(state, post_id, checksum, Some(custom_thumbnail_size));
 
         let content_path = post_hash.content_path(mime_type);
         std::fs::create_dir_all(content_path.parent().unwrap_or(Path::new("")))?;
@@ -616,7 +640,7 @@ fn create_posts(conn: &mut PgConnection, config: &Config) -> AdminResult<()> {
     Ok(())
 }
 
-fn populate_database(conn: &mut PgConnection, config: &Config) -> AdminResult<()> {
+fn populate_database(conn: &mut PgConnection, state: &AppState) -> AdminResult<()> {
     // Create users
     USERS.insert_into(user::table).execute(conn)?;
     create_test_sessions(conn)?;
@@ -626,7 +650,7 @@ fn populate_database(conn: &mut PgConnection, config: &Config) -> AdminResult<()
     create_tags(conn)?;
     create_pool_categories(conn)?;
     create_pools(conn)?;
-    create_posts(conn, config)?;
+    create_posts(conn, state)?;
 
     // Add relations
     let new_post_relations: Vec<_> = POST_RELATIONS

@@ -1,6 +1,6 @@
 # Used to salt the users' password hashes.
 password_secret = "change"
-# Used to generate filenames for static content (any bytes after the first 32 will be ignored).
+# Used to generate filenames for static content.
 content_secret = "change"
 
 # full url to the homepage of this szurubooru site, with no trailing slash.
@@ -14,7 +14,8 @@ data_dir = "/data"
 # containing a snapshot resource as JSON. See docs/API.md for details.
 webhooks = []
 
-# Delete thumbnails and source files on post delete.
+# Delete source files on post delete or content replacement.
+# If false, they are moved to the `deleted-posts` data folder instead.
 # Original functionality is false, to mitigate the impacts of admins going on unchecked post purges.
 delete_source_files = false
 
