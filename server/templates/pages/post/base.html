@@ -78,4 +78,11 @@
         {% include "partials/post/comments.html" %}
     </div>
 </div>
+
+{# Preloads neighboring posts #}
+{% for neighbor in next_post.iter().chain(prev_post) %}
+{% if matches!(neighbor.type_()?, PostType::Image | PostType::Animation) %}
+<img hidden alt="" fetchpriority="low" src="{{ neighbor.content_url()? }}">
+{% endif %}
+{% endfor %}
 {% endblock %}

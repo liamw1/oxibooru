@@ -103,6 +103,8 @@ const VIEW_FIELDS: [Field; 25] = [
     Field::FavoriteCount,
 ];
 
+const NEIGHBOR_FIELDS: [Field; 3] = [Field::Id, Field::Type, Field::ContentUrl];
+
 const SOCIAL_FIELDS: [Field; 5] = [
     Field::Id,
     Field::Score,
@@ -136,9 +138,9 @@ async fn get_neighbors_and_categories(
     ctx: Context,
     path: Path<i64>,
     params: &MainParams,
-    fields: Mask<Field>,
 ) -> ApiResult<(PostNeighbors, Vec<TagCategoryInfo>, Vec<PoolCategoryInfo>)> {
     let query = params.query.clone();
+    let fields = NEIGHBOR_FIELDS.into();
     let resource_params = Query(ResourceParams { query, fields });
 
     let neighbors_future = api::post::get_neighbors(ctx.to_api(), path, resource_params);
@@ -155,7 +157,7 @@ async fn get_posts_and_categories(
     fields: Mask<Field>,
 ) -> ApiResult<(PostInfo, PostNeighbors, Vec<TagCategoryInfo>, Vec<PoolCategoryInfo>)> {
     let post_future = get_post(ctx.clone(), path, params, fields);
-    let neighbors_and_categories_future = get_neighbors_and_categories(ctx, path, params, fields);
+    let neighbors_and_categories_future = get_neighbors_and_categories(ctx, path, params);
     try_join!(post_future, neighbors_and_categories_future)
         .map(|(post, (neighbors, tag_categories, pool_categories))| (post, neighbors, tag_categories, pool_categories))
 }
@@ -438,8 +440,7 @@ async fn edit_submit(
     if hx.full_page() {
         let saved_fields = [Field::Description, Field::Comments, Field::Notes].into();
         let saved_post_future = get_post(ctx.clone(), updated_form.path(), &params, saved_fields);
-        let neighbors_and_categories_future =
-            get_neighbors_and_categories(ctx.clone(), updated_form.path(), &params, fields);
+        let neighbors_and_categories_future = get_neighbors_and_categories(ctx.clone(), updated_form.path(), &params);
         let (saved_post, (neighbors, tag_categories, pool_categories)) =
             try_join!(saved_post_future, neighbors_and_categories_future)?;
         let page_info = PostPage {
