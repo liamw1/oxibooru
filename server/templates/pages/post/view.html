@@ -2,6 +2,8 @@
 
 {% block sidebar_content %}
 <div id="sidebar-content" class="readonly-sidebar">
+    {% include "partials/message.html" %}
+
     <article class="details">
         <section class="download">
             <a href="{{ post.content_url()? }}" download>

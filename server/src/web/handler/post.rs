@@ -224,22 +224,32 @@ struct ViewFragmentTemplate {
     ctx: Context,
     post: PostInfo,
     params: MainParams,
+    message: Message,
     oob_swap_notes: bool,
 }
 
-async fn view(ctx: Context, path: Path<i64>, Query(params): Query<MainParams>, hx: HxRequest) -> WebResult<Html> {
+async fn view(
+    ctx: Context,
+    path: Path<i64>,
+    Query(params): Query<MainParams>,
+    hx: HxRequest,
+    jar: CookieJar,
+) -> WebResult<Response> {
+    let (jar, message) = web::redirect_message(jar);
     if hx.full_page() {
-        let page_info = PostPage::new(ctx, path, params, Mode::View).await?;
-        ViewTemplate(page_info).into_html()
+        let mut page_info = PostPage::new(ctx, path, params, Mode::View).await?;
+        page_info.message = message;
+        ViewTemplate(page_info).into_response_with_jar(jar)
     } else {
         let post = get_post(ctx.clone(), path, &params, VIEW_FIELDS.into()).await?;
         ViewFragmentTemplate {
             ctx,
             post,
             params,
+            message,
             oob_swap_notes: true,
         }
-        .into_html()
+        .into_response_with_jar(jar)
     }
 }
 
