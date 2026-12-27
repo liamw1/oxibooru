@@ -254,16 +254,7 @@
                             hx-vals='{"operation": "upload"}'>
                         <label class="file-dropper" for="post-edit-content" role="button">
                             {% if let Some(token) = post.content_token %}
-                            {% match Preview::from(token.mime_type()) %}
-                            {% when Preview::Image %}
-                            <img class="preview" alt="New content" src="{{ url::temporary_upload(token) }}">
-                            {% when Preview::Video %}
-                            <video class="preview" muted preload="metadata">
-                                <source type="{{ token.mime_type() }}" src="{{ url::temporary_upload(token) }}">
-                            </video>
-                            {% when Preview::None %}
-                            No preview available for .{{ token.mime_type().extension() }} files
-                            {% endmatch %}
+                            <img class="preview" alt="New content" src="{{ url::temporary_upload_thumbnail(token) }}">
                             {% else %}
                             Drop file here!<br>Or just click on this box.
                             {% endif %}
@@ -291,7 +282,7 @@
                             hx-vals='{"operation": "upload"}'>
                         <label class="file-dropper" for="post-edit-thumbnail" role="button">
                             {% if let Some(token) = post.thumbnail_token %}
-                            <img class="preview" alt="New thumbnail" src="{{ url::temporary_upload(token) }}">
+                            <img class="preview" alt="New thumbnail" src="{{ url::temporary_upload_thumbnail(token) }}">
                             {% else %}
                             Drop file here!<br>Or just click on this box.
                             {% endif %}

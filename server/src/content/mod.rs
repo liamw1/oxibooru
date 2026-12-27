@@ -56,6 +56,12 @@ impl Content {
     /// Computes thumbnail for uploaded content.
     pub async fn thumbnail(self, ctx: Context, thumbnail_type: ThumbnailType) -> ApiResult<DynamicImage> {
         let token = self.save(&ctx).await?;
+        if thumbnail_type == ThumbnailType::Post // Cached thumbnails are only post-thumbnail-sized
+            && let Some(properties) = ctx.get_content_cache().get(&token)
+        {
+            return Ok(properties.thumbnail.clone());
+        }
+
         let temp_path = token.path(&ctx.config);
         tokio::task::spawn_blocking(move || {
             decode::representative_image(&ctx.config, &temp_path, token.mime_type())
@@ -64,13 +70,13 @@ impl Content {
         .await?
     }
 
-    /// Computes properties for uploaded content.
-    pub async fn compute_properties(self, ctx: Context) -> ApiResult<CachedProperties> {
+    /// Retrieves content properties from cache or computes and caches them if not present in cache.
+    pub async fn get_or_compute_properties(self, ctx: Context) -> ApiResult<CachedProperties> {
         let token = self.save(&ctx).await?;
-        tokio::task::spawn_blocking(move || cache::compute_properties(&ctx, token)).await?
+        tokio::task::spawn_blocking(move || cache::get_or_compute_properties(&ctx, token)).await?
     }
 
-    /// Retrieves content properties from cache or computes them if not present in cache.
+    /// Removes content properties from cache or computes them if not present in cache.
     pub async fn remove_or_compute_properties(self, ctx: Context) -> ApiResult<CachedProperties> {
         let token = self.save(&ctx).await?;
         tokio::task::spawn_blocking(move || cache::remove_or_compute_properties(&ctx, token)).await?

@@ -998,7 +998,7 @@ async fn reverse_search_impl(
 ) -> ApiResult<Json<ReverseSearchResponse>> {
     let content =
         Content::new(body.content_token, body.content_url).ok_or(ApiError::MissingContent(ResourceType::Post))?;
-    let content_properties = content.compute_properties(ctx.clone()).await?;
+    let content_properties = content.get_or_compute_properties(ctx.clone()).await?;
     ctx.transaction(move |conn, ctx| {
         let _timer = crate::time::Timer::new("reverse search");
 
@@ -1232,6 +1232,12 @@ async fn update_impl(
         if let Some(content_properties) = new_content {
             ctx.verify_privilege(Action::PostEditContent)?;
 
+            // Update first to see if new content clashes with any existing posts
+            let update_result = diesel::update(post::table.find(post_id))
+                .set(post::checksum.eq(content_properties.checksum))
+                .execute(conn);
+            error::map_unique_violation(update_result, ResourceProperty::PostContent)?;
+
             new_snapshot_data.checksum = content_properties.checksum;
 
             // Update content metadata
@@ -1259,7 +1265,11 @@ async fn update_impl(
             filesystem::move_file(&temp_path, &post_hash.content_path(content_properties.mime_type))?;
 
             // Replace generated thumbnail
-            filesystem::save_post_thumbnail(&post_hash, content_properties.thumbnail, ThumbnailCategory::Generated)?;
+            new_post.generated_thumbnail_size = filesystem::save_post_thumbnail(
+                &post_hash,
+                content_properties.thumbnail,
+                ThumbnailCategory::Generated,
+            )?;
         }
         if let Some(thumbnail) = custom_thumbnail {
             ctx.verify_privilege(Action::PostEditThumbnail)?;
@@ -1287,8 +1297,9 @@ async fn update_impl(
 #[cfg(test)]
 mod test {
     use crate::api::error::ApiResult;
-    use crate::filesystem::Directory;
-    use crate::model::enums::{ResourceType, UserRank};
+    use crate::content::hash::PostHash;
+    use crate::filesystem::{self, Directory};
+    use crate::model::enums::{MimeType, ResourceType, UserRank};
     use crate::model::post::Post;
     use crate::schema::{post, post_feature, post_statistics, tag, tag_name, user, user_statistics};
     use crate::search::post::Token;
@@ -1607,6 +1618,45 @@ mod test {
         assert!(new_post.last_edit_time > post.last_edit_time);
         assert_eq!(new_tag_count, tag_count);
         assert_eq!(new_relation_count, relation_count);
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn update_content() -> ApiResult<()> {
+        const POST_ID: i64 = 2;
+        const OTHER_POST_ID: i64 = 1;
+        let state = get_state();
+
+        let post_hash = PostHash::new(&state.config, POST_ID, None);
+        let old_content_path = post_hash.content_path(MimeType::Gif);
+        assert!(old_content_path.exists());
+
+        simulate_upload("png.png", "new_content.png")?;
+        simulate_upload("1_pixel.png", "new_thumbnail.png")?;
+        verify_response(
+            &format!("PUT /post/{POST_ID}/?fields=type,mimeType,fileSize,canvasWidth,canvasHeight,hasCustomThumbnail"),
+            "post/edit/content",
+        )
+        .await?;
+        assert!(!old_content_path.exists());
+        assert_eq!(std::fs::read(post_hash.content_path(MimeType::Png))?, std::fs::read(media_path("png.png"))?);
+
+        let (generated_thumbnail_size, custom_thumbnail_size): (i64, i64) = post::table
+            .find(POST_ID)
+            .select((post::generated_thumbnail_size, post::custom_thumbnail_size))
+            .first(&mut get_connection()?)?;
+        assert_eq!(generated_thumbnail_size, filesystem::file_size(&post_hash.generated_thumbnail_path())?);
+        assert_eq!(custom_thumbnail_size, filesystem::file_size(&post_hash.custom_thumbnail_path())?);
+
+        // Rejected content shouldn't replace the original
+        let original_path = PostHash::new(&state.config, OTHER_POST_ID, None).content_path(MimeType::Jpeg);
+        assert!(original_path.exists());
+        simulate_upload("png.png", "duplicate.png")?;
+        verify_response(&format!("PUT /post/{OTHER_POST_ID}"), "post/edit/duplicate").await?;
+        assert!(original_path.exists());
+
+        reset_database();
         Ok(())
     }
 

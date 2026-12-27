@@ -84,7 +84,7 @@
                             hx-vals='{"operation": "upload"}'>
                         <label class="file-dropper" for="user-edit-avatar" role="button">
                             {% if let Some(token) = user.avatar_token %}
-                            <img class="preview" alt="New avatar" src="{{ url::temporary_upload(token) }}">
+                            <img class="preview" alt="New avatar" src="{{ url::temporary_upload_thumbnail(token) }}">
                             {% else %}
                             Drop file here!<br>Or just click on this box.
                             {% endif %}

@@ -263,8 +263,7 @@ async fn edit_submit(
         Ok(())
     };
     let is_file_field = |field_name: &str| field_name == AVATAR_FIELD;
-    let MultipartForm { form, files } =
-        form::parse_multipart(&ctx.config, multipart, is_file_field, verify_upload).await?;
+    let MultipartForm { form, files } = form::parse_multipart(&ctx, multipart, is_file_field, verify_upload).await?;
     let mut form = EditPathForm { path: name, form };
 
     let mut upload_error = None;

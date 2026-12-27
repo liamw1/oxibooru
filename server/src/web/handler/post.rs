@@ -15,7 +15,6 @@ use crate::web::context::Context;
 use crate::web::form::post::{
     EditPathForm, FitPathForm, Focus, MergePathForm, MergeSearchPathForm, Operation, Side, SocialForm, SocialOperation,
 };
-use crate::web::form::upload::Preview;
 use crate::web::form::{self, FormField, MultipartForm};
 use crate::web::handler::comment::{CommentState, EditTab, Location, NewDraft};
 use crate::web::{Html, IntoHtmlExt, Message, Tab, WebResult, markdown, url};
@@ -366,8 +365,7 @@ async fn edit_submit(
         };
         ctx.verify_privilege(action)
     };
-    let MultipartForm { form, files } =
-        form::parse_multipart(&ctx.config, multipart, is_file_field, verify_upload).await?;
+    let MultipartForm { form, files } = form::parse_multipart(&ctx, multipart, is_file_field, verify_upload).await?;
     let mut form = EditPathForm { path: post_id, form };
 
     let mut upload_error = None;

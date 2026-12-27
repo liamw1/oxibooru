@@ -1,7 +1,7 @@
 use crate::config::Config;
 use image::{DynamicImage, GenericImageView, RgbImage};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum ThumbnailType {
     Post,
     Avatar,

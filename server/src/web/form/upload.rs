@@ -1,5 +1,5 @@
 use crate::content::upload::UploadToken;
-use crate::model::enums::{MimeType, PostSafety};
+use crate::model::enums::PostSafety;
 use crate::web::form;
 use crate::web::handler::upload::PAUSE_ON_ERROR_DEFAULT;
 use serde::{Deserialize, Deserializer};
@@ -47,30 +47,6 @@ impl<'de> Deserialize<'de> for Operation {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let s = <Cow<str>>::deserialize(deserializer)?;
         s.parse().map_err(serde::de::Error::custom)
-    }
-}
-
-#[derive(PartialEq, Eq)]
-pub enum Preview {
-    Image,
-    Video,
-    None,
-}
-
-impl From<MimeType> for Preview {
-    fn from(mime_type: MimeType) -> Self {
-        match mime_type {
-            MimeType::Avif
-            | MimeType::Bmp
-            | MimeType::Gif
-            | MimeType::Jpeg
-            | MimeType::Jxl
-            | MimeType::Png
-            | MimeType::Webp => Self::Image,
-            MimeType::Mov | MimeType::Mp4 | MimeType::Webm => Self::Video,
-            // TODO: Add preview support for PDF and SWF
-            MimeType::Pdf | MimeType::Swf => Self::None,
-        }
     }
 }
 

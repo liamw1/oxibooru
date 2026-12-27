@@ -7,7 +7,7 @@ use crate::model::enums::PostSafety;
 use crate::resource::NotRequested;
 use crate::resource::post::Field;
 use crate::web::context::Context;
-use crate::web::form::upload::{Operation, Preview, SimilarPost, UploadForm, Uploadable};
+use crate::web::form::upload::{Operation, SimilarPost, UploadForm, Uploadable};
 use crate::web::form::{self, MultipartForm, UploadedFile};
 use crate::web::{Html, IntoHtmlExt, Message, Tab, WebError, WebResult, url};
 use crate::{api, web};
@@ -256,7 +256,7 @@ async fn submit(ctx: Context, hx: HxRequest, jar: CookieJar, multipart: Multipar
     let is_file_field = |field_name: &str| field_name == "content";
     let verify_upload = |_: &str| ctx.verify_privilege(Action::UploadCreate);
     let MultipartForm::<UploadForm> { mut form, files } =
-        form::parse_multipart(&ctx.config, multipart, is_file_field, verify_upload).await?;
+        form::parse_multipart(&ctx, multipart, is_file_field, verify_upload).await?;
 
     // The upload options are only rendered alongside a queue, so they keep their defaults until then
     if form.uploads.is_empty() {

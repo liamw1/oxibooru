@@ -1,7 +1,6 @@
 use crate::api::error::{ApiError, ApiResult};
-use crate::config::Config;
-use crate::content::download;
 use crate::content::upload::UploadToken;
+use crate::content::{Content, download};
 use crate::filesystem;
 use crate::string::{self, SmallString};
 use crate::web::context::Context;
@@ -10,10 +9,12 @@ use axum::extract::multipart::Field;
 use serde::de::{DeserializeOwned, IntoDeserializer};
 use serde::{Deserialize, Deserializer};
 use std::borrow::Cow;
+use std::collections::VecDeque;
 use std::num::ParseIntError;
 use std::ops::Deref;
 use strum::Display;
 use time::Date;
+use tokio::task::JoinHandle;
 use url::{Url, form_urlencoded};
 
 pub mod comment;
@@ -163,14 +164,19 @@ pub struct MultipartForm<T> {
 }
 
 pub async fn parse_multipart<T: DeserializeOwned>(
-    config: &Config,
+    ctx: &Context,
     mut multipart: Multipart,
     is_file_field: impl Fn(&str) -> bool,
     verify_upload: impl Fn(&str) -> ApiResult<()>,
 ) -> ApiResult<MultipartForm<T>> {
+    // Making a thumbnail means decoding the whole image,
+    // so this limits how much memory a request can use at once.
+    const MAX_PENDING_FILES: usize = 4;
+
     let mut text_size = 0;
     let mut fields = Vec::new();
     let mut files = Vec::new();
+    let mut pending_files: VecDeque<PendingFile> = VecDeque::new();
     while let Some(field) = multipart.next_field().await? {
         let field_name = field.name().unwrap_or_default().to_owned();
         if !is_file_field(&field_name) {
@@ -186,12 +192,22 @@ pub async fn parse_multipart<T: DeserializeOwned>(
         }
 
         verify_upload(&field_name)?;
-        let token = filesystem::save_uploaded_file(config, field).await;
-        files.push(UploadedFile {
+        if pending_files.len() == MAX_PENDING_FILES
+            && let Some(file) = pending_files.pop_front()
+        {
+            files.push(file.finish().await);
+        }
+        let task = filesystem::save_uploaded_file(&ctx.config, field)
+            .await
+            .map(|token| tokio::spawn(create_thumbnail(ctx.clone(), token)));
+        pending_files.push_back(PendingFile {
             field_name,
             file_name,
-            token,
+            task,
         });
+    }
+    for file in pending_files {
+        files.push(file.finish().await);
     }
 
     // The regular fields are re-encoded so that they can be deserialized in the same way as any other form
@@ -217,7 +233,37 @@ pub async fn download_url(ctx: &Context, url: &mut String, token: &mut Option<Up
 
 pub async fn download(ctx: &Context, url: &str) -> ApiResult<UploadToken> {
     let url = Url::parse(url).map_err(|err| ApiError::FromStr(err.into()))?;
-    download::from_url(&ctx.to_api(), url).await
+    let token = download::from_url(&ctx.to_api(), url).await?;
+    create_thumbnail(ctx.clone(), token).await
+}
+
+struct PendingFile {
+    field_name: String,
+    file_name: String,
+    task: ApiResult<JoinHandle<ApiResult<UploadToken>>>,
+}
+
+impl PendingFile {
+    async fn finish(self) -> UploadedFile {
+        let token = match self.task {
+            Ok(task) => task.await.map_err(ApiError::from).flatten(),
+            Err(err) => Err(err),
+        };
+        UploadedFile {
+            field_name: self.field_name,
+            file_name: self.file_name,
+            token,
+        }
+    }
+}
+
+async fn create_thumbnail(ctx: Context, token: UploadToken) -> ApiResult<UploadToken> {
+    let properties = Content::Token(token).get_or_compute_properties(ctx.to_api()).await?;
+    tokio::task::spawn_blocking(move || {
+        filesystem::save_upload_thumbnail(&ctx.config, &properties.token, properties.thumbnail)?;
+        Ok(properties.token)
+    })
+    .await?
 }
 
 async fn read_text(mut field: Field<'_>, total_size: &mut usize) -> ApiResult<String> {

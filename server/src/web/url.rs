@@ -143,6 +143,10 @@ pub fn temporary_upload(token: &UploadToken) -> String {
     format!("data/{}/{token}", Directory::TemporaryUploads)
 }
 
+pub fn temporary_upload_thumbnail(token: &UploadToken) -> String {
+    format!("data/{}/{}", Directory::TemporaryUploads, token.thumbnail_name())
+}
+
 pub fn user(name: &str) -> String {
     format!("user/{}", encode(name))
 }

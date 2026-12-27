@@ -41,6 +41,10 @@ impl RingCache {
         }
     }
 
+    pub fn get(&self, key: &UploadToken) -> Option<&CachedProperties> {
+        self.data.iter().find(|value| &value.token == key)
+    }
+
     fn insert(&mut self, value: CachedProperties) {
         self.data.push_back(value);
         if self.data.len() > self.max_size {
@@ -56,8 +60,12 @@ impl RingCache {
     }
 }
 
-/// Computes content properties and caches them in memory.
-pub fn compute_properties(ctx: &Context, content_token: UploadToken) -> ApiResult<CachedProperties> {
+/// Returns cached properties of content or computes and caches them if not in cache.
+pub fn get_or_compute_properties(ctx: &Context, content_token: UploadToken) -> ApiResult<CachedProperties> {
+    if let Some(properties) = ctx.get_content_cache().get(&content_token) {
+        return Ok(properties.clone());
+    }
+
     let properties = compute_properties_no_cache(ctx, content_token)?;
 
     let properties_copy = properties.clone();
@@ -66,7 +74,7 @@ pub fn compute_properties(ctx: &Context, content_token: UploadToken) -> ApiResul
     Ok(properties_copy)
 }
 
-/// Returns cached properties of content or computes them if not in cache.
+/// Removes and returns cached properties of content or computes them if not in cache.
 pub fn remove_or_compute_properties(ctx: &Context, content_token: UploadToken) -> ApiResult<CachedProperties> {
     let maybe_properties = ctx.get_content_cache().remove(&content_token);
     match maybe_properties {

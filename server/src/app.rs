@@ -36,8 +36,9 @@ impl AppState {
         env: Arc<Env>,
         config: Arc<Config>,
     ) -> Self {
-        /// Max number of elements in the content cache. Should be roughly as large as the number of users expected to be uploading concurrently.
-        const CONTENT_CACHE_SIZE: usize = 10;
+        /// Max number of elements in the content cache. Should be roughly as large
+        /// as the number of files expected to be queued for upload at once.
+        const CONTENT_CACHE_SIZE: usize = 100;
         Self {
             env,
             config,

@@ -9,10 +9,6 @@
         max-width: 21em;
         line-height: 160%;
 
-        a:active {
-            outline: 0;
-        }
-
         > nav.buttons {
             margin-top: 0;
             display: flex;
@@ -45,11 +41,6 @@
         &:has(.edit-sidebar) a.view-mode {
             display: none;
         }
-    }
-
-    > .sidebar>nav.buttons article a:focus:not(:focus-visible),
-    .edit-sidebar .management a:focus:not(:focus-visible) {
-        outline: 0;
     }
 
     > .content {

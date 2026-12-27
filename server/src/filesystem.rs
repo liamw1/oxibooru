@@ -99,6 +99,11 @@ where
     Ok(upload_token)
 }
 
+/// Saves `thumbnail` of the temporary upload represented by `token` to disk.
+pub fn save_upload_thumbnail(config: &Config, token: &UploadToken, thumbnail: DynamicImage) -> ImageResult<()> {
+    thumbnail.into_rgb8().save(token.thumbnail_path(config))
+}
+
 /// Saves custom avatar `thumbnail` for user with lowercase name `lowercase_username` to disk.
 /// Returns size of the thumbnail in bytes.
 pub fn save_custom_avatar(config: &Config, lowercase_username: &str, thumbnail: DynamicImage) -> ImageResult<i64> {

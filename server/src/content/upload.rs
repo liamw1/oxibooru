@@ -40,6 +40,15 @@ impl UploadToken {
     pub fn path(&self, config: &Config) -> PathBuf {
         config.path(Directory::TemporaryUploads).join(&self.token)
     }
+
+    pub fn thumbnail_name(&self) -> String {
+        let (stem, _) = self.token.rsplit_once('.').unwrap_or((&self.token, ""));
+        format!("{stem}-thumbnail.jpg")
+    }
+
+    pub fn thumbnail_path(&self, config: &Config) -> PathBuf {
+        config.path(Directory::TemporaryUploads).join(self.thumbnail_name())
+    }
 }
 
 impl Display for UploadToken {
