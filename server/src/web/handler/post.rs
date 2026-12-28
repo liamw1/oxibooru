@@ -75,7 +75,7 @@ const FEATURED_MESSAGE: &str = "Post featured.";
 const DELETED_MESSAGE: &str = "Post deleted.";
 const MERGED_MESSAGE: &str = "Post merged.";
 
-const VIEW_FIELDS: [Field; 25] = [
+const VIEW_FIELDS: [Field; 24] = [
     Field::Id,
     Field::User,
     Field::FileSize,
@@ -84,7 +84,6 @@ const VIEW_FIELDS: [Field; 25] = [
     Field::Safety,
     Field::Type,
     Field::MimeType,
-    Field::ChecksumMd5,
     Field::Flags,
     Field::Source,
     Field::Description,

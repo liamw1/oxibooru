@@ -39,7 +39,7 @@
                 {% endif %}
             </li>
             <li class="posts">
-                {% if let Some(post_ids) = pool.post_ids && ctx.has_privilege(Action::PoolEditName) %}
+                {% if let Some(post_ids) = pool.post_ids && ctx.has_privilege(Action::PoolEditPost) %}
                 <input type="hidden" name="post-ids[original]" value="{{ post_ids.original() }}">
 
                 <label>Posts</label>
