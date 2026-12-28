@@ -50,7 +50,7 @@ pub async fn session(
         return Ok(response);
     }
     let jar = if client.is_anon() {
-        jar.remove(session::removal_cookie())
+        jar.remove(session::removal_cookie(&state.config))
     } else if refresh_cookie {
         jar.add(session::cookie(&state.config, token, SessionKind::Persistent))
     } else {
@@ -60,7 +60,7 @@ pub async fn session(
 }
 
 pub async fn cross_origin_protection(State(state): State<AppState>, req: Request, next: Next) -> Response {
-    if is_same_origin_request(req.method(), req.headers(), state.config.domain.as_deref()) {
+    if is_same_origin_request(req.method(), req.headers(), state.config.domain.as_ref()) {
         next.run(req).await
     } else {
         WebError::CrossOrigin.into_response()
@@ -82,7 +82,7 @@ pub async fn convert_error(ctx: Context, hx: HxRequest, jar: CookieJar, req: Req
         && matches!(error.as_api_error(), Some(ApiError::InsufficientPrivileges | ApiError::NotLoggedIn))
     {
         let login_url = web::url::login(return_path.as_deref());
-        return web::redirect(&login_url, hx, jar);
+        return web::redirect(&ctx.config, &login_url, hx, jar);
     }
 
     let html = ErrorTemplate {
@@ -155,7 +155,7 @@ fn sets_session_cookie(response: &Response) -> bool {
         .any(|(name, _)| name.trim() == SESSION_COOKIE)
 }
 
-fn is_same_origin_request(method: &Method, headers: &HeaderMap, configured_domain: Option<&str>) -> bool {
+fn is_same_origin_request(method: &Method, headers: &HeaderMap, configured_domain: Option<&Url>) -> bool {
     if matches!(*method, Method::GET | Method::HEAD) {
         return true;
     }
@@ -176,9 +176,7 @@ fn is_same_origin_request(method: &Method, headers: &HeaderMap, configured_domai
         .get(HOST)
         .and_then(|host| host.to_str().ok())
         .is_some_and(|host| host.eq_ignore_ascii_case(origin.authority()));
-    let matches_domain = configured_domain
-        .and_then(|domain| Url::parse(domain).ok())
-        .is_some_and(|domain| domain.origin() == origin.origin());
+    let matches_domain = configured_domain.is_some_and(|domain| domain.origin() == origin.origin());
     matches_host || matches_domain
 }
 
@@ -238,7 +236,10 @@ mod test {
     #[test]
     fn configured_domain() {
         let proxied = headers(&[("origin", "https://booru.example.com"), ("host", "server:6666")]);
-        let check = |domain| is_same_origin_request(&Method::POST, &proxied, domain);
+        let check = |domain: Option<&str>| {
+            let domain = domain.map(|domain| Url::parse(domain).unwrap());
+            is_same_origin_request(&Method::POST, &proxied, domain.as_ref())
+        };
 
         assert!(check(Some("https://booru.example.com/")));
         assert!(!check(Some("http://booru.example.com")));

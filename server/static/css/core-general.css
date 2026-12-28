@@ -375,6 +375,32 @@ nav#top-navigation {
     overflow-x: auto;
 }
 
+/* Preloads content when a link is hovered or focused. --content-url must be absolute, as a relative URL
+   would resolve against this stylesheet. This is an animation because browsers don't wait for a
+   transition's delay. */
+.preload-content {
+    &::after {
+        content: "";
+        position: absolute;
+    }
+
+    &:focus-visible::after {
+        animation: preload-content 0s 150ms forwards;
+    }
+
+    @media (hover: hover) {
+        &:hover::after {
+            animation: preload-content 0s 150ms forwards;
+        }
+    }
+}
+
+@keyframes preload-content {
+    to {
+        background-image: var(--content-url);
+    }
+}
+
 /* hack to prevent text from being copied */
 [data-pseudo-content]:before {
     content: attr(data-pseudo-content);

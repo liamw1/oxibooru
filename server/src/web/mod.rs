@@ -1,7 +1,7 @@
 use crate::api;
 use crate::api::error::{ApiError, ApiResult};
 use crate::app::AppState;
-use crate::config::Action;
+use crate::config::{Action, Config};
 use crate::extract::{Form, HxRequest, Json, Path, Query};
 use crate::model::settings::BrowsingSettings;
 use crate::resource::NotRequested;
@@ -219,18 +219,16 @@ async fn get_tag_categories(ctx: Context) -> ApiResult<Vec<TagCategoryInfo>> {
 
 async fn save_settings(ctx: &Context, jar: CookieJar, settings: BrowsingSettings) -> WebResult<CookieJar> {
     let Some(user_id) = ctx.client.id else {
-        return Ok(jar.add(cookie::settings::to_cookie(&settings)));
+        return Ok(jar.add(cookie::settings::to_cookie(&ctx.config, &settings)));
     };
     let mut conn = ctx.connection_pool.get().await.map_err(ApiError::from)?;
     settings.save(conn.as_mut(), user_id).map_err(ApiError::from)?;
     Ok(jar)
 }
 
-fn redirect(relative_url: &str, hx: HxRequest, jar: CookieJar) -> Response {
+fn redirect(config: &Config, relative_url: &str, hx: HxRequest, jar: CookieJar) -> Response {
     // Absolute because browsers resolve redirects against the request URL, not <base href>
-    // TODO: Generate using base URL
-    // TODO: Sanitize relative_url, since browsers treat a leading `/\` as the start of another host
-    let url = format!("/{}", relative_url.trim_start_matches('/'));
+    let url = url::absolute(config.base_path(), relative_url);
     if hx.full_page() {
         (jar, Redirect::to(&url)).into_response()
     } else {
@@ -238,25 +236,31 @@ fn redirect(relative_url: &str, hx: HxRequest, jar: CookieJar) -> Response {
     }
 }
 
-fn redirect_with_message(relative_url: &str, hx: HxRequest, jar: CookieJar, message: &str) -> Response {
-    redirect(relative_url, hx, with_flash(jar, message))
+fn redirect_with_message(
+    config: &Config,
+    relative_url: &str,
+    hx: HxRequest,
+    jar: CookieJar,
+    message: &str,
+) -> Response {
+    redirect(config, relative_url, hx, with_flash(config, jar, message))
 }
 
-fn with_flash(jar: CookieJar, message: &str) -> CookieJar {
+fn with_flash(config: &Config, jar: CookieJar, message: &str) -> CookieJar {
     let value = percent_encoding::utf8_percent_encode(message, NON_ALPHANUMERIC).to_string();
     let flash = Cookie::build((FLASH_COOKIE, value))
-        .path("/") // TODO: Adjust to base URL
+        .path(config.cookie_path())
         .http_only(true)
         .same_site(SameSite::Strict)
         .build();
     jar.add(flash)
 }
 
-fn redirect_message(jar: CookieJar) -> (CookieJar, Message) {
+fn redirect_message(config: &Config, jar: CookieJar) -> (CookieJar, Message) {
     let message = jar
         .get(FLASH_COOKIE)
         .and_then(|cookie| percent_encoding::percent_decode_str(cookie.value()).decode_utf8().ok())
         .filter(|message| !message.is_empty())
         .map_or(Message::None, |message| Message::Success(Cow::Owned(message.into_owned())));
-    (jar.remove(Cookie::build(FLASH_COOKIE).path("/")), message) // TODO: Adjust to base URL
+    (jar.remove(Cookie::build(FLASH_COOKIE).path(config.cookie_path())), message)
 }

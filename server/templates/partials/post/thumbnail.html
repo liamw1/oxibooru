@@ -5,7 +5,8 @@
     <a class="thumbnail-wrapper preload-content {% if post.tags()?.is_empty() %}no-tags{% else %}tags{% endif %}"
         title="{{ post.title()? }}" data-shortcut="p" data-shortcut-focus {%- if ctx.has_privilege(Action::PostView) %}
         href="{{ url }}" {%- if matches!(post_type, PostType::Image | PostType::Animation) %}
-        style="--content-url: url({{ post.content_url()? }})" {%- endif -%}{%- endif -%}>
+        style="--content-url: url({{ url::absolute(ctx.config.base_path(), post.content_url()?) }})" {%- endif
+        -%}{%- endif -%}>
         <span class="thumbnail" style="background-image: url({{ post.thumbnail_url()? }})">
             <img alt="thumbnail" src="{{ post.thumbnail_url()? }}">
         </span>

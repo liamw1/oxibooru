@@ -8,6 +8,13 @@ use serde_urlencoded::ser::Error;
 use std::borrow::Borrow;
 use std::fmt::Display;
 
+pub fn absolute(base_path: &str, relative_url: &str) -> String {
+    // Browsers read `\` as `/` and ignore tabs and newlines, so `/\` or `/\t/` could start another host
+    let relative_url =
+        relative_url.trim_start_matches(|c: char| matches!(c, '/' | '\\') || c.is_whitespace() || c.is_control());
+    format!("{base_path}/{relative_url}")
+}
+
 pub fn comment_create<T: Serialize>(post_id: impl Borrow<i64>, params: &T) -> Result<String, Error> {
     with_params(&format!("post/{}/comment", post_id.borrow()), params)
 }
@@ -183,4 +190,44 @@ pub fn with_params<T: Serialize>(base: &str, params: &T) -> Result<String, Error
 
 fn encode(text: &str) -> PercentEncode<'_> {
     percent_encoding::utf8_percent_encode(text, NON_ALPHANUMERIC)
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+    use ::url::Url;
+
+    #[test]
+    fn absolute_urls_include_base_path() {
+        assert_eq!(absolute("", "posts"), "/posts");
+        assert_eq!(absolute("", "/posts"), "/posts");
+        assert_eq!(absolute("", "/"), "/");
+        assert_eq!(absolute("/booru", "posts?offset=5"), "/booru/posts?offset=5");
+        assert_eq!(absolute("/booru", "/posts"), "/booru/posts");
+        assert_eq!(absolute("/booru", "/"), "/booru/");
+    }
+
+    #[test]
+    fn absolute_urls_stay_on_same_host() {
+        let site = Url::parse("https://example.com/post/1").unwrap();
+        let offsite = [
+            "//evil.example",
+            "///evil.example",
+            "/\\evil.example",
+            "\\\\evil.example",
+            "\\/evil.example",
+            "/\t/evil.example",
+            "/\n\\evil.example",
+            "\r\n//evil.example",
+            " //evil.example",
+            "/\0/evil.example",
+            "https://evil.example",
+        ];
+        for base_path in ["", "/booru"] {
+            for url in offsite {
+                let destination = site.join(&absolute(base_path, url)).unwrap();
+                assert_eq!(destination.host_str(), Some("example.com"), "{url:?} left the site");
+            }
+        }
+    }
 }

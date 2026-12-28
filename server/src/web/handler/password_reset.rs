@@ -143,7 +143,7 @@ async fn reset_submit(
     match session_token {
         Some(session_token) => {
             let jar = jar.add(session::cookie(&ctx.config, session_token, SessionKind::Transient));
-            Ok(web::redirect_with_message("/", hx, jar, PASSWORD_CHANGED_MESSAGE))
+            Ok(web::redirect_with_message(&ctx.config, "/", hx, jar, PASSWORD_CHANGED_MESSAGE))
         }
         None => ResetTemplate {
             ctx,

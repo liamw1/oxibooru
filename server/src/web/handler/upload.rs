@@ -1,7 +1,7 @@
 use crate::api::error::ApiError;
 use crate::api::post::{PostCreateBody, ReverseSearchBody};
 use crate::app::AppState;
-use crate::config::Action;
+use crate::config::{Action, Config};
 use crate::extract::{HxRequest, Json, JsonOrMultipart, Path, Query, ResourceParams};
 use crate::model::enums::PostSafety;
 use crate::resource::NotRequested;
@@ -239,16 +239,16 @@ async fn upload_queue(ctx: &Context, hx: &HxRequest, form: &mut UploadForm) -> W
     Ok(false)
 }
 
-fn posts_redirect(hx: HxRequest, jar: CookieJar) -> Response {
-    const POSTS_URL: &str = "/posts";
+fn posts_redirect(config: &Config, hx: HxRequest, jar: CookieJar) -> Response {
+    const POSTS_URL: &str = "posts";
     const UPLOADED_MESSAGE: &str = "Post uploaded.";
 
     // Uploads after the first are requested by an element that doesn't update the address bar,
-    // so have HTMX navigate instead of following the redirect itself
+    // so have HTMX navigate instead of following the redirect itself.
     if hx.htmx() {
-        (web::with_flash(jar, UPLOADED_MESSAGE), [("HX-Location", POSTS_URL)], "").into_response()
+        (web::with_flash(config, jar, UPLOADED_MESSAGE), [("HX-Location", POSTS_URL)], "").into_response()
     } else {
-        web::redirect_with_message(POSTS_URL, hx, jar, UPLOADED_MESSAGE)
+        web::redirect_with_message(config, POSTS_URL, hx, jar, UPLOADED_MESSAGE)
     }
 }
 
@@ -288,7 +288,7 @@ async fn submit(ctx: Context, hx: HxRequest, jar: CookieJar, multipart: Multipar
             let has_pending = form.next_pending_upload().is_some();
             if form.uploads.is_empty() {
                 if upload_count > 0 && messages.is_empty() {
-                    return Ok(posts_redirect(hx, jar));
+                    return Ok(posts_redirect(&ctx.config, hx, jar));
                 }
             } else if has_pending && !paused {
                 state = QueueState::Uploading;

@@ -54,8 +54,8 @@ impl AppState {
     }
 
     pub fn full_url(&self, relative_url: &str) -> String {
-        let domain = if let Some(domain) = self.config.domain.as_deref() {
-            domain
+        let domain = if let Some(domain) = self.config.domain.as_ref() {
+            domain.as_str()
         } else if let Some(port) = self.env.domain_port {
             &format!("http://localhost:{port}")
         } else {

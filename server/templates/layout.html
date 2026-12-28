@@ -14,8 +14,7 @@
     {# HTMX cancels requests after 60 seconds by default, which is too short for large uploads #}
     <meta name="htmx-config" content='{"defaultSettleDelay": 0, "defaultTimeout": 0}'>
 
-    {# TODO: Generalize #}
-    <base href="/">
+    <base href="{{ ctx.config.base_path() }}/">
 
     {# TODO: Combine into one stylesheet #}
     <link rel="stylesheet" type="text/css" href="static/css/account-view.css">

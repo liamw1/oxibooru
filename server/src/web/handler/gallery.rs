@@ -383,7 +383,7 @@ async fn gallery(
 ) -> WebResult<Response> {
     let (jar, message) = match scroll {
         Some(_) => (jar, Message::None),
-        None => web::redirect_message(jar),
+        None => web::redirect_message(&ctx.config, jar),
     };
     render_gallery(ctx, params, offset, scroll, jar, message).await
 }
@@ -399,7 +399,7 @@ async fn toggle_safety(
     let jar = web::save_settings(&ctx, jar, settings).await?;
 
     let url = url::posts(&ListParams::from(form))?;
-    Ok(web::redirect(&url, hx, jar))
+    Ok(web::redirect(&ctx.config, &url, hx, jar))
 }
 
 #[derive(Template)]
@@ -441,7 +441,7 @@ async fn bulk_edit(
         Ok(_) if hx.full_page() => {
             let url_params = GalleryLocation::new(&params, offset);
             let url = url::posts(&url_params)?;
-            Ok(web::redirect(&format!("{url}#post-{post_id}"), hx, jar))
+            Ok(web::redirect(&ctx.config, &format!("{url}#post-{post_id}"), hx, jar))
         }
         Ok((post, existing_tags)) => match form.operation {
             BulkOperation::Tag | BulkOperation::Untag => ThumbnailTemplate {
@@ -502,9 +502,9 @@ async fn bulk_delete(
     let url_params = GalleryLocation::new(&params, offset);
     let url = url::posts(&url_params)?;
     let message = match deleted {
-        0 => return Ok(web::redirect(&url, hx, jar)),
+        0 => return Ok(web::redirect(&ctx.config, &url, hx, jar)),
         1 => String::from("Deleted 1 post."),
         count => format!("Deleted {count} posts."),
     };
-    Ok(web::redirect_with_message(&url, hx, jar, &message))
+    Ok(web::redirect_with_message(&ctx.config, &url, hx, jar, &message))
 }

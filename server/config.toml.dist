@@ -6,8 +6,6 @@ content_secret = "change"
 # full url to the homepage of this szurubooru site, with no trailing slash.
 #domain: # example: http://example.com
 
-data_url = "data"
-
 # Webhooks to call when events occur (such as post/tag/user/etc. changes).
 # The listed urls will be called with a HTTP POST request with a payload
 # containing a snapshot resource as JSON. See docs/API.md for details.

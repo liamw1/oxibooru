@@ -66,12 +66,6 @@ http {
         }
 
         location /data/ {
-            # Legacy redirect for old flat post URLs
-            location ~ ^/data/posts/[^/]+$ {
-                rewrite ^/data/posts/(.+)$ /legacy/redirect/$1 break;
-                proxy_pass http://backend;
-            }
-
             # Content of deleted posts is kept on disk, but shouldn't be public
             location /data/deleted-posts/ {
                 return 404;

@@ -107,12 +107,9 @@ pub fn authenticate_api(conn: &mut PgConnection, username: &str, token: &str) ->
 }
 
 pub fn cookie(config: &Config, token: String, kind: SessionKind) -> Cookie<'static> {
-    let secure = config
-        .domain
-        .as_deref()
-        .is_some_and(|domain| domain.starts_with("https://"));
+    let secure = config.domain.as_ref().is_some_and(|domain| domain.scheme() == "https");
     let mut cookie = Cookie::build((SESSION_COOKIE, token))
-        .path("/") // TODO: Adjust to base URL
+        .path(config.cookie_path())
         .http_only(true)
         .secure(secure)
         .same_site(SameSite::Lax);
@@ -122,8 +119,8 @@ pub fn cookie(config: &Config, token: String, kind: SessionKind) -> Cookie<'stat
     cookie.build()
 }
 
-pub fn removal_cookie() -> Cookie<'static> {
-    Cookie::build(SESSION_COOKIE).path("/").build() // TODO: Adjust to base URL
+pub fn removal_cookie(config: &Config) -> Cookie<'static> {
+    Cookie::build(SESSION_COOKIE).path(config.cookie_path()).build()
 }
 
 pub fn delete_expired(conn: &mut PgConnection) -> QueryResult<()> {

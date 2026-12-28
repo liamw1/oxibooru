@@ -58,7 +58,7 @@ async fn home(ctx: Context, jar: CookieJar) -> WebResult<Response> {
     };
     let (Json(info), categories) = try_join!(info_future, categories_future)?;
 
-    let (jar, message) = web::redirect_message(jar);
+    let (jar, message) = web::redirect_message(&ctx.config, jar);
     HomeTemplate {
         ctx,
         active_tab: Tab::Home,

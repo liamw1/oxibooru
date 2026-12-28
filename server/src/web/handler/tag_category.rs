@@ -62,7 +62,7 @@ fn render(page: ListPage, hx: HxRequest) -> WebResult<Html> {
 
 async fn list(ctx: Context, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
     let categories = get_rows(ctx.clone()).await?;
-    let (jar, message) = web::redirect_message(jar);
+    let (jar, message) = web::redirect_message(&ctx.config, jar);
     let page = ListPage {
         ctx,
         active_tab: Tab::Tag,
@@ -147,7 +147,7 @@ async fn list_submit(
             errors = save_rows(&ctx, &mut form.categories).await?;
             if errors.is_empty() {
                 if !hx.htmx() {
-                    return Ok(web::redirect_with_message("/tag-categories", hx, jar, SAVED_MESSAGE));
+                    return Ok(web::redirect_with_message(&ctx.config, "/tag-categories", hx, jar, SAVED_MESSAGE));
                 }
                 form.categories = get_rows(ctx.clone()).await?;
                 Message::Success(SAVED_MESSAGE.into())

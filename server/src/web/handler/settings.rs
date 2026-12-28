@@ -34,7 +34,7 @@ struct SettingsFormTemplate(SettingsPage);
 const SAVED_MESSAGE: &str = "Settings saved.";
 
 async fn settings(ctx: Context, jar: CookieJar) -> WebResult<Response> {
-    let (jar, message) = web::redirect_message(jar);
+    let (jar, message) = web::redirect_message(&ctx.config, jar);
     SettingsPageTemplate(SettingsPage {
         ctx,
         active_tab: Tab::Settings,
@@ -53,7 +53,7 @@ async fn settings_submit(
     let settings = form.apply(ctx.settings);
     let jar = web::save_settings(&ctx, jar, settings).await?;
     if !hx.htmx() {
-        return Ok(web::redirect_with_message("/settings", hx, jar, SAVED_MESSAGE));
+        return Ok(web::redirect_with_message(&ctx.config, "/settings", hx, jar, SAVED_MESSAGE));
     }
 
     ctx.settings = settings;

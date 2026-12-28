@@ -368,7 +368,7 @@ async fn edit_submit(
             let comment = get_comment(ctx.clone(), comment_id).await?;
             return if hx.full_page() {
                 let redirect_url = location.redirect_url(&comment)?;
-                Ok(web::redirect(&redirect_url, hx, jar))
+                Ok(web::redirect(&ctx.config, &redirect_url, hx, jar))
             } else {
                 render(&hx, ctx, location, comment, None).await
             };
@@ -383,7 +383,7 @@ async fn edit_submit(
                 Ok(Json(comment)) => {
                     return if hx.full_page() {
                         let redirect_url = location.redirect_url(&comment)?;
-                        Ok(web::redirect(&redirect_url, hx, jar))
+                        Ok(web::redirect(&ctx.config, &redirect_url, hx, jar))
                     } else {
                         render(&hx, ctx, location, comment, None).await
                     };
@@ -419,7 +419,7 @@ async fn delete_submit(
     match api::comment::delete(ctx.to_api(), Path(comment_id), Json(body)).await {
         Ok(Json(())) => Ok(if hx.full_page() {
             let redirect_url = location.url(&comment)?;
-            web::redirect(&redirect_url, hx, jar)
+            web::redirect(&ctx.config, &redirect_url, hx, jar)
         } else {
             Html(String::new()).into_response()
         }),
@@ -455,7 +455,7 @@ async fn score_submit(
 
     if hx.full_page() {
         let redirect_url = location.redirect_url(&comment)?;
-        Ok(web::redirect(&redirect_url, hx, jar))
+        Ok(web::redirect(&ctx.config, &redirect_url, hx, jar))
     } else {
         ScoreTemplate { comment, location }.into_response()
     }
@@ -500,7 +500,7 @@ async fn create_submit(
                 Ok(Json(comment)) => {
                     if hx.full_page() {
                         let redirect_url = location.redirect_url(&comment)?;
-                        return Ok(web::redirect(&redirect_url, hx, jar));
+                        return Ok(web::redirect(&ctx.config, &redirect_url, hx, jar));
                     }
                     let Json(post) =
                         api::post::get(ctx.to_api(), Path(post_id), Query([Field::Comments].into())).await?;

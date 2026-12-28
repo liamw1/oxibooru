@@ -141,7 +141,7 @@ async fn list(
     let pager = Pager::build("users", &params, page_params, response.total, ctx.settings.endless_scroll, scroll);
     let (jar, message) = match scroll {
         Some(_) => (jar, Message::None),
-        None => web::redirect_message(jar),
+        None => web::redirect_message(&ctx.config, jar),
     };
     let page = ListPage {
         ctx,
@@ -230,7 +230,7 @@ async fn edit_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest, jar: Coo
     let Json(user) = api::user::get(ctx.to_api(), path, Query(EDIT_FIELDS.into())).await?;
     let rank = user.rank()?;
 
-    let (jar, message) = web::redirect_message(jar);
+    let (jar, message) = web::redirect_message(&ctx.config, jar);
     let page_info = UserPage::with(ctx, UserTab::Edit, EditPathForm::initialize(&user)?, rank, message);
     render_edit(page_info, hx, jar)
 }
@@ -321,7 +321,7 @@ async fn edit_submit(
             let new_name = user.name()?;
             if !hx.htmx() || new_name != &form.path || changes_navigation {
                 let edit_url = url::user_edit(new_name);
-                return Ok(web::redirect_with_message(&edit_url, hx, jar, SAVED_MESSAGE));
+                return Ok(web::redirect_with_message(&ctx.config, &edit_url, hx, jar, SAVED_MESSAGE));
             }
 
             let rank = user.rank()?;
@@ -373,7 +373,7 @@ async fn tokens_page(
 }
 
 async fn tokens_tab(ctx: Context, Path(name): Path<SmallString>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
-    let (jar, message) = web::redirect_message(jar);
+    let (jar, message) = web::redirect_message(&ctx.config, jar);
     let page_info = tokens_page(ctx, name, message, None).await?;
     render_tokens(page_info, hx, jar)
 }
@@ -404,7 +404,7 @@ async fn tokens_revoke(ctx: Context, hx: HxRequest, jar: CookieJar, form: TokenR
         Ok(Json(())) => {
             if !hx.htmx() {
                 let tokens_url = url::user_tokens(&name);
-                return Ok(web::redirect_with_message(&tokens_url, hx, jar, TOKEN_REVOKED_MESSAGE));
+                return Ok(web::redirect_with_message(&ctx.config, &tokens_url, hx, jar, TOKEN_REVOKED_MESSAGE));
             }
             Message::Success(TOKEN_REVOKED_MESSAGE.into())
         }
@@ -446,14 +446,14 @@ async fn delete_submit(ctx: Context, hx: HxRequest, mut jar: CookieJar, form: De
 
             let is_self = ctx.is_client(Some(&name));
             if is_self {
-                jar = jar.remove(session::removal_cookie());
+                jar = jar.remove(session::removal_cookie(&ctx.config));
             }
             let redirect_url = if is_self || !ctx.has_privilege(Action::UserList) {
                 "/"
             } else {
                 "/users"
             };
-            Ok(web::redirect_with_message(redirect_url, hx, jar, DELETED_MESSAGE))
+            Ok(web::redirect_with_message(&ctx.config, redirect_url, hx, jar, DELETED_MESSAGE))
         }
         Err(err) => {
             let rank = form.rank;

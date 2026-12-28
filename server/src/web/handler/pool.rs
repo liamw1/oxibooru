@@ -146,7 +146,7 @@ async fn list(
 
     let (jar, message) = match scroll {
         Some(_) => (jar, Message::None),
-        None => web::redirect_message(jar),
+        None => web::redirect_message(&ctx.config, jar),
     };
     let page = ListPage {
         ctx,
@@ -257,7 +257,7 @@ async fn edit_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest, jar: Coo
     let fields = edit_response_fields(&ctx);
     let (pool, categories) = get_pool_and_categories(ctx.clone(), path, fields).await?;
 
-    let (jar, message) = web::redirect_message(jar);
+    let (jar, message) = web::redirect_message(&ctx.config, jar);
     let page_info = PoolPage {
         ctx,
         active_tab: Tab::Pool,
@@ -292,7 +292,7 @@ async fn edit_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: EditPath
             let new_primary_name = pool.primary_name()?;
             if !hx.htmx() || new_primary_name != primary_name {
                 let new_url = url::pool_edit(new_primary_name);
-                return Ok(web::redirect_with_message(&new_url, hx, jar, SAVED_MESSAGE));
+                return Ok(web::redirect_with_message(&ctx.config, &new_url, hx, jar, SAVED_MESSAGE));
             }
             (EditPathForm::initialize(pool)?, Message::Success(SAVED_MESSAGE.into()))
         }
@@ -329,7 +329,7 @@ struct MergeFragmentTemplate {
 }
 
 async fn merge_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
-    let (jar, message) = web::redirect_message(jar);
+    let (jar, message) = web::redirect_message(&ctx.config, jar);
     if hx.full_page() {
         let (pool, categories) = get_pool_and_categories(ctx.clone(), path, MERGE_FIELDS.into()).await?;
         let page_info = PoolPage {
@@ -371,7 +371,7 @@ async fn merge_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: MergePa
             if !hx.htmx() {
                 let Ok(primary_name) = form.primary_name();
                 let url = url::pool_merge(primary_name);
-                return Ok(web::redirect_with_message(&url, hx, jar, MERGED_MESSAGE));
+                return Ok(web::redirect_with_message(&ctx.config, &url, hx, jar, MERGED_MESSAGE));
             }
             (MergePathForm::initialize(&pool)?, Message::Success(MERGED_MESSAGE.into()))
         }
@@ -438,7 +438,7 @@ async fn delete_tab(ctx: Context, path: Path<SmallString>, hx: HxRequest) -> Web
 
 async fn delete_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: DeletePathForm) -> WebResult<Response> {
     match api::pool::delete(ctx.to_api(), form.path(), Json(form.to_body())).await {
-        Ok(Json(())) => Ok(web::redirect_with_message("/pools", hx, jar, DELETED_MESSAGE)),
+        Ok(Json(())) => Ok(web::redirect_with_message(&ctx.config, "/pools", hx, jar, DELETED_MESSAGE)),
         Err(err) => {
             let message = Message::Error(err);
             if hx.full_page() {

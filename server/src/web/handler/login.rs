@@ -42,7 +42,7 @@ struct RegistrationTemplate {
 
 async fn register(ctx: Context, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
     if !ctx.client.is_anon() {
-        return Ok(web::redirect("/", hx, jar));
+        return Ok(web::redirect(&ctx.config, "/", hx, jar));
     }
 
     RegistrationTemplate {
@@ -65,7 +65,7 @@ async fn register_submit(
 
     // Prevents a logged-in user from being silently switched to the new account
     if !ctx.client.is_anon() {
-        return Ok(web::redirect("/", hx, jar));
+        return Ok(web::redirect(&ctx.config, "/", hx, jar));
     }
 
     let RegistrationForm { name, password, email } = form;
@@ -100,7 +100,7 @@ async fn register_submit(
         })
         .await?;
     let jar = jar.add(session::cookie(&ctx.config, token, SessionKind::Transient));
-    Ok(web::redirect("/", hx, jar))
+    Ok(web::redirect(&ctx.config, "/", hx, jar))
 }
 
 #[derive(Template)]
@@ -117,7 +117,7 @@ struct LoginTemplate {
 async fn login(ctx: Context, hx: HxRequest, jar: CookieJar, Query(params): Query<LoginParams>) -> WebResult<Response> {
     if !ctx.client.is_anon() {
         let target = login::redirect_target(params.next.as_deref());
-        return Ok(web::redirect(target, hx, jar));
+        return Ok(web::redirect(&ctx.config, target, hx, jar));
     }
 
     LoginTemplate {
@@ -176,7 +176,7 @@ async fn login_submit(ctx: Context, hx: HxRequest, jar: CookieJar, Form(form): F
             })
             .await?;
         let jar = jar.add(session::cookie(&ctx.config, token, kind));
-        Ok(web::redirect(login::redirect_target(next.as_deref()), hx, jar))
+        Ok(web::redirect(&ctx.config, login::redirect_target(next.as_deref()), hx, jar))
     } else {
         LoginTemplate {
             ctx,
@@ -195,6 +195,6 @@ async fn logout(ctx: Context, hx: HxRequest, jar: CookieJar) -> WebResult<Respon
         let mut conn = ctx.connection_pool.get().await.map_err(ApiError::from)?;
         session::revoke(conn.as_mut(), cookie.value()).map_err(ApiError::from)?;
     }
-    let jar = jar.remove(session::removal_cookie());
-    Ok(web::redirect_with_message("/", hx, jar, LOGGED_OUT_MESSAGE))
+    let jar = jar.remove(session::removal_cookie(&ctx.config));
+    Ok(web::redirect_with_message(&ctx.config, "/", hx, jar, LOGGED_OUT_MESSAGE))
 }

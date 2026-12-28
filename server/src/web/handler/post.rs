@@ -168,7 +168,7 @@ async fn set_fit(ctx: Context, hx: HxRequest, jar: CookieJar, form: FitPathForm)
     let jar = web::save_settings(&ctx, jar, settings).await?;
 
     let url = url::post_with_params(post_id, &MainParams { query: form.query })?;
-    Ok(web::redirect(&url, hx, jar))
+    Ok(web::redirect(&ctx.config, &url, hx, jar))
 }
 
 struct PostPage<T> {
@@ -234,7 +234,7 @@ async fn view(
     hx: HxRequest,
     jar: CookieJar,
 ) -> WebResult<Response> {
-    let (jar, message) = web::redirect_message(jar);
+    let (jar, message) = web::redirect_message(&ctx.config, jar);
     if hx.full_page() {
         let mut page_info = PostPage::new(ctx, path, params, Mode::View).await?;
         page_info.message = message;
@@ -282,7 +282,7 @@ async fn social(
         SocialFragmentTemplate { ctx, post, params }.into_response()
     } else {
         let url = url::post_with_params(post.id()?, &params)?;
-        Ok(web::redirect(&url, hx, jar))
+        Ok(web::redirect(&ctx.config, &url, hx, jar))
     }
 }
 
@@ -309,7 +309,7 @@ async fn edit(
     jar: CookieJar,
 ) -> WebResult<Response> {
     let fields = Mask::from(VIEW_FIELDS) | Field::Version;
-    let (jar, message) = web::redirect_message(jar);
+    let (jar, message) = web::redirect_message(&ctx.config, jar);
     if hx.full_page() {
         let page_info = edit_page(ctx, path, params, message, None).await?;
         EditTemplate(page_info).into_response_with_jar(jar)
@@ -420,7 +420,7 @@ async fn edit_submit(
                     // The sidebar is all htmx swaps, so new content or thumbnails need a full reload to show up
                     if !hx.htmx() || form.replaces_media() {
                         let new_url = url::post_edit(post.id()?, &params)?;
-                        return Ok(web::redirect_with_message(&new_url, hx, jar, SAVED_MESSAGE));
+                        return Ok(web::redirect_with_message(&ctx.config, &new_url, hx, jar, SAVED_MESSAGE));
                     }
                     (EditPathForm::initialize(post)?, focus, Message::Success(SAVED_MESSAGE.into()))
                 }
@@ -433,7 +433,7 @@ async fn edit_submit(
                 Ok(Json(_)) => {
                     if !hx.htmx() {
                         let url = url::post_edit(form.path, &params)?;
-                        return Ok(web::redirect_with_message(&url, hx, jar, FEATURED_MESSAGE));
+                        return Ok(web::redirect_with_message(&ctx.config, &url, hx, jar, FEATURED_MESSAGE));
                     }
                     (form, Focus::None, Message::Success(FEATURED_MESSAGE.into()))
                 }
@@ -441,7 +441,7 @@ async fn edit_submit(
             }
         }
         Operation::Delete => match api::post::delete(ctx.to_api(), form.path(), Json(form.to_delete_body())).await {
-            Ok(Json(())) => return Ok(web::redirect_with_message("/posts", hx, jar, DELETED_MESSAGE)),
+            Ok(Json(())) => return Ok(web::redirect_with_message(&ctx.config, "/posts", hx, jar, DELETED_MESSAGE)),
             Err(err) => (form, Focus::None, Message::Error(err)),
         },
     };
@@ -509,7 +509,7 @@ struct MergeFragmentTemplate(MergePage);
 
 async fn merge(ctx: Context, path: Path<i64>, hx: HxRequest, jar: CookieJar) -> WebResult<Response> {
     let Json(post) = api::post::get(ctx.to_api(), path, Query(MERGE_FIELDS.into())).await?;
-    let (jar, message) = web::redirect_message(jar);
+    let (jar, message) = web::redirect_message(&ctx.config, jar);
     let page = MergePage {
         ctx,
         active_tab: Tab::Post,
@@ -559,7 +559,7 @@ async fn merge_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: MergePa
         Ok(Json(merged_post)) => {
             let post_id = merged_post.id()?;
             let url = url::post(post_id);
-            return Ok(web::redirect_with_message(&url, hx, jar, MERGED_MESSAGE));
+            return Ok(web::redirect_with_message(&ctx.config, &url, hx, jar, MERGED_MESSAGE));
         }
         Err(err) => err,
     };

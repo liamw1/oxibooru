@@ -8,7 +8,7 @@ use crate::resource::field::{Batcher, Mask};
 use crate::schema::{post_score, user};
 use crate::string::{SecretString, SmallString, lower};
 use crate::time::DateTime;
-use crate::user_stats;
+use crate::{config, user_stats};
 use diesel::{ExpressionMethods, Identifiable, PgConnection, QueryDsl, QueryResult, RunQueryDsl};
 use serde::Serialize;
 use server_macros::resource;
@@ -31,7 +31,7 @@ impl MicroUser {
     pub fn new(config: &Config, display_name: SmallString, lowercase_name: &str, avatar_style: AvatarStyle) -> Self {
         let avatar_url = match avatar_style {
             AvatarStyle::Gravatar => hash::gravatar_url(config, lowercase_name),
-            AvatarStyle::Manual => config.custom_avatar_url(lowercase_name),
+            AvatarStyle::Manual => config::custom_avatar_url(lowercase_name),
         };
         Self {
             name: display_name,

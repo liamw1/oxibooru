@@ -287,11 +287,11 @@ pub struct PublicConfig {
 pub struct Config {
     #[serde(skip)]
     pub args: Args,
-    pub data_url: String,
     pub webhooks: Vec<Url>,
     pub password_secret: SecretString,
     pub content_secret: SecretString,
-    pub domain: Option<SmallString>,
+    #[serde(default, deserialize_with = "deserialize_domain")]
+    pub domain: Option<Url>,
     pub delete_source_files: bool,
     pub append_tag_implications_on_post_edit: bool,
     pub post_similarity_threshold: f64,
@@ -328,6 +328,19 @@ impl Config {
         &self.public_info.privileges
     }
 
+    pub fn base_path(&self) -> &str {
+        self.domain
+            .as_ref()
+            .map_or("", |domain| domain.path().trim_end_matches('/'))
+    }
+
+    pub fn cookie_path(&self) -> String {
+        match self.base_path() {
+            "" => String::from("/"),
+            base_path => base_path.to_owned(),
+        }
+    }
+
     pub fn regex(&self, regex_type: RegexType) -> &Regex {
         match regex_type {
             RegexType::Pool => &self.pool_name_regex,
@@ -343,18 +356,18 @@ impl Config {
     pub fn avatar_url(&self, lowercase_username: &str, avatar_style: AvatarStyle) -> String {
         match avatar_style {
             AvatarStyle::Gravatar => hash::gravatar_url(self, lowercase_username),
-            AvatarStyle::Manual => self.custom_avatar_url(lowercase_username),
+            AvatarStyle::Manual => custom_avatar_url(lowercase_username),
         }
     }
+}
 
-    /// Returns URL to custom user avatar.
-    pub fn custom_avatar_url(&self, lowercase_username: &str) -> String {
-        // Encode characters that are invalid or could allow for file traversal, and the encode again for the URL
-        let encoded_username =
-            percent_encoding::utf8_percent_encode(lowercase_username, INVALID_USERNAME_CHARS).to_string();
-        let double_encoded_username = percent_encoding::utf8_percent_encode(&encoded_username, NON_ALPHANUMERIC);
-        format!("{}/avatars/{double_encoded_username}.png", self.data_url.trim_end_matches('/'))
-    }
+/// Returns URL to custom user avatar.
+pub fn custom_avatar_url(lowercase_username: &str) -> String {
+    // Encode characters that are invalid or could allow for file traversal, and the encode again for the URL
+    let encoded_username =
+        percent_encoding::utf8_percent_encode(lowercase_username, INVALID_USERNAME_CHARS).to_string();
+    let double_encoded_username = percent_encoding::utf8_percent_encode(&encoded_username, NON_ALPHANUMERIC);
+    format!("data/{}/{double_encoded_username}.png", Directory::Avatars)
 }
 
 /// Reads commandline args.
@@ -524,6 +537,15 @@ fn create_config(args: Args) -> Config {
     config.anonymous_preferences.merge(&config.restricted_preferences);
 
     config
+}
+
+fn deserialize_domain<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Url>, D::Error> {
+    let domain = Url::deserialize(deserializer)?;
+    if domain.has_host() {
+        Ok(Some(domain))
+    } else {
+        Err(serde::de::Error::custom("domain must start with http:// or https://"))
+    }
 }
 
 mod serde_regex {
