@@ -197,7 +197,7 @@ pub async fn parse_multipart<T: DeserializeOwned>(
         {
             files.push(file.finish().await);
         }
-        let task = filesystem::save_uploaded_file(&ctx.config, field)
+        let task = filesystem::save_uploaded_file(ctx, field)
             .await
             .map(|token| tokio::spawn(create_thumbnail(ctx.clone(), token)));
         pending_files.push_back(PendingFile {
@@ -260,7 +260,7 @@ impl PendingFile {
 async fn create_thumbnail(ctx: Context, token: UploadToken) -> ApiResult<UploadToken> {
     let properties = Content::Token(token).get_or_compute_properties(ctx.to_api()).await?;
     tokio::task::spawn_blocking(move || {
-        filesystem::save_upload_thumbnail(&ctx.config, &properties.token, properties.thumbnail)?;
+        filesystem::save_upload_thumbnail(&ctx.env, &properties.token, properties.thumbnail)?;
         Ok(properties.token)
     })
     .await?

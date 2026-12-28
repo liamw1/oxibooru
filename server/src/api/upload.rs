@@ -75,7 +75,7 @@ async fn upload(ctx: Context, body: JsonOrMultipart<UploadBody>) -> ApiResult<Js
     match body {
         JsonOrMultipart::Json(payload) => upload_from_url(&ctx, payload).await,
         JsonOrMultipart::Multipart(payload) => {
-            let decoded_body = upload::extract(&ctx.config, payload, [PartName::Content]).await?;
+            let decoded_body = upload::extract(&ctx, payload, [PartName::Content]).await?;
             if let [Some(token)] = decoded_body.files {
                 Ok(Json(UploadResponse { token }))
             } else if let Some(metadata) = decoded_body.metadata {

@@ -13,7 +13,7 @@ use serde::ser::SerializeStruct;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::HashMap;
 use std::error::Error;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 use strum::{Display, EnumCount, EnumIter, EnumTable, IntoEnumIterator, IntoStaticStr};
 use url::Url;
@@ -31,8 +31,7 @@ pub struct Args {
 }
 
 pub struct Env {
-    pub http_origin: Option<String>,
-    pub http_referer: Option<String>,
+    pub data_dir: PathBuf,
     pub domain_port: Option<u16>,
     pub server_port: u16,
     postgres_user: SecretString,
@@ -40,6 +39,21 @@ pub struct Env {
     postgres_hostname: SecretString,
     postgres_port: u16,
     postgres_database: SecretString,
+}
+
+impl Env {
+    pub fn path(&self, directory: Directory) -> PathBuf {
+        let folder: &str = directory.into();
+        self.data_dir.join(folder)
+    }
+
+    /// Returns path to custom user avatar on disk.
+    pub fn custom_avatar_path(&self, lowercase_username: &str) -> PathBuf {
+        // Encode characters that could allow for file traversal
+        let encoded_username = percent_encoding::utf8_percent_encode(lowercase_username, INVALID_USERNAME_CHARS);
+        let filename = format!("{encoded_username}.png");
+        self.path(Directory::Avatars).join(filename)
+    }
 }
 
 #[derive(Debug, Display, Clone, Copy, PartialEq, Eq)]
@@ -273,7 +287,6 @@ pub struct PublicConfig {
 pub struct Config {
     #[serde(skip)]
     pub args: Args,
-    pub data_dir: PathBuf,
     pub data_url: String,
     pub webhooks: Vec<Url>,
     pub password_secret: SecretString,
@@ -326,11 +339,6 @@ impl Config {
         }
     }
 
-    pub fn path(&self, directory: Directory) -> PathBuf {
-        let folder: &str = directory.into();
-        self.data_dir.join(folder)
-    }
-
     /// Returns a URL to either a custom or gravatar avatar depending on the given `avatar_style`.
     pub fn avatar_url(&self, lowercase_username: &str, avatar_style: AvatarStyle) -> String {
         match avatar_style {
@@ -346,14 +354,6 @@ impl Config {
             percent_encoding::utf8_percent_encode(lowercase_username, INVALID_USERNAME_CHARS).to_string();
         let double_encoded_username = percent_encoding::utf8_percent_encode(&encoded_username, NON_ALPHANUMERIC);
         format!("{}/avatars/{double_encoded_username}.png", self.data_url.trim_end_matches('/'))
-    }
-
-    /// Returns path to custom user avatar on disk.
-    pub fn custom_avatar_path(&self, lowercase_username: &str) -> PathBuf {
-        // Encode characters that could allow for file traversal
-        let encoded_username = percent_encoding::utf8_percent_encode(lowercase_username, INVALID_USERNAME_CHARS);
-        let filename = format!("{encoded_username}.png");
-        self.path(Directory::Avatars).join(filename)
     }
 }
 
@@ -376,14 +376,21 @@ pub fn read_args() -> Args {
 }
 
 /// Reads all environment variables used by server.
-pub fn read_env(config: &Config) -> Result<Arc<Env>, Box<dyn Error>> {
+pub fn read_env(config: &Config) -> Result<Env, Box<dyn Error>> {
+    const DEFAULT_DATA_DIR: &str = "/data";
     const DEFAULT_SERVER_PORT: u16 = 6666;
     const DEFAULT_POSTGRES_PORT: u16 = 5432;
 
-    load_dotenv(config)?;
+    let env_path = load_dotenv(config)?;
 
-    let http_origin = std::env::var("HTTP_ORIGIN").ok();
-    let http_referer = std::env::var("HTTP_REFERER").ok();
+    // In Docker, data is always mounted at `/data`. Outside of Docker, use `MOUNT_DATA` from the `.env` directly.
+    // If `MOUNT_DATA` is a relative path, it's relative to the `.env` file, not the working directory.
+    let data_dir = env_path
+        .as_deref()
+        .and_then(Path::parent)
+        .zip(std::env::var_os("MOUNT_DATA"))
+        .map_or_else(|| DEFAULT_DATA_DIR.into(), |(env_dir, mount_data)| env_dir.join(mount_data));
+
     let domain_port = std::env::var("PORT").ok().and_then(|port| port.parse().ok());
 
     let server_port = std::env::var("SERVER_PORT")
@@ -400,9 +407,8 @@ pub fn read_env(config: &Config) -> Result<Arc<Env>, Box<dyn Error>> {
         .unwrap_or(DEFAULT_POSTGRES_PORT);
     let postgres_database = std::env::var("POSTGRES_DB").map(SecretString::from)?;
 
-    Ok(Arc::new(Env {
-        http_origin,
-        http_referer,
+    Ok(Env {
+        data_dir,
         domain_port,
         server_port,
         postgres_user,
@@ -410,7 +416,7 @@ pub fn read_env(config: &Config) -> Result<Arc<Env>, Box<dyn Error>> {
         postgres_hostname,
         postgres_port,
         postgres_database,
-    }))
+    })
 }
 
 /// Deserializes the `config.toml`.
@@ -467,19 +473,20 @@ const DEFAULT_CONFIG: &str = include_str!("../config.toml.dist");
 
 #[cfg(not(feature = "load_env"))]
 #[allow(clippy::unnecessary_wraps)]
-fn load_dotenv(_config: &Config) -> Result<(), !> {
-    Ok(())
+fn load_dotenv(_config: &Config) -> Result<Option<PathBuf>, !> {
+    Ok(None)
 }
 
 #[cfg(feature = "load_env")]
-fn load_dotenv(config: &Config) -> dotenvy::Result<PathBuf> {
+fn load_dotenv(config: &Config) -> dotenvy::Result<Option<PathBuf>> {
     if let Some(env_path) = config.args.env_path.as_deref() {
         // If env_path is specified in args, read from that path
         dotenvy::from_filename(env_path)
     } else {
-        // Otherwise, try to read a `.env` from the working directory or its parent
-        dotenvy::from_filename(".env").or_else(|_| dotenvy::from_filename("../.env"))
+        // Otherwise, try to read a `.env` from the working directory or its parents
+        dotenvy::from_filename(".env")
     }
+    .map(Some)
 }
 
 fn create_config(args: Args) -> Config {

@@ -56,10 +56,6 @@ impl AppState {
     pub fn full_url(&self, relative_url: &str) -> String {
         let domain = if let Some(domain) = self.config.domain.as_deref() {
             domain
-        } else if let Some(domain) = self.env.http_origin.as_deref() {
-            domain
-        } else if let Some(domain) = self.env.http_referer.as_deref() {
-            domain
         } else if let Some(port) = self.env.domain_port {
             &format!("http://localhost:{port}")
         } else {
@@ -110,7 +106,7 @@ pub fn initialize(state: &AppState) -> Result<(), Box<dyn Error + Send + Sync>> 
     let mut conn = state.connection_pool.get_blocking()?;
     db::check_signature_version(&mut conn)?; // We do this after admin mode check so that users can update signatures
     middleware::initialize_snapshot_counter(&mut conn)?;
-    filesystem::spawn_temporary_uploads_cleanup_task(Arc::clone(&state.config));
+    filesystem::spawn_temporary_uploads_cleanup_task(Arc::clone(&state.env));
     Ok(())
 }
 

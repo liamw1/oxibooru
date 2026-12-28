@@ -1,6 +1,7 @@
 use crate::api::error::{ApiError, ApiResult};
+use crate::app::AppState;
 use crate::auth;
-use crate::config::Config;
+use crate::config::Env;
 use crate::filesystem::{self, Directory};
 use crate::model::enums::MimeType;
 use crate::string::SmallString;
@@ -37,8 +38,8 @@ impl UploadToken {
         self.mime_type
     }
 
-    pub fn path(&self, config: &Config) -> PathBuf {
-        config.path(Directory::TemporaryUploads).join(&self.token)
+    pub fn path(&self, env: &Env) -> PathBuf {
+        env.path(Directory::TemporaryUploads).join(&self.token)
     }
 
     pub fn thumbnail_name(&self) -> String {
@@ -46,8 +47,8 @@ impl UploadToken {
         format!("{stem}-thumbnail.jpg")
     }
 
-    pub fn thumbnail_path(&self, config: &Config) -> PathBuf {
-        config.path(Directory::TemporaryUploads).join(self.thumbnail_name())
+    pub fn thumbnail_path(&self, env: &Env) -> PathBuf {
+        env.path(Directory::TemporaryUploads).join(self.thumbnail_name())
     }
 }
 
@@ -85,7 +86,7 @@ pub struct Body<const N: usize> {
 
 /// Attempts to extract given `fields` and optional JSON "metadata" field from given `form_data`.
 pub async fn extract<const N: usize>(
-    config: &Config,
+    state: &AppState,
     mut form_data: Multipart,
     fields: [PartName; N],
 ) -> ApiResult<Body<N>> {
@@ -119,7 +120,7 @@ pub async fn extract<const N: usize>(
         }
 
         if let Some(index) = position {
-            files[index] = filesystem::save_uploaded_file(config, field).await.map(Some)?;
+            files[index] = filesystem::save_uploaded_file(state, field).await.map(Some)?;
         } else {
             metadata = field.bytes().await.map(Some)?;
         }

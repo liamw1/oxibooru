@@ -67,7 +67,7 @@ pub async fn from_url(ctx: &Context, url: Url) -> ApiResult<UploadToken> {
         response = ctx.downloader.get(url).headers(headers).send().await?;
     }
     let response = response.error_for_status()?;
-    filesystem::save_uploaded_file(&ctx.config, response.bytes_stream()).await
+    filesystem::save_uploaded_file(ctx, response.bytes_stream()).await
 }
 
 /// DNS resolver that filters out non-public addresses.

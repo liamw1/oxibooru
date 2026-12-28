@@ -62,7 +62,7 @@ impl Content {
             return Ok(properties.thumbnail.clone());
         }
 
-        let temp_path = token.path(&ctx.config);
+        let temp_path = token.path(&ctx.env);
         tokio::task::spawn_blocking(move || {
             decode::representative_image(&ctx.config, &temp_path, token.mime_type())
                 .map(|image| thumbnail::create(&ctx.config, image, thumbnail_type))

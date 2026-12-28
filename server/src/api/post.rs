@@ -472,7 +472,7 @@ pub async fn reverse_search(
     match body {
         JsonOrMultipart::Json(payload) => reverse_search_impl(ctx, params, payload).await,
         JsonOrMultipart::Multipart(payload) => {
-            let decoded_body = upload::extract(&ctx.config, payload, [PartName::Content]).await?;
+            let decoded_body = upload::extract(&ctx, payload, [PartName::Content]).await?;
             let reverse_search_body = if let [Some(content_token)] = decoded_body.files {
                 ReverseSearchBody {
                     content_token: Some(content_token),
@@ -564,7 +564,7 @@ pub async fn create(
     match body {
         JsonOrMultipart::Json(payload) => create_impl(ctx, params, payload).await,
         JsonOrMultipart::Multipart(payload) => {
-            let decoded_body = upload::extract(&ctx.config, payload, [PartName::Content, PartName::Thumbnail]).await?;
+            let decoded_body = upload::extract(&ctx, payload, [PartName::Content, PartName::Thumbnail]).await?;
             let metadata = decoded_body.metadata.ok_or(ApiError::MissingMetadata)?;
             let mut new_post: PostCreateBody = serde_json::from_slice(&metadata)?;
             let [content_token, thumbnail_token] = decoded_body.files;
@@ -824,7 +824,7 @@ pub async fn update(
     match body {
         JsonOrMultipart::Json(payload) => update_impl(ctx, post_id, params, payload).await,
         JsonOrMultipart::Multipart(payload) => {
-            let decoded_body = upload::extract(&ctx.config, payload, [PartName::Content, PartName::Thumbnail]).await?;
+            let decoded_body = upload::extract(&ctx, payload, [PartName::Content, PartName::Thumbnail]).await?;
             let metadata = decoded_body.metadata.ok_or(ApiError::MissingMetadata)?;
             let mut post_update: PostUpdateBody = serde_json::from_slice(&metadata)?;
             let [content_token, thumbnail_token] = decoded_body.files;
@@ -1107,7 +1107,7 @@ async fn create_impl(ctx: Context, params: ResourceParams<Field>, body: PostCrea
         .execute(conn)?;
 
         // Move content to permanent location
-        let temp_path = content_properties.token.path(&ctx.config);
+        let temp_path = content_properties.token.path(&ctx.env);
         filesystem::move_file(&temp_path, &post_hash.content_path(post.mime_type))?;
 
         // Create thumbnails
@@ -1264,7 +1264,7 @@ async fn update_impl(
             diesel::delete(post_signature::table.find(post_id)).execute(conn)?;
             new_post_signature.insert_into(post_signature::table).execute(conn)?;
 
-            let temp_path = content_properties.token.path(&ctx.config);
+            let temp_path = content_properties.token.path(&ctx.env);
             let new_hash = PostHash::new(ctx, post_id, new_post.checksum, Some(new_post.custom_thumbnail_size));
             filesystem::move_file(&temp_path, &new_hash.content_path(new_post.mime_type))?;
             new_post.generated_thumbnail_size =

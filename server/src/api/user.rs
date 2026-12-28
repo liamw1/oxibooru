@@ -207,7 +207,7 @@ pub async fn create(
     match body {
         JsonOrMultipart::Json(payload) => create_impl(ctx, params, payload).await,
         JsonOrMultipart::Multipart(payload) => {
-            let decoded_body = upload::extract(&ctx.config, payload, [PartName::Avatar]).await?;
+            let decoded_body = upload::extract(&ctx, payload, [PartName::Avatar]).await?;
             let metadata = decoded_body.metadata.ok_or(ApiError::MissingMetadata)?;
             let mut new_user: UserCreateBody = serde_json::from_slice(&metadata)?;
             if let [Some(avatar_token)] = decoded_body.files {
@@ -292,7 +292,7 @@ pub async fn update(
     match body {
         JsonOrMultipart::Json(payload) => update_impl(ctx, username, params, payload).await,
         JsonOrMultipart::Multipart(payload) => {
-            let decoded_body = upload::extract(&ctx.config, payload, [PartName::Avatar]).await?;
+            let decoded_body = upload::extract(&ctx, payload, [PartName::Avatar]).await?;
             let metadata = decoded_body.metadata.ok_or(ApiError::MissingMetadata)?;
             let mut user_update: UserUpdateBody = serde_json::from_slice(&metadata)?;
             if let [Some(avatar_token)] = decoded_body.files {
@@ -429,7 +429,7 @@ async fn create_impl(ctx: Context, params: ResourceParams<Field>, body: UserCrea
                     ctx.verify_privilege(Action::UserEditAnyAvatar)?;
                 }
 
-                update::user::avatar(conn, &ctx.config, user_id, &lowercase_name, avatar)?;
+                update::user::avatar(conn, &ctx.env, user_id, &lowercase_name, avatar)?;
             }
 
             Ok::<_, ApiError>(user_id)
@@ -526,7 +526,7 @@ async fn update_impl(
                     ctx.verify_privilege(Action::UserEditAnyAvatar)?;
                 }
 
-                update::user::avatar(conn, &ctx.config, user_id, &lowercase_name, avatar)?;
+                update::user::avatar(conn, &ctx.env, user_id, &lowercase_name, avatar)?;
             }
             if let Some(new_name) = body.name.as_deref() {
                 ctx.verify_privilege(Action::UserEditSelfName)?;
@@ -543,9 +543,9 @@ async fn update_impl(
                 let new_name_lowercase: SmallString =
                     error::map_unique_violation(update_result, ResourceProperty::UserName)?;
 
-                let old_custom_avatar_path = ctx.config.custom_avatar_path(&lowercase_name);
+                let old_custom_avatar_path = ctx.env.custom_avatar_path(&lowercase_name);
                 if old_custom_avatar_path.try_exists()? {
-                    let new_custom_avatar_path = ctx.config.custom_avatar_path(&new_name_lowercase);
+                    let new_custom_avatar_path = ctx.env.custom_avatar_path(&new_name_lowercase);
                     filesystem::move_file(&old_custom_avatar_path, &new_custom_avatar_path)?;
                 }
             }

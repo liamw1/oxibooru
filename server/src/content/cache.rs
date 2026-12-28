@@ -85,7 +85,7 @@ pub fn remove_or_compute_properties(ctx: &Context, content_token: UploadToken) -
 
 /// Computes content properties without storing them in cache.
 fn compute_properties_no_cache(ctx: &Context, token: UploadToken) -> ApiResult<CachedProperties> {
-    let temp_path = token.path(&ctx.config);
+    let temp_path = token.path(&ctx.env);
     let file_size = content::map_read_result(filesystem::file_size(&temp_path))?;
     let (checksum, md5_checksum) = content::map_read_result(hash::compute_checksums(&temp_path))?;
 

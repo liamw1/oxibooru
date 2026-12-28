@@ -71,24 +71,24 @@ impl<'a> PostHash<'a> {
     /// Returns path to post content on disk.
     pub fn content_path(&self, content_type: MimeType) -> PathBuf {
         let filename = format!("{}.{}", self.file_stem, content_type.extension());
-        self.state.config.path(Directory::Posts).join(filename)
+        self.state.env.path(Directory::Posts).join(filename)
     }
 
     pub fn deleted_content_path(&self, content_type: MimeType) -> PathBuf {
         let filename = format!("{}.{}", self.file_stem, content_type.extension());
-        self.state.config.path(Directory::DeletedPosts).join(filename)
+        self.state.env.path(Directory::DeletedPosts).join(filename)
     }
 
     /// Returns path to generated post thumbnail on disk.
     pub fn generated_thumbnail_path(&self) -> PathBuf {
         let filename = format!("{}.{THUMBNAIL_EXTENSION}", self.file_stem);
-        self.state.config.path(Directory::GeneratedThumbnails).join(filename)
+        self.state.env.path(Directory::GeneratedThumbnails).join(filename)
     }
 
     /// Returns path to custom post thumbnail on disk.
     pub fn custom_thumbnail_path(&self) -> PathBuf {
         let filename = format!("{}.{THUMBNAIL_EXTENSION}", custom_thumbnail_stem(self.state, self.post_id));
-        self.state.config.path(Directory::CustomThumbnails).join(filename)
+        self.state.env.path(Directory::CustomThumbnails).join(filename)
     }
 
     fn has_custom_thumbnail(&self) -> bool {

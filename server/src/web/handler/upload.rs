@@ -204,7 +204,7 @@ async fn upload_one(ctx: &Context, form: &mut UploadForm, index: usize) -> WebRe
     let Some(mut uploadable) = form.uploads.remove(&index) else {
         return Ok(true);
     };
-    let is_missing = matches!(tokio::fs::try_exists(uploadable.token.path(&ctx.config)).await, Ok(false));
+    let is_missing = matches!(tokio::fs::try_exists(uploadable.token.path(&ctx.env)).await, Ok(false));
     let verdict = if is_missing {
         Verdict::Reject(MISSING_CONTENT_MESSAGE.to_owned())
     } else {

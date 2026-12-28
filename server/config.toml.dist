@@ -7,7 +7,6 @@ content_secret = "change"
 #domain: # example: http://example.com
 
 data_url = "data"
-data_dir = "/data"
 
 # Webhooks to call when events occur (such as post/tag/user/etc. changes).
 # The listed urls will be called with a HTTP POST request with a payload

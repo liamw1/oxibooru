@@ -1,5 +1,6 @@
 use crate::api::error::{ApiError, ApiResult};
-use crate::config::Config;
+use crate::app::AppState;
+use crate::config::{Config, Env};
 use crate::content::decode;
 use crate::content::hash::PostHash;
 use crate::content::upload::UploadToken;
@@ -45,7 +46,7 @@ pub fn file_size(path: &Path) -> std::io::Result<i64> {
 ///
 /// Does not perform cleanup on error. It instead relies on the cleanup task spawned from
 /// `spawn_temporary_uploads_cleanup_task` to clean out failed uploads.
-pub async fn save_uploaded_file<S, E>(config: &Config, stream: S) -> ApiResult<UploadToken>
+pub async fn save_uploaded_file<S, E>(state: &AppState, stream: S) -> ApiResult<UploadToken>
 where
     S: Stream<Item = Result<Bytes, E>>,
     ApiError: From<E>,
@@ -57,7 +58,7 @@ where
 
     let mut stream = pin!(stream);
     let mut next_chunk = async || std::future::poll_fn(|ctx| stream.as_mut().poll_next(ctx)).await;
-    let max_upload_size = usize::try_from(config.limits.max_upload_size).unwrap_or(usize::MAX);
+    let max_upload_size = usize::try_from(state.config.limits.max_upload_size).unwrap_or(usize::MAX);
 
     // Buffer enough of the stream to infer MIME type
     let mut total = 0;
@@ -74,10 +75,10 @@ where
     }
     let mime_type = decode::infer_mime_type(&prefix)?;
 
-    std::fs::create_dir_all(config.path(Directory::TemporaryUploads))?;
+    std::fs::create_dir_all(state.env.path(Directory::TemporaryUploads))?;
 
     let upload_token = UploadToken::new(mime_type);
-    let upload_path = upload_token.path(config);
+    let upload_path = upload_token.path(&state.env);
 
     // Create a buffered writer to reduce frequency of syscalls when writing file
     let file = File::create(upload_path).await?;
@@ -98,23 +99,23 @@ where
 }
 
 /// Saves `thumbnail` of the temporary upload represented by `token` to disk.
-pub fn save_upload_thumbnail(config: &Config, token: &UploadToken, thumbnail: DynamicImage) -> ImageResult<()> {
-    thumbnail.into_rgb8().save(token.thumbnail_path(config))
+pub fn save_upload_thumbnail(env: &Env, token: &UploadToken, thumbnail: DynamicImage) -> ImageResult<()> {
+    thumbnail.into_rgb8().save(token.thumbnail_path(env))
 }
 
 /// Saves custom avatar `thumbnail` for user with lowercase name `lowercase_username` to disk.
 /// Returns size of the thumbnail in bytes.
-pub fn save_custom_avatar(config: &Config, lowercase_username: &str, thumbnail: DynamicImage) -> ImageResult<i64> {
-    std::fs::create_dir_all(config.path(Directory::Avatars))?;
+pub fn save_custom_avatar(env: &Env, lowercase_username: &str, thumbnail: DynamicImage) -> ImageResult<i64> {
+    std::fs::create_dir_all(env.path(Directory::Avatars))?;
 
-    let avatar_path = config.custom_avatar_path(lowercase_username);
+    let avatar_path = env.custom_avatar_path(lowercase_username);
     thumbnail.into_rgb8().save(&avatar_path)?;
     file_size(&avatar_path).map_err(ImageError::from)
 }
 
 /// Deletes custom avatar for user with lowercase name `lowercase_username` from disk, if it exists.
-pub fn delete_custom_avatar(config: &Config, lowercase_username: &str) -> std::io::Result<()> {
-    let custom_avatar_path = config.custom_avatar_path(lowercase_username);
+pub fn delete_custom_avatar(env: &Env, lowercase_username: &str) -> std::io::Result<()> {
+    let custom_avatar_path = env.custom_avatar_path(lowercase_username);
     remove_if_exists(&custom_avatar_path)
 }
 
@@ -195,7 +196,7 @@ pub fn remove_if_exists(file: &Path) -> std::io::Result<()> {
 
 /// Spawns an asynchronous task that periodically checks the temporary
 /// upload directory for stale file uploads and deletes them.
-pub fn spawn_temporary_uploads_cleanup_task(config: Arc<Config>) {
+pub fn spawn_temporary_uploads_cleanup_task(env: Arc<Env>) {
     const SWEEP_INTERVAL: Duration = Duration::from_hours(4);
 
     tokio::spawn(async move {
@@ -204,7 +205,7 @@ pub fn spawn_temporary_uploads_cleanup_task(config: Arc<Config>) {
         interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
             interval.tick().await;
-            remove_stale_uploads(&config, &mut uploads);
+            remove_stale_uploads(&env, &mut uploads);
         }
     });
 }
@@ -218,8 +219,8 @@ fn save_post_thumbnail(path: &Path, thumbnail: DynamicImage) -> ImageResult<i64>
 }
 
 /// Removes any stale files in the temporary uploads directory that are contained within `uploads`.
-fn remove_stale_uploads(config: &Config, uploads: &mut HashMap<PathBuf, u64>) {
-    let temporary_uploads_path = config.path(Directory::TemporaryUploads);
+fn remove_stale_uploads(env: &Env, uploads: &mut HashMap<PathBuf, u64>) {
+    let temporary_uploads_path = env.path(Directory::TemporaryUploads);
     let directory_iter = match std::fs::read_dir(temporary_uploads_path) {
         Ok(iter) => iter,
         Err(err) => {

@@ -29,9 +29,9 @@ pub fn reset_filenames_impl(state: &AppState) -> AdminResult<()> {
     let _timer = Timer::new("reset_filenames");
     let mut conn = state.connection_pool.get_blocking()?;
 
-    if state.config.path(Directory::GeneratedThumbnails).try_exists()? {
+    if state.env.path(Directory::GeneratedThumbnails).try_exists()? {
         let progress = ProgressReporter::new(Level::INFO, "Generated thumbnails renamed", PRINT_INTERVAL);
-        for entry in WalkDir::new(state.config.path(Directory::GeneratedThumbnails)) {
+        for entry in WalkDir::new(state.env.path(Directory::GeneratedThumbnails)) {
             admin::is_cancelled()?;
 
             let entry = entry?;
@@ -64,9 +64,9 @@ pub fn reset_filenames_impl(state: &AppState) -> AdminResult<()> {
             }
         }
     }
-    if state.config.path(Directory::CustomThumbnails).try_exists()? {
+    if state.env.path(Directory::CustomThumbnails).try_exists()? {
         let progress = ProgressReporter::new(Level::INFO, "Custom thumbnails renamed", PRINT_INTERVAL);
-        for entry in WalkDir::new(state.config.path(Directory::CustomThumbnails)) {
+        for entry in WalkDir::new(state.env.path(Directory::CustomThumbnails)) {
             admin::is_cancelled()?;
 
             let entry = entry?;
@@ -100,7 +100,7 @@ pub fn reset_filenames_impl(state: &AppState) -> AdminResult<()> {
         }
     }
 
-    let posts_directory = state.config.path(Directory::Posts);
+    let posts_directory = state.env.path(Directory::Posts);
     if posts_directory.try_exists()? {
         let progress = ProgressReporter::new(Level::INFO, "Posts renamed", PRINT_INTERVAL);
         for entry in WalkDir::new(&posts_directory) {
@@ -124,7 +124,7 @@ pub fn reset_filenames_impl(state: &AppState) -> AdminResult<()> {
                 .optional()?
             else {
                 let relative_path = path.strip_prefix(&posts_directory).map_err(|err| err.to_string())?;
-                let new_path = state.config.path(Directory::DeletedPosts).join(relative_path);
+                let new_path = state.env.path(Directory::DeletedPosts).join(relative_path);
                 if let Err(err) = filesystem::move_file(path, &new_path) {
                     error!("Could not move {} to {}. Reason: {err}", path.display(), new_path.display());
                 } else {
@@ -156,9 +156,9 @@ pub fn reset_thumbnail_sizes(state: &AppState) {
 pub fn reset_thumbnail_sizes_impl(state: &AppState) -> AdminResult<()> {
     let _timer = Timer::new("reset_thumbnail_sizes");
     let mut conn = state.connection_pool.get_blocking()?;
-    if state.config.path(Directory::Avatars).try_exists()? {
+    if state.env.path(Directory::Avatars).try_exists()? {
         let progress = ProgressReporter::new(Level::INFO, "Avatar sizes cached", PRINT_INTERVAL);
-        for entry in WalkDir::new(state.config.path(Directory::Avatars)) {
+        for entry in WalkDir::new(state.env.path(Directory::Avatars)) {
             admin::is_cancelled()?;
 
             let entry = entry?;
@@ -180,9 +180,9 @@ pub fn reset_thumbnail_sizes_impl(state: &AppState) -> AdminResult<()> {
             progress.increment();
         }
     }
-    if state.config.path(Directory::CustomThumbnails).try_exists()? {
+    if state.env.path(Directory::CustomThumbnails).try_exists()? {
         let progress = ProgressReporter::new(Level::INFO, "Custom thumbnails sizes cached", PRINT_INTERVAL);
-        for entry in WalkDir::new(state.config.path(Directory::CustomThumbnails)) {
+        for entry in WalkDir::new(state.env.path(Directory::CustomThumbnails)) {
             admin::is_cancelled()?;
 
             let entry = entry?;
@@ -204,9 +204,9 @@ pub fn reset_thumbnail_sizes_impl(state: &AppState) -> AdminResult<()> {
             progress.increment();
         }
     }
-    if state.config.path(Directory::GeneratedThumbnails).try_exists()? {
+    if state.env.path(Directory::GeneratedThumbnails).try_exists()? {
         let progress = ProgressReporter::new(Level::INFO, "Generated thumbnail sizes cached", PRINT_INTERVAL);
-        for entry in WalkDir::new(state.config.path(Directory::GeneratedThumbnails)) {
+        for entry in WalkDir::new(state.env.path(Directory::GeneratedThumbnails)) {
             admin::is_cancelled()?;
 
             let entry = entry?;
@@ -447,9 +447,9 @@ pub fn reset_statistics_impl(state: &AppState) -> AdminResult<()> {
         .set(database_statistics::disk_usage.eq(0))
         .execute(&mut conn)?;
 
-    if state.config.path(Directory::Posts).try_exists()? {
+    if state.env.path(Directory::Posts).try_exists()? {
         let progress = ProgressReporter::new(Level::INFO, "Posts content sizes cached", PRINT_INTERVAL);
-        for entry in WalkDir::new(state.config.path(Directory::Posts)) {
+        for entry in WalkDir::new(state.env.path(Directory::Posts)) {
             admin::is_cancelled()?;
 
             let entry = entry?;

@@ -2,7 +2,6 @@ use crate::admin::AdminResult;
 use crate::api::error::ApiResult;
 use crate::app::AppState;
 use crate::auth::{header, session};
-use crate::config::Config;
 use crate::content::hash::{Checksum, Md5Checksum, PostHash};
 use crate::content::{decode, download, signature};
 use crate::db::Connection;
@@ -122,7 +121,7 @@ pub fn media_path(filename: &str) -> PathBuf {
 /// `temp_name` can then be used as a `contentToken` for requests that require it.
 pub fn simulate_upload(media_filename: &str, temp_name: &str) -> std::io::Result<u64> {
     let state = get_state();
-    let temporary_uploads_path = state.config.path(Directory::TemporaryUploads);
+    let temporary_uploads_path = state.env.path(Directory::TemporaryUploads);
     let media_path = media_path(media_filename);
 
     std::fs::create_dir_all(&temporary_uploads_path)?;
@@ -150,10 +149,10 @@ pub async fn verify_response_with_credentials(
     request: &str,
     relative_path: &str,
 ) -> ApiResult<()> {
+    let mut app_state = get_state();
     let mut expected_response: Option<Value> = None;
     let mut expected_snapshot: Option<Value> = None;
     let mut body: Option<Value> = None;
-    let mut config: Option<Config> = None;
     for entry in std::fs::read_dir(asset_path("request", relative_path))
         .unwrap_or_else(|err| panic!("Could not read {relative_path}. Details: {err}"))
     {
@@ -163,21 +162,13 @@ pub async fn verify_response_with_credentials(
             Some("response.json") => expected_response = Some(serde_json::from_str(&file_contents)?),
             Some("snapshot.json") => expected_snapshot = Some(serde_json::from_str(&file_contents)?),
             Some("body.json") => body = Some(serde_json::from_str(&file_contents)?),
-            Some("config.toml") => config = Some(config::test_config(Some(relative_path))),
+            Some("config.toml") => app_state.config = Arc::new(config::test_config(Some(relative_path))),
             Some(file_name) => panic!("Unexpected file name {file_name} in {relative_path}"),
             _ => panic!(
                 "Could not parse file name {} in {relative_path}",
                 path.file_name().unwrap_or(OsStr::new("")).display()
             ),
         }
-    }
-
-    // Optionally override default config
-    let mut app_state = get_state();
-    if let Some(mut config) = config {
-        // Data directory should not be overriden
-        config.data_dir = app_state.config.data_dir.clone();
-        app_state.config = Arc::new(config);
     }
 
     let (router, _) = api::routes(app_state).split_for_parts();
@@ -472,10 +463,9 @@ fn recreate_database() -> AdminResult<AppState> {
     let rng = &mut OsRng;
     let test_data_directory = std::env::temp_dir().join(rng.next_u64().to_string());
 
-    let mut test_config = config::test_config(None);
-    test_config.data_dir = test_data_directory;
-
-    let env = config::read_env(&test_config).expect("Must be able to read environment");
+    let test_config = config::test_config(None);
+    let mut env = config::read_env(&test_config).expect("Must be able to read environment");
+    env.data_dir = test_data_directory;
 
     // Drop and create test database via postgres database
     {
@@ -496,7 +486,7 @@ fn recreate_database() -> AdminResult<AppState> {
     db::run_database_migrations(&test_connection_pool).expect("Must be able to run test migrations");
 
     let downloader = download::create_client(&test_config).expect("Must be able to create downloader client");
-    let state = AppState::new(downloader, test_connection_pool, env, Arc::new(test_config));
+    let state = AppState::new(downloader, test_connection_pool, Arc::new(env), Arc::new(test_config));
 
     let mut conn = state.connection_pool.get_blocking()?;
     populate_database(&mut conn, &state)?;

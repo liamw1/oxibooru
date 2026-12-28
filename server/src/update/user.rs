@@ -1,5 +1,5 @@
 use crate::api::error::ApiResult;
-use crate::config::Config;
+use crate::config::Env;
 use crate::filesystem;
 use crate::schema::user;
 use crate::time::DateTime;
@@ -25,14 +25,14 @@ pub fn last_edit_time(conn: &mut PgConnection, user_id: i64) -> QueryResult<()> 
 /// Updates custom avatar for user.
 pub fn avatar(
     conn: &mut PgConnection,
-    config: &Config,
+    env: &Env,
     user_id: i64,
     lowercase_username: &str,
     avatar: DynamicImage,
 ) -> ApiResult<()> {
-    filesystem::delete_custom_avatar(config, lowercase_username)?;
+    filesystem::delete_custom_avatar(env, lowercase_username)?;
 
-    let avatar_size = filesystem::save_custom_avatar(config, lowercase_username, avatar)?;
+    let avatar_size = filesystem::save_custom_avatar(env, lowercase_username, avatar)?;
     diesel::update(user::table.find(user_id))
         .set(user::custom_avatar_size.eq(avatar_size))
         .execute(conn)?;

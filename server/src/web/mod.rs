@@ -68,9 +68,6 @@ impl IntoResponse for WebError {
 }
 
 pub fn routes(state: AppState) -> Router {
-    // TODO: Remove
-    dotenvy::from_filename("../.env").unwrap();
-    let data_dir = std::env::var("MOUNT_DATA").unwrap();
     let static_dir = format!("{PROJECT_ROOT}/static");
 
     let max_upload_size = usize::try_from(state.config.limits.max_upload_size).unwrap_or(usize::MAX);
@@ -81,7 +78,7 @@ pub fn routes(state: AppState) -> Router {
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::convert_error))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::session))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::slow))
-        .nest_service("/data", ServeDir::new(&data_dir))
+        .nest_service("/data", ServeDir::new(&state.env.data_dir))
         .nest_service("/static", ServeDir::new(&static_dir).precompressed_gzip())
         .with_state(state)
 }
