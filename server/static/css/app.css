@@ -1,0 +1,28 @@
+@import "account-view.css";
+@import "categories-view.css";
+@import "colors.css";
+@import "comment-control.css";
+@import "comment-list-view.css";
+@import "core-forms.css";
+@import "core-general.css";
+@import "expander-control.css";
+@import "help-view.css";
+@import "home-view.css";
+@import "item-input-control.css";
+@import "list-view.css";
+@import "nprogress.css";
+@import "pager.css";
+@import "post-content-control.css";
+@import "post-detail-view.css";
+@import "post-list-view.css";
+@import "post-main-view.css";
+@import "post-notes-overlay-control.css";
+@import "post-upload.css";
+@import "resource-view.css";
+@import "snapshots-list-view.css";
+@import "tag-input-control.css";
+@import "user-list-view.css";
+@import "user-view.css";
+
+/* TODO: Extract only the SVGs that client actually uses */
+@import "font-awesome.css";
