@@ -1,6 +1,6 @@
 use crate::api::doc::ApiDoc;
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::AppState;
+use crate::app::{self, AppState};
 use crate::auth::Client;
 use crate::config::{Config, RegexType};
 use crate::model::enums::UserRank;
@@ -61,6 +61,7 @@ pub fn routes(state: AppState) -> OpenApiRouter {
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::auth))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::post_to_webhooks))
         .route_layer(axum::middleware::from_fn(middleware::log_error))
+        .route_layer(app::compression_layer())
         .with_state(state)
         .fallback(|| async { (StatusCode::NOT_FOUND, "Route not found") })
 }

@@ -13,6 +13,8 @@ use tokio::net::TcpListener;
 use tokio::runtime::Handle;
 #[cfg(unix)]
 use tokio::signal::unix::SignalKind;
+use tower_http::CompressionLevel;
+use tower_http::compression::CompressionLayer;
 use tower_http::normalize_path::NormalizePathLayer;
 use tower_layer::Layer;
 use tracing::{debug, error, info, warn};
@@ -121,6 +123,11 @@ pub async fn run(state: AppState) -> std::io::Result<()> {
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await
+}
+
+pub fn compression_layer() -> CompressionLayer {
+    const LEVEL: CompressionLevel = CompressionLevel::Precise(3);
+    CompressionLayer::new().quality(LEVEL)
 }
 
 /// Logs given `message` and `error` to console and terminates the process.

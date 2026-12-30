@@ -1,6 +1,6 @@
 use crate::api;
 use crate::api::error::{ApiError, ApiResult};
-use crate::app::AppState;
+use crate::app::{self, AppState};
 use crate::config::{Action, Config, Env};
 use crate::extract::{Form, HxRequest, Json, Path, Query};
 use crate::filesystem::Directory;
@@ -79,6 +79,7 @@ pub fn routes(state: AppState) -> Router {
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::convert_error))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::session))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::slow))
+        .route_layer(app::compression_layer())
         .nest("/data", data_routes(&state.env))
         .merge(file_routes("/static", ServeDir::new(&static_dir).precompressed_gzip(), REVALIDATE))
         .with_state(state)
