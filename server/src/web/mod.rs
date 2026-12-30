@@ -80,7 +80,7 @@ pub fn routes(state: AppState) -> Router {
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::session))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::slow))
         .nest("/data", data_routes(&state.env))
-        .nest_service("/static", ServeDir::new(&static_dir).precompressed_gzip())
+        .merge(file_routes("/static", ServeDir::new(&static_dir).precompressed_gzip(), REVALIDATE))
         .with_state(state)
 }
 
@@ -89,6 +89,9 @@ type WebResult<T> = Result<T, WebError>;
 const CSP: &str = "img-src 'self' data: https://gravatar.com";
 const FLASH_COOKIE: &str = "flash";
 const PROJECT_ROOT: &str = env!("CARGO_MANIFEST_DIR");
+
+/// Cache policy for files that can be replaced without their URL changing.
+const REVALIDATE: &str = "no-cache";
 
 trait IntoHtmlExt {
     fn into_html(self) -> WebResult<Html>;
@@ -267,17 +270,29 @@ fn redirect_message(config: &Config, jar: CookieJar) -> (CookieJar, Message) {
 }
 
 fn data_routes(env: &Env) -> Router<AppState> {
+    // These are private so that shared caches don't keep serving posts after they've been deleted
+    const ONE_DAY: &str = "private, max-age=86400";
+    const IMMUTABLE: &str = "private, max-age=31536000, immutable";
+
     // Routes are matched before percent-decoding, so serving the whole data directory and blocking `deleted-posts`
     // could be bypassed with a URL like `/data/%64eleted-posts`
-    const PUBLIC_DIRECTORIES: [Directory; 5] = [
-        Directory::Avatars,
-        Directory::CustomThumbnails,
-        Directory::GeneratedThumbnails,
-        Directory::Posts,
-        Directory::TemporaryUploads,
+    const PUBLIC_DIRECTORIES: [(Directory, &str); 5] = [
+        (Directory::Avatars, REVALIDATE),
+        (Directory::CustomThumbnails, REVALIDATE),
+        (Directory::GeneratedThumbnails, ONE_DAY), // Admins can regenerate these in place
+        (Directory::Posts, IMMUTABLE),
+        (Directory::TemporaryUploads, ONE_DAY),
     ];
 
-    PUBLIC_DIRECTORIES.into_iter().fold(Router::new(), |router, directory| {
-        router.nest_service(&format!("/{directory}"), ServeDir::new(env.path(directory)))
-    })
+    PUBLIC_DIRECTORIES
+        .into_iter()
+        .fold(Router::new(), |router, (directory, cache_policy)| {
+            router.merge(file_routes(&format!("/{directory}"), ServeDir::new(env.path(directory)), cache_policy))
+        })
+}
+
+fn file_routes(path: &str, files: ServeDir, cache_policy: &'static str) -> Router<AppState> {
+    Router::new()
+        .nest_service(path, files)
+        .route_layer(axum::middleware::from_fn_with_state(cache_policy, middleware::cache_control))
 }

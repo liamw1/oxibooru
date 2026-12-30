@@ -9,8 +9,8 @@ use crate::web::{self, IntoHtmlExt, Tab, WebError, cookie, url};
 use ::url::Url;
 use askama::Template;
 use axum::extract::{Request, State};
-use axum::http::header::{HOST, ORIGIN, SET_COOKIE};
-use axum::http::{HeaderMap, Method};
+use axum::http::header::{CACHE_CONTROL, HOST, ORIGIN, SET_COOKIE};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum_extra::extract::CookieJar;
@@ -98,6 +98,16 @@ pub async fn convert_error(ctx: Context, hx: HxRequest, jar: CookieJar, req: Req
     (status, [("HX-Retarget", "body"), ("HX-Reswap", "innerHTML")], html).into_response()
 }
 
+pub async fn cache_control(State(cache_policy): State<&'static str>, req: Request, next: Next) -> Response {
+    let mut response = next.run(req).await;
+    if response.status().is_success() || response.status() == StatusCode::NOT_MODIFIED {
+        response
+            .headers_mut()
+            .insert(CACHE_CONTROL, HeaderValue::from_static(cache_policy));
+    }
+    response
+}
+
 pub async fn slow(State(state): State<AppState>, req: Request, next: Next) -> Response {
     const DELAY: Duration = Duration::from_secs(2);
     if state.config.args.slow {
@@ -183,7 +193,6 @@ fn is_same_origin_request(method: &Method, headers: &HeaderMap, configured_domai
 #[cfg(test)]
 mod test {
     use super::*;
-    use axum::http::HeaderValue;
 
     fn headers(pairs: &[(&'static str, &'static str)]) -> HeaderMap {
         pairs
