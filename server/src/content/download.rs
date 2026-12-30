@@ -38,7 +38,7 @@ pub fn create_client(config: &Config) -> reqwest::Result<Client> {
         .no_proxy() // Ignore HTTP_PROXY/HTTPS_PROXY etc. A configured proxy would make connections bypass PublicOnlyResolver entirely.
         .dns_resolver(Arc::new(PublicOnlyResolver))
         .redirect(Policy::custom(move |attempt| {
-            if attempt.previous().len() >= max_redirects {
+            if attempt.previous().len() > max_redirects {
                 return attempt.error("too many redirects");
             }
             // Redirect targets must also be https and not literal private IPs.
@@ -170,5 +170,104 @@ fn validate_url(url: &Url) -> Result<(), UrlValidationError> {
         Some(Host::Ipv6(ip)) if !ipv6_is_public(ip) => Err(UrlValidationError::ForbiddenAddress),
         Some(_) => Ok(()),
         None => Err(UrlValidationError::MissingHost),
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+    use crate::config;
+    use axum::extract::Path;
+    use axum::response::Redirect;
+    use axum::{Router, routing};
+    use tokio::net::TcpListener;
+
+    fn create_test_client(max_redirects: usize) -> Client {
+        let mut config = config::test_config(None);
+        config.limits.max_download_redirects = max_redirects;
+        create_client(&config).expect("Client must be constructible")
+    }
+
+    async fn start_server() -> std::io::Result<SocketAddr> {
+        let router = Router::new()
+            .route("/", routing::get(|| async {}))
+            .route("/redirect/{*url}", routing::get(|Path(url): Path<String>| async move { Redirect::to(&url) }));
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let address = listener.local_addr()?;
+        tokio::spawn(async move { axum::serve(listener, router).await });
+        Ok(address)
+    }
+
+    #[test]
+    fn url_validation() {
+        let validate = |url: &str| validate_url(&Url::parse(url).expect("Test URL must be valid"));
+
+        for url in [
+            "https://example.com/image.png",
+            "https://example.com:443",
+            "https://1.1.1.1",
+            "https://[2606:4700:4700::1111]",
+        ] {
+            assert!(validate(url).is_ok(), "{url}");
+        }
+
+        for url in [
+            "https://0.0.0.0",
+            "https://10.0.0.1",
+            "https://100.64.0.1",
+            "https://127.0.0.1",
+            "https://2130706433", // 127.0.0.1 as an integer
+            "https://169.254.169.254",
+            "https://172.16.0.1",
+            "https://192.168.0.1",
+            "https://[::1]",
+            "https://[::ffff:127.0.0.1]",
+            "https://[fc00::1]",
+            "https://[fe80::1]",
+        ] {
+            assert!(matches!(validate(url), Err(UrlValidationError::ForbiddenAddress)), "{url}");
+        }
+
+        assert!(matches!(validate("http://example.com"), Err(UrlValidationError::ForbiddenScheme)));
+        assert!(matches!(validate("https://example.com:8443"), Err(UrlValidationError::ForbiddenPort)));
+    }
+
+    #[tokio::test]
+    async fn redirects() -> std::io::Result<()> {
+        const MAX_REDIRECTS: usize = 5;
+
+        let address = start_server().await?;
+        let is_refused = async |max_redirects: usize, target: &str| {
+            let url = format!("http://{address}/redirect/{target}");
+            let result = create_test_client(max_redirects).get(url).send().await;
+            result.expect_err(target).is_redirect()
+        };
+
+        for target in [
+            "http://localhost",
+            "https://localhost:8443",
+            "https://127.0.0.1",
+            "https://[::1]",
+        ] {
+            assert!(is_refused(MAX_REDIRECTS, target).await, "{target}");
+        }
+
+        // This redirect is allowed, but fails afterwards when resolving `localhost`
+        assert!(!is_refused(MAX_REDIRECTS, "https://localhost").await);
+        assert!(is_refused(0, "https://localhost").await);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn private_hostnames() -> std::io::Result<()> {
+        let address = start_server().await?;
+        let client = create_test_client(0);
+
+        let by_ip = client.get(format!("http://{address}")).send().await;
+        assert!(by_ip.is_ok_and(|response| response.status().is_success()));
+
+        let by_hostname = client.get(format!("http://localhost:{}", address.port())).send().await;
+        assert!(by_hostname.is_err());
+        Ok(())
     }
 }
