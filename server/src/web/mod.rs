@@ -1,8 +1,9 @@
 use crate::api;
 use crate::api::error::{ApiError, ApiResult};
 use crate::app::AppState;
-use crate::config::{Action, Config};
+use crate::config::{Action, Config, Env};
 use crate::extract::{Form, HxRequest, Json, Path, Query};
+use crate::filesystem::Directory;
 use crate::model::settings::BrowsingSettings;
 use crate::resource::NotRequested;
 use crate::resource::pool_category::{Field as PoolCategoryField, PoolCategoryInfo};
@@ -78,7 +79,7 @@ pub fn routes(state: AppState) -> Router {
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::convert_error))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::session))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::slow))
-        .nest_service("/data", ServeDir::new(&state.env.data_dir))
+        .nest("/data", data_routes(&state.env))
         .nest_service("/static", ServeDir::new(&static_dir).precompressed_gzip())
         .with_state(state)
 }
@@ -137,10 +138,6 @@ impl IntoResponse for Html {
         ];
         (headers, AxumHtml(self.0)).into_response()
     }
-}
-
-fn is_zero(value: impl Borrow<u64>) -> bool {
-    *value.borrow() == 0
 }
 
 enum Message {
@@ -226,6 +223,10 @@ async fn save_settings(ctx: &Context, jar: CookieJar, settings: BrowsingSettings
     Ok(jar)
 }
 
+fn is_zero(value: impl Borrow<u64>) -> bool {
+    *value.borrow() == 0
+}
+
 fn redirect(config: &Config, relative_url: &str, hx: HxRequest, jar: CookieJar) -> Response {
     // Absolute because browsers resolve redirects against the request URL, not <base href>
     let url = url::absolute(config.base_path(), relative_url);
@@ -263,4 +264,20 @@ fn redirect_message(config: &Config, jar: CookieJar) -> (CookieJar, Message) {
         .filter(|message| !message.is_empty())
         .map_or(Message::None, |message| Message::Success(Cow::Owned(message.into_owned())));
     (jar.remove(Cookie::build(FLASH_COOKIE).path(config.cookie_path())), message)
+}
+
+fn data_routes(env: &Env) -> Router<AppState> {
+    // Routes are matched before percent-decoding, so serving the whole data directory and blocking `deleted-posts`
+    // could be bypassed with a URL like `/data/%64eleted-posts`
+    const PUBLIC_DIRECTORIES: [Directory; 5] = [
+        Directory::Avatars,
+        Directory::CustomThumbnails,
+        Directory::GeneratedThumbnails,
+        Directory::Posts,
+        Directory::TemporaryUploads,
+    ];
+
+    PUBLIC_DIRECTORIES.into_iter().fold(Router::new(), |router, directory| {
+        router.nest_service(&format!("/{directory}"), ServeDir::new(env.path(directory)))
+    })
 }

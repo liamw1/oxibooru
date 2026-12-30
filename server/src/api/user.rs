@@ -17,7 +17,6 @@ use crate::search::user::QueryBuilder;
 use crate::string::{SecretString, SmallString, lower};
 use crate::time::DateTime;
 use crate::{api, filesystem, update};
-use axum::extract::DefaultBodyLimit;
 use diesel::dsl::exists;
 use diesel::{ExpressionMethods, Insertable, OptionalExtension, QueryDsl, RunQueryDsl};
 use serde::Deserialize;
@@ -26,15 +25,12 @@ use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-pub fn routes(upload_limit: DefaultBodyLimit) -> OpenApiRouter<AppState> {
-    let upload_capable_routes = OpenApiRouter::new()
-        .routes(routes!(create))
-        .routes(routes!(update))
-        .route_layer(upload_limit);
-    OpenApiRouter::new()
-        .routes(routes!(list))
-        .routes(routes!(get, delete))
-        .merge(upload_capable_routes)
+pub fn routes() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new().routes(routes!(list)).routes(routes!(get, delete))
+}
+
+pub fn upload_routes() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new().routes(routes!(create)).routes(routes!(update))
 }
 
 /// Searches for users.

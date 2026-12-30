@@ -112,12 +112,7 @@ pub fn initialize(state: &AppState) -> Result<(), Box<dyn Error + Send + Sync>> 
 
 pub async fn run(state: AppState) -> std::io::Result<()> {
     let server_port = state.env.server_port;
-
-    let (api_router, open_api) = api::routes(state.clone()).split_for_parts();
-    let api_router = Router::new()
-        .merge(SwaggerUi::new("/docs").url("/apidoc/openapi.json", open_api))
-        .fallback_service(NormalizePathLayer::trim_trailing_slash().layer(api_router));
-    let app = web::routes(state).nest("/api", api_router);
+    let app = routes(state);
 
     let address = format!("0.0.0.0:{server_port}");
     let listener = TcpListener::bind(address).await?;
@@ -132,6 +127,14 @@ pub async fn run(state: AppState) -> std::io::Result<()> {
 pub fn shutdown<E: Display>(message: &str, error: E) -> ! {
     error!("{message}. Details:\n{error}");
     std::process::exit(1)
+}
+
+fn routes(state: AppState) -> Router {
+    let (api_router, open_api) = api::routes(state.clone()).split_for_parts();
+    let api_router = NormalizePathLayer::trim_trailing_slash().layer(api_router);
+    web::routes(state)
+        .nest_service("/api", api_router)
+        .merge(SwaggerUi::new("/docs").url("/apidoc/openapi.json", open_api))
 }
 
 async fn shutdown_signal() {

@@ -16,6 +16,7 @@ pub const USER_TOKEN_TAG: &str = "User-Token";
 
 #[derive(OpenApi)]
 #[openapi(
+    servers((url = "/api")),
     components(schemas(ErrorName)),
     tags(
         (name = COMMENT_TAG, description = "Comment API endpoints"),

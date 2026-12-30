@@ -10,7 +10,7 @@ use axum::extract::DefaultBodyLimit;
 use axum::http::StatusCode;
 use serde::{Deserialize, Deserializer};
 use std::time::Duration;
-use tower_http::timeout::TimeoutLayer;
+use tower_http::timeout::{RequestBodyTimeoutLayer, TimeoutLayer};
 use tower_http::trace::TraceLayer;
 use utoipa::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
@@ -34,8 +34,14 @@ pub mod user_token;
 
 pub fn routes(state: AppState) -> OpenApiRouter {
     let max_upload_size = usize::try_from(state.config.limits.max_upload_size).unwrap_or(usize::MAX);
-    let upload_limit = DefaultBodyLimit::max(max_upload_size);
     let request_timeout = Duration::from_secs(state.config.limits.request_timeout_seconds);
+
+    // Large uploads can take a while to receive, so these only time out if the client stops sending data
+    let upload_routes = OpenApiRouter::new()
+        .merge(post::upload_routes())
+        .merge(upload::upload_routes())
+        .merge(user::upload_routes())
+        .route_layer((DefaultBodyLimit::max(max_upload_size), RequestBodyTimeoutLayer::new(request_timeout)));
 
     OpenApiRouter::with_openapi(ApiDoc::openapi())
         .merge(comment::routes())
@@ -43,17 +49,15 @@ pub fn routes(state: AppState) -> OpenApiRouter {
         .merge(password_reset::routes())
         .merge(pool::routes())
         .merge(pool_category::routes())
-        .merge(post::routes(upload_limit))
+        .merge(post::routes())
         .merge(snapshot::routes())
         .merge(tag::routes())
         .merge(tag_category::routes())
-        .merge(upload::routes(upload_limit))
-        .merge(user::routes(upload_limit))
+        .merge(user::routes())
         .merge(user_token::routes())
-        .layer((
-            TraceLayer::new_for_http(),
-            TimeoutLayer::with_status_code(StatusCode::REQUEST_TIMEOUT, request_timeout),
-        ))
+        .route_layer(TimeoutLayer::with_status_code(StatusCode::REQUEST_TIMEOUT, request_timeout))
+        .merge(upload_routes)
+        .layer(TraceLayer::new_for_http())
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::auth))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::post_to_webhooks))
         .route_layer(axum::middleware::from_fn(middleware::log_error))

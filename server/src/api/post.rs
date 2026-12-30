@@ -24,7 +24,6 @@ use crate::string::{LargeString, SmallString};
 use crate::time::DateTime;
 use crate::update::tag::FetchMode;
 use crate::{api, db, filesystem, snapshot, update};
-use axum::extract::DefaultBodyLimit;
 use diesel::dsl::{exists, not};
 use diesel::{
     ExpressionMethods, Insertable, OptionalExtension, PgConnection, QueryDsl, RunQueryDsl, SaveChangesDsl,
@@ -39,12 +38,7 @@ use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-pub fn routes(upload_limit: DefaultBodyLimit) -> OpenApiRouter<AppState> {
-    let upload_capable_routes = OpenApiRouter::new()
-        .routes(routes!(reverse_search))
-        .routes(routes!(create))
-        .routes(routes!(update))
-        .route_layer(upload_limit);
+pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list))
         .routes(routes!(get, delete))
@@ -53,7 +47,13 @@ pub fn routes(upload_limit: DefaultBodyLimit) -> OpenApiRouter<AppState> {
         .routes(routes!(merge))
         .routes(routes!(favorite, unfavorite))
         .routes(routes!(rate))
-        .merge(upload_capable_routes)
+}
+
+pub fn upload_routes() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(reverse_search))
+        .routes(routes!(create))
+        .routes(routes!(update))
 }
 
 /// Searches for posts.
