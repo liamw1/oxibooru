@@ -14,6 +14,7 @@ use crate::schema::{
     post_tag,
 };
 use crate::time::DateTime;
+use crate::update;
 use diesel::dsl::{exists, max};
 use diesel::{ExpressionMethods, Insertable, PgConnection, QueryDsl, QueryResult, RunQueryDsl};
 use std::collections::{HashMap, HashSet};
@@ -96,10 +97,11 @@ pub fn set_tags(conn: &mut PgConnection, post_id: i64, tags: &[i64]) -> QueryRes
 }
 
 pub fn set_pools(conn: &mut PgConnection, post_id: i64, pools: &[i64]) -> QueryResult<()> {
-    diesel::delete(pool_post::table)
+    let removed_from: Vec<i64> = diesel::delete(pool_post::table)
         .filter(pool_post::post_id.eq(post_id))
         .filter(pool_post::pool_id.ne_all(pools))
-        .execute(conn)?;
+        .returning(pool_post::pool_id)
+        .get_results(conn)?;
 
     let orders: HashMap<i64, Option<i64>> = pool_post::table
         .group_by(pool_post::pool_id)
@@ -117,11 +119,16 @@ pub fn set_pools(conn: &mut PgConnection, post_id: i64, pools: &[i64]) -> QueryR
             order: orders.get(&pool_id).copied().flatten().unwrap_or(0),
         })
         .collect();
-    new_pool_posts
+    let added_to: Vec<i64> = new_pool_posts
         .insert_into(pool_post::table)
         .on_conflict_do_nothing()
-        .execute(conn)?;
-    Ok(())
+        .returning(pool_post::pool_id)
+        .get_results(conn)?;
+
+    removed_from
+        .into_iter()
+        .chain(added_to)
+        .try_for_each(|pool_id| update::pool::last_edit_time(conn, pool_id))
 }
 
 /// Replaces the current set of notes with `notes` for post associated with `post_id`.

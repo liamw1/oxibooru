@@ -169,7 +169,7 @@ fn get_posts(conn: &mut PgConnection, ctx: &Context, pools: &[Pool]) -> QueryRes
     let mut pool_posts = PoolPost::belonging_to(pools)
         .inner_join(post::table)
         .select((PoolPost::as_select(), post::type_, post::mime_type, post::checksum, post::custom_thumbnail_size))
-        .order(pool_post::order)
+        .order((pool_post::order, pool_post::post_id))
         .into_boxed();
 
     // Apply preference filters to pool posts

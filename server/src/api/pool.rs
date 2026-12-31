@@ -1,19 +1,23 @@
 use crate::api::context::Context;
 use crate::api::doc::POOL_TAG;
 use crate::api::error::{ApiError, ApiResult};
+use crate::api::post::PostNeighbors;
 use crate::app::AppState;
 use crate::config::Action;
 use crate::extract::{DeleteBody, Json, MergeBody, PageParams, PagedResponse, Path, Query, ResourceParams};
 use crate::model::enums::ResourceType;
 use crate::model::pool::{NewPool, Pool};
 use crate::resource::pool::{Field, PoolInfo};
-use crate::schema::{pool, pool_category, pool_name};
+use crate::resource::post::{Field as PostField, PostInfo};
+use crate::schema::{pool, pool_category, pool_name, pool_post};
 use crate::search::Builder;
 use crate::search::pool::QueryBuilder;
 use crate::snapshot::pool::SnapshotData;
 use crate::string::{LargeString, SmallString};
 use crate::time::DateTime;
 use crate::{api, snapshot, update};
+use diesel::dsl::{exists, not};
+use diesel::pg::Pg;
 use diesel::{ExpressionMethods, Insertable, OptionalExtension, PgConnection, QueryDsl, RunQueryDsl, SaveChangesDsl};
 use serde::Deserialize;
 use utoipa::ToSchema;
@@ -25,6 +29,8 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .routes(routes!(list))
         .routes(routes!(create))
         .routes(routes!(get, update, delete))
+        .routes(routes!(get_posts))
+        .routes(routes!(get_post_neighbors))
         .routes(routes!(merge))
 }
 
@@ -121,6 +127,98 @@ pub async fn get(
         PoolInfo::new_from_id(conn, ctx, pool_id, params.fields)
             .map(Json)
             .map_err(ApiError::from)
+    })
+    .await
+}
+
+#[utoipa::path(
+    get,
+    path = "/pool/{name}/posts",
+    tag = POOL_TAG,
+    params(
+        ("name" = String, Path, description = "Pool name"),
+        ResourceParams,
+        PageParams,
+    ),
+    responses(
+        (status = 200, body = PagedResponse<PostInfo>),
+        (status = 403, description = "Privileges are too low"),
+        (status = 404, description = "Pool does not exist"),
+    ),
+)]
+pub async fn get_posts(
+    ctx: Context,
+    Path(name): Path<SmallString>,
+    Query(resource): Query<ResourceParams<PostField>>,
+    Query(page): Query<PageParams>,
+) -> ApiResult<Json<PagedResponse<PostInfo>>> {
+    ctx.verify_privilege(Action::PoolView)?;
+    ctx.verify_privilege(Action::PostView)?;
+    ctx.verify_privilege(Action::PostList)?;
+
+    let offset = page.offset.unwrap_or(0);
+    let limit = page.limit();
+    ctx.transaction(move |conn, ctx| {
+        let pool_id = get_id(conn, &name)?;
+        let total: i64 = visible_posts(ctx, pool_id).count().first(conn)?;
+        let selected_posts: Vec<i64> = visible_posts(ctx, pool_id)
+            .select(pool_post::post_id)
+            .order((pool_post::order, pool_post::post_id))
+            .offset(i64::try_from(offset).unwrap_or(i64::MAX))
+            .limit(i64::try_from(limit).unwrap_or(i64::MAX))
+            .load(conn)?;
+
+        Ok::<_, ApiError>(Json(PagedResponse {
+            query: resource.query,
+            offset,
+            limit,
+            total: u64::try_from(total).unwrap_or(0),
+            results: PostInfo::new_batch_from_ids(conn, ctx, &selected_posts, resource.fields)?,
+        }))
+    })
+    .await
+}
+
+#[utoipa::path(
+    get,
+    path = "/pool/{name}/posts/{id}/around",
+    tag = POOL_TAG,
+    params(
+        ("name" = String, Path, description = "Pool name"),
+        ("id" = i64, Path, description = "Post ID"),
+        ResourceParams,
+    ),
+    responses(
+        (status = 200, body = PostNeighbors),
+        (status = 403, description = "Privileges are too low"),
+        (status = 404, description = "Pool does not exist"),
+        (status = 404, description = "Post is not in the pool"),
+    ),
+)]
+pub async fn get_post_neighbors(
+    ctx: Context,
+    Path((name, post_id)): Path<(SmallString, i64)>,
+    Query(params): Query<ResourceParams<PostField>>,
+) -> ApiResult<Json<PostNeighbors>> {
+    ctx.verify_privilege(Action::PoolView)?;
+    ctx.verify_privilege(Action::PostView)?;
+
+    ctx.transaction(move |conn, ctx| {
+        let pool_id = get_id(conn, &name)?;
+        let post_ids: Vec<i64> = visible_posts(ctx, pool_id)
+            .select(pool_post::post_id)
+            .order((pool_post::order, pool_post::post_id))
+            .load(conn)?;
+        let position = post_ids
+            .iter()
+            .position(|&id| id == post_id)
+            .ok_or(ApiError::NotFound(ResourceType::Post))?;
+
+        let prev_post_id = position.checked_sub(1).and_then(|index| post_ids.get(index)).copied();
+        let next_post_id = post_ids.get(position + 1).copied();
+        let neighbor_ids: Vec<_> = prev_post_id.into_iter().chain(next_post_id).collect();
+        let neighbors = PostInfo::new_batch_from_ids(conn, ctx, &neighbor_ids, params.fields)?;
+        Ok::<_, ApiError>(Json(PostNeighbors::new(neighbors, prev_post_id.is_some())))
     })
     .await
 }
@@ -300,6 +398,7 @@ pub struct PoolUpdateBody {
     responses(
         (status = 200, body = PoolInfo),
         (status = 403, description = "Privileges are too low"),
+        (status = 403, description = "Posts are being updated and the pool has hidden posts"),
         (status = 404, description = "Pool does not exist"),
         (status = 404, description = "At least one post ID does not exist"),
         (status = 409, description = "Version is outdated"),
@@ -358,10 +457,10 @@ pub async fn update(
                 update::pool::set_names(conn, &ctx.config, pool_id, &names)?;
                 new_snapshot_data.names = names;
             }
-            if let Some(mut posts) = body.posts {
+            if let Some(posts) = body.posts {
                 ctx.verify_privilege(Action::PoolEditPost)?;
 
-                update::pool::set_posts(conn, ctx, pool_id, &mut posts)?;
+                update::pool::set_posts(conn, ctx, pool_id, &posts)?;
                 new_snapshot_data.posts = posts;
             }
 
@@ -428,6 +527,14 @@ fn get_id(conn: &mut PgConnection, name: &str) -> ApiResult<i64> {
         .ok_or(ApiError::NotFound(ResourceType::Pool))
 }
 
+fn visible_posts(ctx: &Context, pool_id: i64) -> pool_post::BoxedQuery<'static, Pg> {
+    let pool_posts = pool_post::table.filter(pool_post::pool_id.eq(pool_id)).into_boxed();
+    match ctx.preferences().hidden_posts(pool_post::post_id) {
+        Some(hidden_posts) => pool_posts.filter(not(exists(hidden_posts))),
+        None => pool_posts,
+    }
+}
+
 #[cfg(test)]
 mod test {
     use crate::api::error::ApiResult;
@@ -491,6 +598,24 @@ mod test {
 
         let new_last_edit_time = get_last_edit_time(&mut conn)?;
         assert_eq!(new_last_edit_time, last_edit_time);
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn get_posts() -> ApiResult<()> {
+        verify_response("GET /pool/fantasy/posts?fields=id", "pool/get_posts/typical").await?;
+        verify_response("GET /pool/fantasy/posts?offset=1&limit=1&fields=id", "pool/get_posts/paged").await?;
+        verify_response("GET /pool/fantasy/posts?offset=3&fields=id", "pool/get_posts/past_end").await?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[parallel]
+    async fn get_post_neighbors() -> ApiResult<()> {
+        verify_response("GET /pool/fantasy/posts/1/around?fields=id", "pool/get_post_around/first").await?;
+        verify_response("GET /pool/fantasy/posts/2/around?fields=id", "pool/get_post_around/middle").await?;
+        verify_response("GET /pool/fantasy/posts/5/around?fields=id", "pool/get_post_around/last").await?;
         Ok(())
     }
 
@@ -622,7 +747,33 @@ mod test {
         .await?;
         verify_response_with_user(
             UserRank::Anonymous,
-            "PUT /pool/fantasy/?fields=names,posts,postCount",
+            "GET /pool/fantasy/posts?fields=id",
+            "pool/get_posts/with_preferences",
+        )
+        .await?;
+        verify_response_with_user(
+            UserRank::Anonymous,
+            "GET /pool/fantasy/posts/2/around?fields=id",
+            "pool/get_post_around/with_preferences",
+        )
+        .await?;
+        verify_response_with_user(
+            UserRank::Anonymous,
+            "GET /pool/fantasy/posts/1/around",
+            "pool/get_post_around/hidden",
+        )
+        .await?;
+
+        verify_response_with_user(UserRank::Anonymous, "PUT /pool/fantasy", "pool/edit/hidden_posts").await?;
+        verify_response_with_user(
+            UserRank::Anonymous,
+            "PUT /pool/fantasy/?fields=description",
+            "pool/edit/description_with_preferences",
+        )
+        .await?;
+        verify_response_with_user(
+            UserRank::Anonymous,
+            "PUT /pool/realistic/?fields=names,posts,postCount",
             "pool/edit/with_preferences",
         )
         .await?;
@@ -635,6 +786,9 @@ mod test {
     #[parallel]
     async fn error() -> ApiResult<()> {
         verify_response("GET /pool/nonexistent", "pool/get/nonexistent").await?;
+        verify_response("GET /pool/nonexistent/posts", "pool/get_posts/nonexistent").await?;
+        verify_response("GET /pool/nonexistent/posts/1/around", "pool/get_post_around/nonexistent_pool").await?;
+        verify_response("GET /pool/fantasy/posts/3/around", "pool/get_post_around/not_in_pool").await?;
         verify_response("POST /pool-merge", "pool/merge/to_nonexistent").await?;
         verify_response("POST /pool-merge", "pool/merge/with_nonexistent").await?;
         verify_response("PUT /pool/nonexistent", "pool/edit/nonexistent").await?;
@@ -665,6 +819,7 @@ mod test {
 
         verify_response_with_user(USER, "GET /pools?limit=1", "pool/list/unauthorized").await?;
         verify_response_with_user(USER, "GET /pool/favs", "pool/get/unauthorized").await?;
+        verify_response_with_user(USER, "GET /pool/fantasy/posts", "pool/get_posts/unauthorized").await?;
         verify_response_with_user(USER, "POST /pool", "pool/create/unauthorized").await?;
         verify_response_with_user(USER, "POST /pool-merge", "pool/merge/unauthorized").await?;
         verify_response_with_user(USER, "PUT /pool/favs", "pool/edit/name_unauthorized").await?;
@@ -675,6 +830,20 @@ mod test {
 
         // Ensure users can't get around lack of view privileges via other actions
         verify_response_with_user(USER, "GET /pools?limit=1", "pool/list/view_unauthorized").await?;
+        verify_response_with_user(USER, "GET /pool/fantasy/posts", "pool/get_posts/pool_view_unauthorized").await?;
+        verify_response_with_user(USER, "GET /pool/fantasy/posts", "pool/get_posts/post_view_unauthorized").await?;
+        verify_response_with_user(
+            USER,
+            "GET /pool/fantasy/posts/2/around",
+            "pool/get_post_around/pool_view_unauthorized",
+        )
+        .await?;
+        verify_response_with_user(
+            USER,
+            "GET /pool/fantasy/posts/2/around",
+            "pool/get_post_around/post_view_unauthorized",
+        )
+        .await?;
         verify_response_with_user(USER, "POST /pool-merge", "pool/merge/view_unauthorized").await?;
         verify_response_with_user(USER, "PUT /pool/favs", "pool/edit/view_unauthorized").await
     }

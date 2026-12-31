@@ -53,6 +53,8 @@ pub enum ApiError {
     HeaderDeserialization(#[from] axum::http::header::ToStrError),
     #[error("{0} hidden")]
     Hidden(ResourceType),
+    #[error("Cannot change the posts of a pool that has posts hidden from you")]
+    HiddenPoolPosts,
     #[error("Insufficient privileges")]
     InsufficientPrivileges,
     InvalidEmailAddress(#[from] lettre::address::AddressError),
@@ -141,7 +143,7 @@ impl ApiError {
             | Self::MissingFormData
             | Self::MissingMetadata => StatusCode::BAD_REQUEST,
             Self::NotLoggedIn | Self::Password(_) | Self::UnauthorizedPasswordReset => StatusCode::UNAUTHORIZED,
-            Self::Hidden(_) | Self::InsufficientPrivileges => StatusCode::FORBIDDEN,
+            Self::Hidden(_) | Self::HiddenPoolPosts | Self::InsufficientPrivileges => StatusCode::FORBIDDEN,
             Self::NotFound(_) => StatusCode::NOT_FOUND,
             Self::AlreadyExists(_) | Self::ResourceModified => StatusCode::CONFLICT,
             Self::StalledUpload => StatusCode::REQUEST_TIMEOUT,
@@ -214,6 +216,7 @@ impl ApiError {
             Self::FromStr(_) => "FromStr Error",
             Self::HeaderDeserialization(_) => "Header Deserialization",
             Self::Hidden(_) => "Resource Hidden",
+            Self::HiddenPoolPosts => "Hidden Pool Posts",
             Self::InsufficientPrivileges => "Insufficient Privileges",
             Self::InvalidEmailAddress(_) => "Invalid Email Address",
             Self::InvalidEmail(_) => "Invalid Email",

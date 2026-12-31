@@ -1,0 +1,5 @@
+{
+    "description": "Cannot change the posts of a pool that has posts hidden from you",
+    "name": "HiddenPoolPosts",
+    "title": "Hidden Pool Posts"
+}

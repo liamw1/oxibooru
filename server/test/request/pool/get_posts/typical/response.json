@@ -1,0 +1,17 @@
+{
+    "query": null,
+    "offset": 0,
+    "limit": 100,
+    "total": 3,
+    "results": [
+        {
+            "id": 1
+        },
+        {
+            "id": 2
+        },
+        {
+            "id": 5
+        }
+    ]
+}

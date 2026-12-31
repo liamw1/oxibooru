@@ -213,6 +213,18 @@ pub struct PostNeighbors {
     pub next: Option<PostInfo>,
 }
 
+impl PostNeighbors {
+    pub fn new(mut neighbors: Vec<PostInfo>, has_previous_post: bool) -> Self {
+        let (prev, next) = match (neighbors.pop(), neighbors.pop()) {
+            (Some(second), Some(first)) => (Some(first), Some(second)),
+            (Some(first), None) if has_previous_post => (Some(first), None),
+            (Some(first), None) => (None, Some(first)),
+            _ => (None, None),
+        };
+        Self { prev, next }
+    }
+}
+
 /// Retrieves information about posts that are before or after an existing post.
 #[utoipa::path(
     get,
@@ -235,17 +247,6 @@ pub async fn get_neighbors(
     Query(params): Query<ResourceParams<Field>>,
 ) -> ApiResult<Json<PostNeighbors>> {
     ctx.verify_privilege(Action::PostView)?;
-
-    let create_post_neighbors = |mut neighbors: Vec<PostInfo>, has_previous_post: bool| {
-        let (prev, next) = match (neighbors.pop(), neighbors.pop()) {
-            (Some(second), Some(first)) => (Some(first), Some(second)),
-            (Some(first), None) if has_previous_post => (Some(first), None),
-            (Some(first), None) => (None, Some(first)),
-            (None, Some(_)) => unreachable!(),
-            (None, None) => (None, None),
-        };
-        Json(PostNeighbors { prev, next })
-    };
 
     ctx.transaction(move |conn, ctx| {
         const INITIAL_LIMIT: u64 = 1000;
@@ -275,7 +276,7 @@ pub async fn get_neighbors(
             let has_previous_post = previous_post.is_some();
             let posts = previous_post.into_iter().chain(next_post).collect();
             let post_infos = PostInfo::new_batch(conn, ctx, posts, params.fields)?;
-            return Ok::<_, ApiError>(create_post_neighbors(post_infos, has_previous_post));
+            return Ok::<_, ApiError>(Json(PostNeighbors::new(post_infos, has_previous_post)));
         }
 
         // Search for neighbors using exponentially increasing limit
@@ -308,7 +309,7 @@ pub async fn get_neighbors(
 
         let post_ids: Vec<_> = prev_post_id.into_iter().chain(next_post_id).collect();
         let post_infos = PostInfo::new_batch_from_ids(conn, ctx, &post_ids, params.fields)?;
-        Ok(create_post_neighbors(post_infos, prev_post_id.is_some()))
+        Ok(Json(PostNeighbors::new(post_infos, prev_post_id.is_some())))
     })
     .await
 }

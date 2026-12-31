@@ -83,15 +83,15 @@ pub fn set_names(conn: &mut PgConnection, config: &Config, pool_id: i64, names: 
 }
 
 /// Replaces the current ordered list of posts with `posts` for pool associated with `pool_id`.
-pub fn set_posts(conn: &mut PgConnection, ctx: &Context, pool_id: i64, posts: &mut Vec<i64>) -> ApiResult<()> {
-    // Add posts client doesn't know about
+pub fn set_posts(conn: &mut PgConnection, ctx: &Context, pool_id: i64, posts: &[i64]) -> ApiResult<()> {
     if let Some(hidden_posts) = ctx.preferences().hidden_posts(pool_post::post_id) {
-        let hidden_posts: Vec<i64> = pool_post::table
-            .select(pool_post::post_id)
+        let hidden_pool_posts = pool_post::table
             .filter(pool_post::pool_id.eq(pool_id))
-            .filter(exists(hidden_posts))
-            .load(conn)?;
-        posts.extend(hidden_posts);
+            .filter(exists(hidden_posts));
+        let has_hidden_posts: bool = diesel::select(exists(hidden_pool_posts)).first(conn)?;
+        if has_hidden_posts {
+            return Err(ApiError::HiddenPoolPosts);
+        }
     }
 
     diesel::delete(pool_post::table)
@@ -101,13 +101,13 @@ pub fn set_posts(conn: &mut PgConnection, ctx: &Context, pool_id: i64, posts: &m
 }
 
 /// Appends `posts` onto the current list of posts in the pool associated with `pool_id`.
-pub fn add_posts(conn: &mut PgConnection, pool_id: i64, current_post_count: i64, posts: &[i64]) -> ApiResult<()> {
-    let total_post_count = i64::try_from(posts.len())
+pub fn add_posts(conn: &mut PgConnection, pool_id: i64, start_order: i64, posts: &[i64]) -> ApiResult<()> {
+    let end_order = i64::try_from(posts.len())
         .unwrap_or(i64::MAX)
-        .saturating_add(current_post_count);
+        .saturating_add(start_order);
     let new_pool_posts: Vec<_> = posts
         .iter()
-        .zip(current_post_count..total_post_count)
+        .zip(start_order..end_order)
         .map(|(&post_id, order)| PoolPost {
             pool_id,
             post_id,
@@ -132,11 +132,12 @@ pub fn merge(conn: &mut PgConnection, absorbed_id: i64, merge_to_id: i64) -> Api
         .filter(pool_post::post_id.ne_all(merge_to_pool_posts))
         .order(pool_post::order)
         .load(conn)?;
-    let post_count: i64 = pool_post::table
+    let next_order = pool_post::table
+        .select(max(pool_post::order) + 1)
         .filter(pool_post::pool_id.eq(merge_to_id))
-        .count()
-        .first(conn)?;
-    add_posts(conn, merge_to_id, post_count, &new_pool_posts)?;
+        .first::<Option<_>>(conn)?
+        .unwrap_or(0);
+    add_posts(conn, merge_to_id, next_order, &new_pool_posts)?;
 
     // Merge names
     let current_name_count = pool_name::table
