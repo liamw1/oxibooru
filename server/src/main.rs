@@ -44,8 +44,8 @@ async fn main() {
     // Create global app state
     let downloader = content::download::create_client(&config)
         .unwrap_or_else(|err| app::shutdown("Failed to create downloader client", err));
-    let connection_pool = db::create_connection_pool(&env, config.clone())
-        .unwrap_or_else(|err| app::shutdown("Failed to build connection pool", err));
+    let connection_pool =
+        db::create_connection_pool(&env).unwrap_or_else(|err| app::shutdown("Failed to build connection pool", err));
     let state = app::AppState::new(downloader, connection_pool, Arc::new(env), config);
 
     // Initialize and run server

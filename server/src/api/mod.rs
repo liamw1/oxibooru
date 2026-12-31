@@ -7,9 +7,11 @@ use crate::model::enums::UserRank;
 use crate::string::SmallString;
 use crate::time::DateTime;
 use axum::extract::DefaultBodyLimit;
-use axum::http::StatusCode;
+use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
+use axum::http::{Method, StatusCode};
 use serde::{Deserialize, Deserializer};
 use std::time::Duration;
+use tower_http::cors::{Any, CorsLayer};
 use tower_http::timeout::RequestBodyTimeoutLayer;
 use tower_http::trace::TraceLayer;
 use utoipa::OpenApi;
@@ -64,6 +66,7 @@ pub fn routes(state: AppState) -> OpenApiRouter {
         .route_layer(app::compression_layer())
         .with_state(state)
         .fallback(|| async { (StatusCode::NOT_FOUND, "Route not found") })
+        .layer(cors_layer())
 }
 
 /// Checks if `haystack` matches regex `regex_type`.
@@ -109,6 +112,13 @@ fn verify_rank(client: Client, required_rank: UserRank) -> ApiResult<()> {
     (client.rank >= required_rank)
         .then_some(())
         .ok_or(ApiError::InsufficientPrivileges)
+}
+
+fn cors_layer() -> CorsLayer {
+    CorsLayer::new()
+        .allow_origin(Any)
+        .allow_methods([Method::GET, Method::POST, Method::PUT, Method::DELETE])
+        .allow_headers([AUTHORIZATION, CONTENT_TYPE])
 }
 
 // Any value that is present is considered Some value, including null.

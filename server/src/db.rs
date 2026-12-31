@@ -1,7 +1,7 @@
 use crate::admin::AdminTask;
 use crate::api::error::{ApiError, ApiResult};
 use crate::app::AppState;
-use crate::config::{Config, Env};
+use crate::config::Env;
 use crate::content::signature::SIGNATURE_VERSION;
 use crate::schema::database_statistics;
 #[cfg(test)]
@@ -81,7 +81,7 @@ impl AsyncConnectionPool {
 }
 
 /// Creates a connection pool to the database.
-pub fn create_connection_pool(env: &Env, config: Arc<Config>) -> Result<AsyncConnectionPool, PoolError> {
+pub fn create_connection_pool(env: &Env) -> Result<AsyncConnectionPool, PoolError> {
     #[expect(
         clippy::manual_assert,
         reason = "assert! on a constant trips clippy::assertions_on_constants"
