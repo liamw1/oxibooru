@@ -84,7 +84,7 @@ async fn register_submit(
             active_tab: Tab::Account,
             name,
             email,
-            message: Message::Error(err),
+            message: Message::error(err),
         }
         .into_response();
     }
@@ -184,7 +184,7 @@ async fn login_submit(ctx: Context, hx: HxRequest, jar: CookieJar, Form(form): F
             name,
             remember_user,
             next,
-            message: Message::Error(AuthenticationError::UsernamePasswordMismatch.into()),
+            message: Message::error(AuthenticationError::UsernamePasswordMismatch.into()),
         }
         .into_response()
     }

@@ -1,5 +1,6 @@
-use crate::api::error::{ApiError, ApiResult};
+use crate::api::error::ApiError;
 use crate::app::AppState;
+use crate::auth::Client;
 use crate::auth::session::{self, SESSION_COOKIE, Session};
 use crate::config::Action;
 use crate::extract::HxRequest;
@@ -17,24 +18,35 @@ use axum_extra::extract::CookieJar;
 use std::fmt::{Display, Formatter};
 use std::sync::Arc;
 use std::time::Duration;
+use tracing::error;
 
-pub async fn session(
-    State(state): State<AppState>,
-    jar: CookieJar,
-    mut req: Request,
-    next: Next,
-) -> ApiResult<Response> {
+pub async fn session(State(state): State<AppState>, jar: CookieJar, mut req: Request, next: Next) -> Response {
     let token = jar.get(SESSION_COOKIE).map(|cookie| cookie.value().to_owned());
+    let session = async {
+        let Some(token) = token.as_deref() else {
+            return Ok(Session::anon());
+        };
+        let mut conn = state.connection_pool.get().await?;
+        session::authenticate(conn.as_mut(), &state.config, token).map_err(ApiError::from)
+    }
+    .await;
+
     let Session {
         client,
         client_user,
         settings,
         refresh_cookie,
-    } = if let Some(token) = token.as_deref() {
-        let mut conn = state.connection_pool.get().await?;
-        session::authenticate(conn.as_mut(), &state.config, token)?
-    } else {
-        Session::anon()
+    } = match session {
+        Ok(session) => session,
+        Err(err) => {
+            let ctx = Context {
+                state,
+                client: Client::anon(),
+                client_user: None,
+                settings: cookie::settings::from_jar(&jar).unwrap_or_default(),
+            };
+            return error_page(ctx, err.into_response());
+        }
     };
     let settings = settings.unwrap_or_else(|| cookie::settings::from_jar(&jar).unwrap_or_default());
 
@@ -44,19 +56,19 @@ pub async fn session(
     let response = next.run(req).await;
 
     let Some(token) = token else {
-        return Ok(response);
+        return response;
     };
     if sets_session_cookie(&response) {
-        return Ok(response);
+        return response;
     }
     let jar = if client.is_anon() {
         jar.remove(session::removal_cookie(&state.config))
     } else if refresh_cookie {
         jar.add(session::cookie(&state.config, token, SessionKind::Persistent))
     } else {
-        return Ok(response);
+        return response;
     };
-    Ok((jar, response).into_response())
+    (jar, response).into_response()
 }
 
 pub async fn cross_origin_protection(State(state): State<AppState>, req: Request, next: Next) -> Response {
@@ -74,28 +86,25 @@ pub async fn convert_error(ctx: Context, hx: HxRequest, jar: CookieJar, req: Req
         .map(|path| path.as_str().to_owned());
     let response = next.run(req).await;
 
-    let Some(error) = ErrorResponse::from_response(&response) else {
-        return response;
-    };
-
-    if ctx.client.is_anon()
-        && matches!(error.as_api_error(), Some(ApiError::InsufficientPrivileges | ApiError::NotLoggedIn))
-    {
+    let api_error = ErrorResponse::from_response(&response).and_then(|error| error.as_api_error());
+    if ctx.client.is_anon() && matches!(api_error, Some(ApiError::InsufficientPrivileges | ApiError::NotLoggedIn)) {
         let login_url = web::url::login(return_path.as_deref());
         return web::redirect(&ctx.config, &login_url, hx, jar);
     }
+    error_page(ctx, response)
+}
 
-    let html = ErrorTemplate {
-        ctx,
-        active_tab: Tab::None,
-        error,
+pub async fn log_error(req: Request, next: Next) -> Response {
+    let response = next.run(req).await;
+
+    if let Some(err) = ErrorResponse::from_response(&response) {
+        error!(
+            status = response.status().as_u16(),
+            error = %err,
+            "request failed with"
+        );
     }
-    .into_html()
-    .expect("Error template should never fail");
-
-    // Override target in case error happens when client expects HTML fragment
-    let status = response.status();
-    (status, [("HX-Retarget", "body"), ("HX-Reswap", "innerHTML")], html).into_response()
+    response
 }
 
 pub async fn cache_control(State(cache_policy): State<&'static str>, req: Request, next: Next) -> Response {
@@ -153,6 +162,25 @@ struct ErrorTemplate<'a> {
     ctx: Context,
     active_tab: Tab,
     error: ErrorResponse<'a>,
+}
+
+fn error_page(ctx: Context, response: Response) -> Response {
+    let Some(error) = ErrorResponse::from_response(&response) else {
+        return response;
+    };
+
+    let html = ErrorTemplate {
+        ctx,
+        active_tab: Tab::None,
+        error,
+    }
+    .into_html()
+    .expect("Error template should never fail");
+
+    // Override target in case error happens when client expects HTML fragment
+    let headers = [("HX-Retarget", "body"), ("HX-Reswap", "innerHTML")];
+    // Extensions are kept so that `log_error` can still see the error
+    (response.status(), response.extensions().clone(), headers, html).into_response()
 }
 
 fn sets_session_cookie(response: &Response) -> bool {

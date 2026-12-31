@@ -389,13 +389,13 @@ async fn edit_submit(
                     form.thumbnail_token = Some(token);
                 }
             }
-            Err(err) => upload_error = Some(err),
+            Err(err) => upload_error = Some(Message::error(err)),
         }
     }
 
     let fields = Mask::from(VIEW_FIELDS) | Field::Version;
     let (updated_form, focus, message) = match form.operation {
-        _ if let Some(err) = upload_error => (form, Focus::None, Message::Error(err)),
+        _ if let Some(message) = upload_error => (form, Focus::None, message),
         Operation::Auto => form.auto_modify(ctx.clone()).await?,
         Operation::Upload => (form, Focus::None, Message::None),
         Operation::AddContentUrl => form.with_downloaded_content(&ctx).await,
@@ -424,7 +424,7 @@ async fn edit_submit(
                     }
                     (EditPathForm::initialize(post)?, focus, Message::Success(SAVED_MESSAGE.into()))
                 }
-                Err(err) => (form, focus, Message::Error(err)),
+                Err(err) => (form, focus, Message::error(err)),
             }
         }
         Operation::Feature => {
@@ -437,12 +437,12 @@ async fn edit_submit(
                     }
                     (form, Focus::None, Message::Success(FEATURED_MESSAGE.into()))
                 }
-                Err(err) => (form, Focus::None, Message::Error(err)),
+                Err(err) => (form, Focus::None, Message::error(err)),
             }
         }
         Operation::Delete => match api::post::delete(ctx.to_api(), form.path(), Json(form.to_delete_body())).await {
             Ok(Json(())) => return Ok(web::redirect_with_message(&ctx.config, "/posts", hx, jar, DELETED_MESSAGE)),
-            Err(err) => (form, Focus::None, Message::Error(err)),
+            Err(err) => (form, Focus::None, Message::error(err)),
         },
     };
 
@@ -533,7 +533,7 @@ async fn merge_search(ctx: Context, hx: HxRequest, form: MergeSearchPathForm) ->
     let (post, target) = join!(post_future, target_future);
     let (target, message) = match target {
         Ok(target) => (Some(target), Message::None),
-        Err(err) => (None, Message::Error(err)),
+        Err(err) => (None, Message::error(err)),
     };
 
     let page = MergePage {
@@ -561,15 +561,15 @@ async fn merge_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: MergePa
             let url = url::post(post_id);
             return Ok(web::redirect_with_message(&ctx.config, &url, hx, jar, MERGED_MESSAGE));
         }
-        Err(err) => err,
+        Err(err) => Message::error(err),
     };
 
     let post_future = api::post::get(ctx.to_api(), form.path(), Query(MERGE_FIELDS.into()));
     let target_future = api::post::get(ctx.to_api(), Path(form.target_id), Query(MERGE_FIELDS.into()));
     let (post, target) = join!(post_future, target_future);
     let (target, message) = match target {
-        Ok(target) => (Some(target), Message::Error(merge_error)),
-        Err(err) => (None, Message::Error(err)),
+        Ok(target) => (Some(target), merge_error),
+        Err(err) => (None, Message::error(err)),
     };
 
     let page = MergePage {

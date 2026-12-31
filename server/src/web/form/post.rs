@@ -396,12 +396,12 @@ impl EditPathForm {
 
     pub async fn with_downloaded_content(mut self, ctx: &Context) -> (Self, Focus, Message) {
         let result = form::download_url(ctx, &mut self.form.new_content_url, &mut self.form.content_token).await;
-        (self, Focus::None, result.map_or_else(Message::Error, |()| Message::None))
+        (self, Focus::None, result.map_or_else(Message::error, |()| Message::None))
     }
 
     pub async fn with_downloaded_thumbnail(mut self, ctx: &Context) -> (Self, Focus, Message) {
         let result = form::download_url(ctx, &mut self.form.new_thumbnail_url, &mut self.form.thumbnail_token).await;
-        (self, Focus::None, result.map_or_else(Message::Error, |()| Message::None))
+        (self, Focus::None, result.map_or_else(Message::error, |()| Message::None))
     }
 
     pub async fn auto_modify(self, ctx: Context) -> WebResult<(Self, Focus, Message)> {

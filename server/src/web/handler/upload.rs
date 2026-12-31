@@ -71,7 +71,7 @@ struct Failure {
 fn add_files(ctx: &Context, form: &mut UploadForm, files: Vec<UploadedFile>) -> Vec<Failure> {
     let mut failures = Vec::new();
     for UploadedFile { file_name, token, .. } in files {
-        match token {
+        match token.inspect_err(web::log_handled_error) {
             Ok(token) => form.push_upload(Uploadable::new(file_name, token, ctx.client.is_anon())),
             Err(error) => failures.push(Failure { name: file_name, error }),
         }
@@ -82,7 +82,7 @@ fn add_files(ctx: &Context, form: &mut UploadForm, files: Vec<UploadedFile>) -> 
 async fn add_urls(ctx: &Context, form: &mut UploadForm) -> Vec<Failure> {
     let mut failures = Vec::new();
     for url in std::mem::take(&mut form.urls).split_whitespace() {
-        match form::download(ctx, url).await {
+        match form::download(ctx, url).await.inspect_err(web::log_handled_error) {
             Ok(token) => {
                 let mut uploadable = Uploadable::new(url.to_owned(), token, ctx.client.is_anon());
                 uploadable.source = Some(url.to_owned());
@@ -124,7 +124,7 @@ async fn check_for_similar(
     };
     let search_result =
         api::post::reverse_search(ctx.to_api(), Query(FIELDS.into()), JsonOrMultipart::Json(body)).await;
-    let search_result = match search_result {
+    let search_result = match search_result.inspect_err(web::log_handled_error) {
         Ok(Json(search_result)) => search_result,
         Err(err) => return Ok(Verdict::Reject(err.to_string())),
     };
@@ -213,8 +213,12 @@ async fn upload_one(ctx: &Context, form: &mut UploadForm, index: usize) -> WebRe
     };
     let result = match verdict {
         Verdict::Proceed => match create_post(ctx, &uploadable).await {
-            Err(WebError::Template(err)) => return Err(err.into()),
-            result => result.map_err(|err| err.to_string()),
+            Ok(()) => Ok(()),
+            Err(WebError::Api(err)) => {
+                web::log_handled_error(&err);
+                Err(err.to_string())
+            }
+            Err(err) => return Err(err),
         },
         Verdict::Discard => Ok(()),
         Verdict::Reject(message) => Err(message),

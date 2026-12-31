@@ -376,7 +376,7 @@ async fn edit_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: EditPath
                     }
                     (EditPathForm::initialize(tag)?, focus, Message::Success(SAVED_MESSAGE.into()))
                 }
-                Err(err) => (form, focus, Message::Error(err)),
+                Err(err) => (form, focus, Message::error(err)),
             }
         }
     };
@@ -459,7 +459,7 @@ async fn merge_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: MergePa
             }
             (MergePathForm::initialize(&tag)?, Message::Success(MERGED_MESSAGE.into()))
         }
-        Err(err) => (form, Message::Error(err)),
+        Err(err) => (form, Message::error(err)),
     };
     if hx.full_page() {
         let categories = web::get_tag_categories(ctx.clone()).await?;
@@ -526,7 +526,7 @@ async fn delete_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: Delete
     match api::tag::delete(ctx.to_api(), form.path(), Json(form.to_body())).await {
         Ok(Json(())) => Ok(web::redirect_with_message(&ctx.config, "/tags", hx, jar, DELETED_MESSAGE)),
         Err(err) => {
-            let message = Message::Error(err);
+            let message = Message::error(err);
             if hx.full_page() {
                 let categories = web::get_tag_categories(ctx.clone()).await?;
                 let page_info = TagPage {

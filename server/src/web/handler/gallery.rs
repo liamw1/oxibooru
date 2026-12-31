@@ -461,11 +461,11 @@ async fn bulk_edit(
             .into_response(),
         },
         Err(WebError::Api(err)) if hx.full_page() => {
-            render_gallery(ctx, params, offset, None, jar, Message::Error(err)).await
+            render_gallery(ctx, params, offset, None, jar, Message::error(err)).await
         }
         Err(WebError::Api(err)) => {
             let html = MessageTemplate {
-                message: Message::Error(err),
+                message: Message::error(err),
             }
             .into_html()?;
             let headers = [("HX-Retarget", ".messages"), ("HX-Reswap", "outerHTML show:top")];
@@ -491,12 +491,15 @@ async fn bulk_delete(
     for post_id in form.post {
         match delete_post(&ctx, post_id).await {
             Ok(()) => deleted += 1,
-            Err(WebError::Api(err)) => first_error = first_error.or(Some(err)),
+            Err(WebError::Api(err)) => {
+                let message = Message::error(err);
+                first_error = first_error.or(Some(message));
+            }
             Err(err) => return Err(err),
         }
     }
-    if let Some(err) = first_error {
-        return render_gallery(ctx, params, offset, None, jar, Message::Error(err)).await;
+    if let Some(message) = first_error {
+        return render_gallery(ctx, params, offset, None, jar, message).await;
     }
 
     let url_params = GalleryLocation::new(&params, offset);

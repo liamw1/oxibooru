@@ -24,6 +24,7 @@ use std::sync::Arc;
 use thiserror::Error;
 use tower_http::services::ServeDir;
 use tower_http::trace::TraceLayer;
+use tracing::error;
 
 mod autocomplete;
 mod context;
@@ -78,6 +79,7 @@ pub fn routes(state: AppState) -> Router {
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::convert_error))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::session))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::slow))
+        .route_layer(axum::middleware::from_fn(middleware::log_error))
         .route_layer(TraceLayer::new_for_http())
         .route_layer(app::compression_layer())
         .nest("/data", data_routes(&state.env))
@@ -149,6 +151,13 @@ enum Message {
     Success(Cow<'static, str>),
     Attention,
     Error(ApiError),
+}
+
+impl Message {
+    fn error(err: ApiError) -> Self {
+        log_handled_error(&err);
+        Self::Error(err)
+    }
 }
 
 struct PathForm<P, F> {
@@ -225,6 +234,14 @@ async fn save_settings(ctx: &Context, jar: CookieJar, settings: BrowsingSettings
     let mut conn = ctx.connection_pool.get().await.map_err(ApiError::from)?;
     settings.save(conn.as_mut(), user_id).map_err(ApiError::from)?;
     Ok(jar)
+}
+
+fn log_handled_error(err: &ApiError) {
+    error!(
+        status = err.status_code().as_u16(),
+        error = %err,
+        "request failed with"
+    );
 }
 
 fn is_zero(value: impl Borrow<u64>) -> bool {

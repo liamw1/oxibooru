@@ -388,7 +388,7 @@ async fn edit_submit(
                         render(&hx, ctx, location, comment, None).await
                     };
                 }
-                Err(err) => (EditTab::Write, Message::Error(err)),
+                Err(err) => (EditTab::Write, Message::error(err)),
             }
         }
     };
@@ -424,6 +424,7 @@ async fn delete_submit(
             Html(String::new()).into_response()
         }),
         Err(err) => {
+            web::log_handled_error(&err);
             let failure = DeleteFailure {
                 comment_id,
                 post_id: comment.post_id()?,
@@ -517,7 +518,7 @@ async fn create_submit(
                     })
                     .map_err(WebError::from);
                 }
-                Err(err) => (form.text, EditTab::Write, Message::Error(err)),
+                Err(err) => (form.text, EditTab::Write, Message::error(err)),
             }
         }
     };

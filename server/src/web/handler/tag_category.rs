@@ -86,7 +86,7 @@ async fn save_rows(ctx: &Context, rows: &mut BTreeMap<i64, Row>) -> WebResult<Ve
             continue;
         };
 
-        match result {
+        match result.inspect_err(web::log_handled_error) {
             Ok(Json(info)) => *row = Row::initialize(&info)?,
             Err(err) => errors.push((row.name.current().clone(), err)),
         }
@@ -102,7 +102,8 @@ async fn save_rows(ctx: &Context, rows: &mut BTreeMap<i64, Row>) -> WebResult<Ve
             && !row.is_new()
         {
             let path = Path(row.name.original().clone());
-            match api::tag_category::set_default(ctx.to_api(), path, Query(LIST_FIELDS.into())).await {
+            let result = api::tag_category::set_default(ctx.to_api(), path, Query(LIST_FIELDS.into())).await;
+            match result.inspect_err(web::log_handled_error) {
                 Ok(_) => committed = true,
                 Err(err) => errors.push((row.name.current().clone(), err)),
             }
@@ -118,7 +119,8 @@ async fn save_rows(ctx: &Context, rows: &mut BTreeMap<i64, Row>) -> WebResult<Ve
             continue;
         };
         let path = Path(row.name.original().clone());
-        match api::tag_category::delete(ctx.to_api(), path, Json(body)).await {
+        let result = api::tag_category::delete(ctx.to_api(), path, Json(body)).await;
+        match result.inspect_err(web::log_handled_error) {
             Ok(_) => deleted_indices.push(index),
             Err(err) => {
                 row.deleted = false;

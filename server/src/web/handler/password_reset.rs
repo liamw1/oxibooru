@@ -113,7 +113,7 @@ async fn reset_submit(
             active_tab: Tab::Login,
             token,
             is_valid: true,
-            message: Message::Error(err),
+            message: Message::error(err),
         }
         .into_response();
     }

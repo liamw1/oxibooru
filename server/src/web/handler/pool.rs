@@ -304,7 +304,7 @@ async fn edit_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: EditPath
             }
             (EditPathForm::initialize(pool)?, Message::Success(SAVED_MESSAGE.into()))
         }
-        Err(err) => (form, Message::Error(err)),
+        Err(err) => (form, Message::error(err)),
     };
 
     let categories = web::get_pool_categories(ctx.clone()).await?;
@@ -383,7 +383,7 @@ async fn merge_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: MergePa
             }
             (MergePathForm::initialize(&pool)?, Message::Success(MERGED_MESSAGE.into()))
         }
-        Err(err) => (form, Message::Error(err)),
+        Err(err) => (form, Message::error(err)),
     };
     if hx.full_page() {
         let categories = web::get_pool_categories(ctx.clone()).await?;
@@ -448,7 +448,7 @@ async fn delete_submit(ctx: Context, hx: HxRequest, jar: CookieJar, form: Delete
     match api::pool::delete(ctx.to_api(), form.path(), Json(form.to_body())).await {
         Ok(Json(())) => Ok(web::redirect_with_message(&ctx.config, "/pools", hx, jar, DELETED_MESSAGE)),
         Err(err) => {
-            let message = Message::Error(err);
+            let message = Message::error(err);
             if hx.full_page() {
                 let categories = web::get_pool_categories(ctx.clone()).await?;
                 let page_info = PoolPage {

@@ -270,7 +270,7 @@ async fn edit_submit(
     if let Some(file) = files.into_iter().next() {
         match file.token {
             Ok(token) => form.set_avatar(token),
-            Err(err) => upload_error = Some(err),
+            Err(err) => upload_error = Some(Message::error(err)),
         }
     }
 
@@ -280,12 +280,12 @@ async fn edit_submit(
         EditOperation::Save | EditOperation::Upload => false,
     };
     if adds_url && let Err(err) = form.download_avatar(&ctx).await {
-        upload_error = Some(err);
+        upload_error = Some(Message::error(err));
     }
 
     if adds_url || form.operation == EditOperation::Upload {
         let rank = form.target_rank;
-        let message = upload_error.map_or(Message::None, Message::Error);
+        let message = upload_error.unwrap_or(Message::None);
         let page_info = UserPage::with(ctx, UserTab::Edit, form, rank, message);
         return render_edit(page_info, hx, jar);
     }
@@ -303,10 +303,12 @@ async fn edit_submit(
         SessionKind::Transient
     };
 
-    let result = if let Some(err) = upload_error {
-        Err(err)
+    let result = if let Some(message) = upload_error {
+        Err(message)
     } else {
-        api::user::update(ctx.to_api(), form.path(), Query(EDIT_FIELDS.into()), JsonOrMultipart::Json(body)).await
+        api::user::update(ctx.to_api(), form.path(), Query(EDIT_FIELDS.into()), JsonOrMultipart::Json(body))
+            .await
+            .map_err(Message::error)
     };
     match result {
         Ok(Json(user)) => {
@@ -329,9 +331,9 @@ async fn edit_submit(
             let page_info = UserPage::with(ctx, UserTab::Edit, EditPathForm::initialize(&user)?, rank, message);
             render_edit(page_info, hx, jar)
         }
-        Err(err) => {
+        Err(message) => {
             let rank = form.target_rank;
-            let page_info = UserPage::with(ctx, UserTab::Edit, form, rank, Message::Error(err));
+            let page_info = UserPage::with(ctx, UserTab::Edit, form, rank, message);
             render_edit(page_info, hx, jar)
         }
     }
@@ -387,7 +389,7 @@ async fn tokens_create(ctx: Context, hx: HxRequest, jar: CookieJar, form: TokenC
     let page_info = match result {
         Ok(Json(created)) => tokens_page(ctx, name, Message::None, created.token).await?,
         Err(err) => {
-            let mut page_info = tokens_page(ctx, name, Message::Error(err), None).await?;
+            let mut page_info = tokens_page(ctx, name, Message::error(err), None).await?;
             page_info.user.form = form;
             page_info
         }
@@ -408,7 +410,7 @@ async fn tokens_revoke(ctx: Context, hx: HxRequest, jar: CookieJar, form: TokenR
             }
             Message::Success(TOKEN_REVOKED_MESSAGE.into())
         }
-        Err(err) => Message::Error(err),
+        Err(err) => Message::error(err),
     };
 
     let page_info = tokens_page(ctx, name, message, None).await?;
@@ -457,7 +459,7 @@ async fn delete_submit(ctx: Context, hx: HxRequest, mut jar: CookieJar, form: De
         }
         Err(err) => {
             let rank = form.rank;
-            let page_info = UserPage::with(ctx, UserTab::Delete, form, rank, Message::Error(err));
+            let page_info = UserPage::with(ctx, UserTab::Delete, form, rank, Message::error(err));
             render_delete(page_info, hx).map(Html::into_response)
         }
     }
