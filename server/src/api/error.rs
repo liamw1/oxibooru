@@ -4,6 +4,7 @@ use crate::error::{ErrorKind, ErrorName};
 use crate::model::enums::{ResourceProperty, ResourceType};
 use crate::string::SmallString;
 use axum::Json;
+use axum::extract::multipart::MultipartError;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use diesel::QueryResult;
@@ -14,12 +15,13 @@ use std::borrow::Cow;
 use std::fmt::{Display, Formatter};
 use std::sync::Arc;
 use thiserror::Error;
+use tower_http::timeout::TimeoutError;
 use utoipa::ToSchema;
 
 pub type ApiResult<T> = Result<T, ApiError>;
 
 /// Giant error enum of doom
-#[derive(Debug, Error)]
+#[derive(Debug, thiserror::Error)]
 #[error(transparent)]
 pub enum ApiError {
     #[error("{0} already exists")]
@@ -84,7 +86,7 @@ pub enum ApiError {
     MissingMetadata,
     #[error("Missing smtp info")]
     MissingSmtpInfo,
-    Multipart(#[from] axum::extract::multipart::MultipartError),
+    Multipart(MultipartError),
     MultipartRejection(#[from] axum::extract::multipart::MultipartRejection),
     #[error("User has no email")]
     NoEmail,
@@ -100,10 +102,14 @@ pub enum ApiError {
     PdfLoadError(#[from] PdfLoadError),
     QueryRejection(#[from] axum::extract::rejection::QueryRejection),
     Request(#[from] reqwest::Error),
+    #[error("Request timed out")]
+    RequestTimeout,
     #[error("Someone else modified this in the meantime. Please try again.")]
     ResourceModified,
     #[error("Cannot merge {0} with itself")]
     SelfMerge(ResourceType),
+    #[error("Upload stalled for too long. Please try again.")]
+    StalledUpload,
     StdIo(#[from] std::io::Error),
     SwfDecoding(#[from] swf::error::Error),
     TaskJoin(#[from] tokio::task::JoinError),
@@ -138,6 +144,7 @@ impl ApiError {
             Self::Hidden(_) | Self::InsufficientPrivileges => StatusCode::FORBIDDEN,
             Self::NotFound(_) => StatusCode::NOT_FOUND,
             Self::AlreadyExists(_) | Self::ResourceModified => StatusCode::CONFLICT,
+            Self::StalledUpload => StatusCode::REQUEST_TIMEOUT,
             Self::ContentTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::UnsupportedContentType(_) | Self::UnsupportedExtension(_) => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::CyclicDependency(_)
@@ -173,7 +180,7 @@ impl ApiError {
             | Self::MissingSmtpInfo
             | Self::StdIo(_)
             | Self::TaskJoin(_) => StatusCode::INTERNAL_SERVER_ERROR,
-            Self::FailedConnection(_) => StatusCode::SERVICE_UNAVAILABLE,
+            Self::FailedConnection(_) | Self::RequestTimeout => StatusCode::SERVICE_UNAVAILABLE,
             Self::FailedAuthentication(err) => match err {
                 AuthenticationError::FailedConnection(_) => StatusCode::SERVICE_UNAVAILABLE,
                 AuthenticationError::FailedQuery(_) => StatusCode::INTERNAL_SERVER_ERROR,
@@ -240,8 +247,10 @@ impl ApiError {
             Self::PdfLoadError(_) => "PDF Load Error",
             Self::QueryRejection(_) => "Query Rejection",
             Self::Request(_) => "Request Error",
+            Self::RequestTimeout => "Request Timeout",
             Self::ResourceModified => "Resource Modified",
             Self::SelfMerge(_) => "Self Merge",
+            Self::StalledUpload => "Stalled Upload",
             Self::StdIo(_) => "IO Error",
             Self::SwfDecoding(_) => "SWF Decoding Error",
             Self::TaskJoin(_) => "Task Join Error",
@@ -273,6 +282,20 @@ impl From<LoadPdfError> for ApiError {
     }
 }
 
+impl From<MultipartError> for ApiError {
+    fn from(value: MultipartError) -> Self {
+        // Body timeouts are reported as a failure to read the form, so the cause has to be searched for
+        let error: &(dyn std::error::Error + 'static) = &value;
+        let is_timeout =
+            std::iter::successors(Some(error), |err| err.source()).any(<dyn std::error::Error>::is::<TimeoutError>);
+        if is_timeout {
+            Self::StalledUpload
+        } else {
+            Self::Multipart(value)
+        }
+    }
+}
+
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let mut response = (self.status_code(), Json(self.response())).into_response();
@@ -281,7 +304,7 @@ impl IntoResponse for ApiError {
     }
 }
 
-/// [`LoadPdfError`] doesn't impl Error, Display so we wrap it here
+/// Wrapper over [`LoadPdfError`] because it doesn't impl Error or Display
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Error)]
 pub struct PdfLoadError(pub LoadPdfError);
 

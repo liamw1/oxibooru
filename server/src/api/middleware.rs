@@ -14,6 +14,7 @@ use reqwest::Client;
 use reqwest::header::{CONTENT_TYPE, HeaderMap, HeaderValue, REFERER};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
+use std::time::Duration;
 use tracing::{error, warn};
 use url::Url;
 
@@ -43,6 +44,13 @@ pub async fn auth(State(state): State<AppState>, mut request: Request, next: Nex
 
     request.extensions_mut().insert(client);
     Ok(next.run(request).await)
+}
+
+pub async fn timeout(State(state): State<AppState>, request: Request, next: Next) -> ApiResult<Response> {
+    let duration = Duration::from_secs(state.config.limits.request_timeout_seconds);
+    tokio::time::timeout(duration, next.run(request))
+        .await
+        .map_err(|_| ApiError::RequestTimeout)
 }
 
 /// Sends snapshot data to webhook URLs after modifying requests.

@@ -10,7 +10,7 @@ use axum::extract::DefaultBodyLimit;
 use axum::http::StatusCode;
 use serde::{Deserialize, Deserializer};
 use std::time::Duration;
-use tower_http::timeout::{RequestBodyTimeoutLayer, TimeoutLayer};
+use tower_http::timeout::RequestBodyTimeoutLayer;
 use tower_http::trace::TraceLayer;
 use utoipa::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
@@ -55,7 +55,7 @@ pub fn routes(state: AppState) -> OpenApiRouter {
         .merge(tag_category::routes())
         .merge(user::routes())
         .merge(user_token::routes())
-        .route_layer(TimeoutLayer::with_status_code(StatusCode::REQUEST_TIMEOUT, request_timeout))
+        .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::timeout))
         .merge(upload_routes)
         .layer(TraceLayer::new_for_http())
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::auth))

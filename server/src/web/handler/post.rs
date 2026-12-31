@@ -20,7 +20,7 @@ use crate::web::handler::comment::{CommentState, EditTab, Location, NewDraft};
 use crate::web::{Html, IntoHtmlExt, Message, Tab, WebResult, markdown, url};
 use crate::{api, time, unit, web};
 use askama::Template;
-use axum::extract::{DefaultBodyLimit, Multipart};
+use axum::extract::Multipart;
 use axum::response::Response;
 use axum::{Router, routing};
 use axum_extra::extract::CookieJar;
@@ -35,10 +35,7 @@ pub struct MainParams {
     pub query: Option<String>,
 }
 
-pub fn routes(upload_limit: DefaultBodyLimit) -> Router<AppState> {
-    let upload_capable_routes = Router::new()
-        .route("/post/{post_id}/edit", routing::post(edit_submit))
-        .route_layer(upload_limit);
+pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/post/{post_id}", routing::get(view))
         .route("/post/{post_id}/edit", routing::get(edit))
@@ -46,7 +43,10 @@ pub fn routes(upload_limit: DefaultBodyLimit) -> Router<AppState> {
         .route("/post/{post_id}/social", routing::post(social))
         .route("/post/{post_id}/merge", routing::get(merge).post(merge_submit))
         .route("/post/{post_id}/merge/search", routing::post(merge_search))
-        .merge(upload_capable_routes)
+}
+
+pub fn upload_routes() -> Router<AppState> {
+    Router::new().route("/post/{post_id}/edit", routing::post(edit_submit))
 }
 
 pub async fn render_with_comment_state(

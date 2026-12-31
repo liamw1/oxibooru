@@ -23,13 +23,14 @@ pub const ADD_RELATION_DEFAULT: bool = true;
 pub const PAUSE_ON_ERROR_DEFAULT: bool = true;
 
 pub fn routes() -> Router<AppState> {
+    Router::new().route("/upload", routing::get(view))
+}
+
+pub fn upload_routes() -> Router<AppState> {
     // Many files can be uploaded at once, so the size limit is applied to each file instead of the whole request
-    let upload_capable_routes = Router::new()
-        .route("/upload", routing::post(submit))
-        .route_layer(DefaultBodyLimit::disable());
     Router::new()
-        .route("/upload", routing::get(view))
-        .merge(upload_capable_routes)
+        .route("/upload", routing::post(submit))
+        .route_layer(DefaultBodyLimit::disable())
 }
 
 #[derive(PartialEq, Eq)]

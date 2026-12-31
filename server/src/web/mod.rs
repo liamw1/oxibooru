@@ -11,7 +11,7 @@ use crate::resource::tag_category::{Field as TagCategoryField, TagCategoryInfo};
 use crate::web::context::Context;
 use askama::Template;
 use axum::Router;
-use axum::extract::{DefaultBodyLimit, FromRequest, FromRequestParts, Request};
+use axum::extract::{FromRequest, FromRequestParts, Request};
 use axum::http::StatusCode;
 use axum::http::header::{CACHE_CONTROL, CONTENT_SECURITY_POLICY, VARY};
 use axum::response::{Html as AxumHtml, IntoResponse, Redirect, Response};
@@ -23,6 +23,7 @@ use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 use thiserror::Error;
 use tower_http::services::ServeDir;
+use tower_http::trace::TraceLayer;
 
 mod autocomplete;
 mod context;
@@ -71,14 +72,13 @@ impl IntoResponse for WebError {
 pub fn routes(state: AppState) -> Router {
     let static_dir = format!("{PROJECT_ROOT}/static");
 
-    let max_upload_size = usize::try_from(state.config.limits.max_upload_size).unwrap_or(usize::MAX);
-    let upload_limit = DefaultBodyLimit::max(max_upload_size);
-
-    handler::routes(upload_limit)
+    handler::routes(&state)
+        .route_layer(axum::middleware::from_fn_with_state(state.clone(), api::middleware::post_to_webhooks))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::cross_origin_protection))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::convert_error))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::session))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::slow))
+        .route_layer(TraceLayer::new_for_http())
         .route_layer(app::compression_layer())
         .nest("/data", data_routes(&state.env))
         .merge(file_routes("/static", ServeDir::new(&static_dir).precompressed_gzip(), REVALIDATE))

@@ -168,7 +168,11 @@ async fn autocomplete(ctx: Context, Query(params): Query<AutocompleteParams>) ->
 
     let Some(completion) = params.completion() else {
         let suggestions = Vec::new();
-        return AutocompleteTemplate { category_prefix: "pool", suggestions }.into_html();
+        return AutocompleteTemplate {
+            category_prefix: "pool",
+            suggestions,
+        }
+        .into_html();
     };
 
     let fields = FIELDS.into();
@@ -182,7 +186,11 @@ async fn autocomplete(ctx: Context, Query(params): Query<AutocompleteParams>) ->
         .iter()
         .map(|pool| Ok(completion.suggestion(pool.names()?, &[], pool.category()?, pool.post_count()?)))
         .collect::<WebResult<_>>()?;
-    AutocompleteTemplate { category_prefix: "pool", suggestions }.into_html()
+    AutocompleteTemplate {
+        category_prefix: "pool",
+        suggestions,
+    }
+    .into_html()
 }
 
 #[derive(PartialEq, Eq)]

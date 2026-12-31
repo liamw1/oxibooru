@@ -18,7 +18,7 @@ use crate::web::pager::{Page, Pager, ScrollParams};
 use crate::web::{Html, IntoHtmlExt, Message, PathForm, Tab, WebResult, url};
 use crate::{api, time, web};
 use askama::Template;
-use axum::extract::{DefaultBodyLimit, Multipart};
+use axum::extract::Multipart;
 use axum::http::header::CACHE_CONTROL;
 use axum::response::{IntoResponse, Response};
 use axum::{Router, routing};
@@ -28,10 +28,7 @@ use server_macros::Deref;
 use std::num::NonZeroU64;
 use strum::Display;
 
-pub fn routes(upload_limit: DefaultBodyLimit) -> Router<AppState> {
-    let upload_capable_routes = Router::new()
-        .route("/user/{name}/edit", routing::post(edit_submit))
-        .route_layer(upload_limit);
+pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/users", routing::get(list))
         .route("/user/{name}", routing::get(summary_tab))
@@ -40,7 +37,10 @@ pub fn routes(upload_limit: DefaultBodyLimit) -> Router<AppState> {
         .route("/user/{name}/tokens/create", routing::post(tokens_create))
         .route("/user/{name}/tokens/revoke", routing::post(tokens_revoke))
         .route("/user/{name}/delete", routing::get(delete_tab).post(delete_submit))
-        .merge(upload_capable_routes)
+}
+
+pub fn upload_routes() -> Router<AppState> {
+    Router::new().route("/user/{name}/edit", routing::post(edit_submit))
 }
 
 const LIMIT: NonZeroU64 = NonZeroU64::new(30).unwrap();
