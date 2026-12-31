@@ -27,17 +27,17 @@
             <ul>
                 <li>
                     <a href="{{ url::post_search(PostFilter::Submit, user.name()?) }}">
-                        {{ user.uploaded_post_count()? }} uploads
+                        {{ user.uploaded_post_count()? }} upload{{ user.uploaded_post_count()?|pluralize }}
                     </a>
                 </li>
                 <li>
                     <a href="{{ url::post_search(PostFilter::Fav, user.name()?) }}">
-                        {{ user.favorite_post_count()? }} favorites
+                        {{ user.favorite_post_count()? }} favorite{{ user.favorite_post_count()?|pluralize }}
                     </a>
                 </li>
                 <li>
                     <a href="{{ url::post_search(PostFilter::Comment, user.name()?) }}">
-                        {{ user.comment_count()? }} comments
+                        {{ user.comment_count()? }} comment{{ user.comment_count()?|pluralize }}
                     </a>
                 </li>
             </ul>
@@ -50,12 +50,12 @@
             <ul>
                 <li>
                     <a href="posts?search-text=special%3Aliked">
-                        {{ liked_count }} liked posts
+                        {{ liked_count }} liked post{{ liked_count|pluralize }}
                     </a>
                 </li>
                 <li>
                     <a href="posts?search-text=special%3Adisliked">
-                        {{ disliked_count }} disliked posts
+                        {{ disliked_count }} disliked post{{ disliked_count|pluralize }}
                     </a>
                 </li>
             </ul>

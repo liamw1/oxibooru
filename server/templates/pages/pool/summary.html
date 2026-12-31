@@ -38,8 +38,8 @@
         {{ markdown::render(description) | safe }}
         {% endif %}
         <p>
-            This pool has <a href="{{ url::pool_search(pool.primary_name()?) }}">{{ pool.post_count()? }} post{% if pool.post_count()? != 1
-                %}s{% endif %}</a>.
+            This pool has <a href="{{ url::pool_search(pool.primary_name()?) }}">{{ pool.post_count()? }} post{{
+                pool.post_count()?|pluralize }}</a>.
         </p>
     </section>
 </div>

@@ -43,7 +43,7 @@
     <footer>
         <ul>
             {#- -#}
-            <li>{{ info.post_count }} posts</li>
+            <li>{{ info.post_count }} post{{ info.post_count|pluralize }}</li>
             {#- -#}
             <li>{{ unit::format_bytes(info.disk_usage) }}</li>
             {#- -#}

@@ -79,7 +79,7 @@
         {% endif %}
         <p>
             This tag has <a href="{{ url::tag_search(tag.primary_name()?) }}">
-                {{ tag.usages()? }} usage{% if tag.usages()? != 1 %}s{% endif %}
+                {{ tag.usages()? }} usage{{ tag.usages()?|pluralize }}
             </a>.
         </p>
     </section>
