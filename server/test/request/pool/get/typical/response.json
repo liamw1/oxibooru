@@ -8,6 +8,7 @@
         {
             "id": 2,
             "type": "animation",
+            "safety": "sketchy",
             "contentUrl": "data/posts/000000/00/2_OsJNU8nezGyyQZPf3JmtNlx2aj_9XWO-oZ6vLerb34Y.gif",
             "thumbnailUrl": "data/generated-thumbnails/000000/00/2_OsJNU8nezGyyQZPf3JmtNlx2aj_9XWO-oZ6vLerb34Y.jpg"
         }

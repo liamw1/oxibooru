@@ -78,12 +78,12 @@ pub fn routes(state: AppState) -> Router {
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::cross_origin_protection))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::convert_error))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::session))
-        .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::slow))
         .route_layer(axum::middleware::from_fn(middleware::log_error))
         .route_layer(TraceLayer::new_for_http())
         .route_layer(app::compression_layer())
         .nest("/data", data_routes(&state.env))
         .merge(file_routes("/static", ServeDir::new(&static_dir).precompressed_gzip(), REVALIDATE))
+        .route_layer(axum::middleware::from_fn_with_state(state.clone(), middleware::slow))
         .with_state(state)
 }
 

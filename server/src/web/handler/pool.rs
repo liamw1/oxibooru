@@ -3,9 +3,12 @@ use crate::app::AppState;
 use crate::config::{Action, RegexType};
 use crate::extract::{HxRequest, Json, MergeBody, Offset, Path, Query, ResourceParams};
 use crate::model::enums::ResourceType;
+use crate::model::settings::SafetyFilter;
+use crate::resource::NotRequested;
 use crate::resource::field::Mask;
 use crate::resource::pool::{Field, PoolInfo};
 use crate::resource::pool_category::PoolCategoryInfo;
+use crate::resource::post::MicroPost;
 use crate::schema::{pool, pool_name};
 use crate::string::SmallString;
 use crate::time::DateTime;
@@ -14,7 +17,7 @@ use crate::web::context::Context;
 use crate::web::form::pool::{DeletePathForm, EditPathForm, MergePathForm};
 use crate::web::pager::{Page, Pager, ScrollParams};
 use crate::web::{Html, IntoHtmlExt, Message, Tab, WebError, WebResult, markdown, url};
-use crate::{api, time, web};
+use crate::{api, web};
 use askama::Template;
 use axum::response::Response;
 use axum::{Router, routing};
@@ -22,6 +25,7 @@ use axum_extra::extract::CookieJar;
 use diesel::{ExpressionMethods, OptionalExtension, QueryDsl, RunQueryDsl};
 use serde::{Deserialize, Serialize};
 use server_macros::Deref;
+use std::borrow::Borrow;
 use std::num::NonZeroU64;
 use tokio::try_join;
 
@@ -89,6 +93,23 @@ async fn fetch_target_version(ctx: &Context, target_pool: SmallString) -> ApiRes
         .await
 }
 
+fn previews(
+    pool: &PoolInfo,
+    safety_filter: impl Borrow<SafetyFilter>,
+) -> Result<impl Iterator<Item = &MicroPost>, NotRequested> {
+    const PREVIEW_COUNT: usize = 3;
+    let safety_filter = *safety_filter.borrow();
+
+    // NOTE: This loads every post in each pool just to show the first few. If that ever gets too slow, the pool list
+    // API could take a `preview` parameter with a safety filter and return at most `PREVIEW_COUNT` posts per pool.
+    pool.posts().map(|posts| {
+        posts
+            .iter()
+            .filter(move |post| safety_filter[post.safety])
+            .take(PREVIEW_COUNT)
+    })
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 struct Params {
@@ -133,7 +154,7 @@ async fn list(
     Query(offset): Query<Offset>,
     Query(ScrollParams { scroll }): Query<ScrollParams>,
 ) -> WebResult<Response> {
-    let fields = [Field::CreationTime, Field::Category, Field::Names, Field::PostCount].into();
+    let fields = [Field::Category, Field::Names, Field::Posts, Field::PostCount].into();
 
     let query = params.search_text.clone();
     let resource_params = Query(ResourceParams { query, fields });

@@ -157,7 +157,7 @@ impl Note {
     }
 }
 
-/// A post resource stripped down to `id`, `type`, `contentUrl` and `thumbnailUrl` fields.
+/// A post resource stripped down to `id`, `type`, `safety`, `contentUrl` and `thumbnailUrl` fields.
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct MicroPost {
@@ -165,6 +165,8 @@ pub struct MicroPost {
     pub id: i64,
     /// The type of the post.
     pub type_: PostType,
+    /// Post safety rating.
+    pub safety: PostSafety,
     /// Where the post content is located.
     pub content_url: String,
     /// Where the post thumbnail is located.
@@ -172,10 +174,11 @@ pub struct MicroPost {
 }
 
 impl MicroPost {
-    pub fn new(post_hash: &PostHash, type_: PostType, mime_type: MimeType) -> Self {
+    pub fn new(post_hash: &PostHash, type_: PostType, safety: PostSafety, mime_type: MimeType) -> Self {
         Self {
             id: post_hash.post_id(),
             type_,
+            safety,
             content_url: post_hash.content_url(mime_type),
             thumbnail_url: post_hash.thumbnail_url(),
         }
@@ -580,7 +583,14 @@ fn get_comments(conn: &mut PgConnection, ctx: &Context, posts: &[Post]) -> Query
 fn get_relations(conn: &mut PgConnection, ctx: &Context, posts: &[Post]) -> QueryResult<Vec<Vec<MicroPost>>> {
     let mut related_posts = PostRelation::belonging_to(posts)
         .inner_join(post::table.on(post::id.eq(post_relation::child_id)))
-        .select((PostRelation::as_select(), post::type_, post::mime_type, post::checksum, post::custom_thumbnail_size))
+        .select((
+            PostRelation::as_select(),
+            post::type_,
+            post::safety,
+            post::mime_type,
+            post::checksum,
+            post::custom_thumbnail_size,
+        ))
         .order(post_relation::child_id)
         .into_boxed();
 
@@ -590,15 +600,15 @@ fn get_relations(conn: &mut PgConnection, ctx: &Context, posts: &[Post]) -> Quer
     }
 
     Ok(related_posts
-        .load::<(PostRelation, PostType, MimeType, Checksum, i64)>(conn)?
+        .load::<(PostRelation, PostType, PostSafety, MimeType, Checksum, i64)>(conn)?
         .grouped_by(posts)
         .into_iter()
         .map(|post_relations| {
             post_relations
                 .into_iter()
-                .map(|(relation, type_, mime_type, checksum, custom_thumbnail_size)| {
+                .map(|(relation, type_, safety, mime_type, checksum, custom_thumbnail_size)| {
                     let post_hash = PostHash::new(ctx, relation.child_id, checksum, Some(custom_thumbnail_size));
-                    MicroPost::new(&post_hash, type_, mime_type)
+                    MicroPost::new(&post_hash, type_, safety, mime_type)
                 })
                 .collect()
         })

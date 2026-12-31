@@ -2354,8 +2354,8 @@ One file together with its metadata posted to the site.
 ### Micro post
 **Description**
 
-A [post resource](#post) stripped down to `id`, `type`, `contentUrl` and
-`thumbnailUrl` fields.
+A [post resource](#post) stripped down to `id`, `type`, `safety`, `contentUrl`
+and `thumbnailUrl` fields.
 
 ### Note
 **Description**

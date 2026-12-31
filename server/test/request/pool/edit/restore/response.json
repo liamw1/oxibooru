@@ -8,18 +8,21 @@
         {
             "id": 1,
             "type": "image",
+            "safety": "safe",
             "contentUrl": "data/posts/000000/00/1_zBCC5yn-CxGxsA1ngcvpjsVz-1Lse8RIuwvBVPcL5M0.jpg",
             "thumbnailUrl": "data/generated-thumbnails/000000/00/1_zBCC5yn-CxGxsA1ngcvpjsVz-1Lse8RIuwvBVPcL5M0.jpg"
         },
         {
             "id": 2,
             "type": "animation",
+            "safety": "sketchy",
             "contentUrl": "data/posts/000000/00/2_OsJNU8nezGyyQZPf3JmtNlx2aj_9XWO-oZ6vLerb34Y.gif",
             "thumbnailUrl": "data/generated-thumbnails/000000/00/2_OsJNU8nezGyyQZPf3JmtNlx2aj_9XWO-oZ6vLerb34Y.jpg"
         },
         {
             "id": 5,
             "type": "video",
+            "safety": "unsafe",
             "contentUrl": "data/posts/000000/00/5_2IwYTxBIAfZYH8IiOaX1EYqCYOIElZPq2M84IzYG60c.mp4",
             "thumbnailUrl": "data/generated-thumbnails/000000/00/5_2IwYTxBIAfZYH8IiOaX1EYqCYOIElZPq2M84IzYG60c.jpg"
         }

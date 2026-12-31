@@ -123,6 +123,7 @@
             {
                 "id": 1,
                 "type": "image",
+                "safety": "safe",
                 "contentUrl": "data/posts/000000/00/1_zBCC5yn-CxGxsA1ngcvpjsVz-1Lse8RIuwvBVPcL5M0.jpg",
                 "thumbnailUrl": "data/generated-thumbnails/000000/00/1_zBCC5yn-CxGxsA1ngcvpjsVz-1Lse8RIuwvBVPcL5M0.jpg"
             }

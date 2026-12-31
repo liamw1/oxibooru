@@ -22,6 +22,7 @@
         {
             "id": 5,
             "type": "video",
+            "safety": "unsafe",
             "contentUrl": "data/posts/000000/00/5_2IwYTxBIAfZYH8IiOaX1EYqCYOIElZPq2M84IzYG60c.mp4",
             "thumbnailUrl": "data/generated-thumbnails/000000/00/5_2IwYTxBIAfZYH8IiOaX1EYqCYOIElZPq2M84IzYG60c.jpg"
         }

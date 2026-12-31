@@ -80,22 +80,3 @@
         }
     }
 }
-
-.pool-list table {
-    .names {
-        width: 84%;
-    }
-
-    /* Spacing the original client got from template whitespace under white-space: pre */
-    th.creation-time::before,
-    th.creation-time::after {
-        content: '  ';
-        white-space: pre;
-    }
-
-    td.creation-time::before,
-    td.creation-time::after {
-        content: ' ';
-        white-space: pre;
-    }
-}
