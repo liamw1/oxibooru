@@ -339,27 +339,21 @@ nav#top-navigation {
 }
 
 .thumbnail {
-    /* not available yet */
-    /*background-image: attr(data-src url)*/
     vertical-align: middle;
-    background-repeat: no-repeat;
-    background-size: cover;
-    background-position: center;
     display: inline-block;
     width: 20px;
     height: 20px;
 
     &.empty {
         background-image: repeating-conic-gradient(var(--transparency-grid-square-color) 0 25%, transparent 0 50%);
-        background-position: 0 0;
-        background-repeat: repeat;
         background-size: 20px 20px;
     }
 
     img {
-        opacity: 0;
+        display: block;
         width: 100%;
         height: 100%;
+        object-fit: cover;
     }
 }
 

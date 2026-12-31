@@ -95,7 +95,7 @@
                     matches!(related_post.type_, PostType::Image | PostType::Animation) %}
                     style="--content-url: url({{ url::absolute(ctx.config.base_path(), related_post.content_url) }})"
                     {%- endif -%}>
-                    <span class="thumbnail" style="background-image: url({{ related_post.thumbnail_url }})">
+                    <span class="thumbnail">
                         <img alt="thumbnail" src="{{ related_post.thumbnail_url }}">
                     </span>
                 </a>

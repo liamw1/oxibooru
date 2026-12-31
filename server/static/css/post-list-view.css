@@ -176,8 +176,8 @@
             height: 100%;
             outline-offset: -3px;
 
-            &:not(.empty) {
-                background-position: 50% 30%;
+            img {
+                object-position: 50% 30%;
             }
         }
 

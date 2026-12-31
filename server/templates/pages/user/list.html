@@ -21,7 +21,7 @@
                     <div class="wrapper">
                         {% let url = url::user(user.name()?) %}
                         <a class="image" {% if ctx.has_privilege(Action::UserView) %} href="{{ url }}" {% endif %}>
-                            <span class="thumbnail" style="background-image: url('{{ user.avatar_url()? }}')">
+                            <span class="thumbnail">
                                 <img alt="thumbnail" src="{{ user.avatar_url()? }}">
                             </span>
                         </a>

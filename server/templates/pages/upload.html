@@ -104,7 +104,7 @@
                     <div class="thumbnail-wrapper">
                         {% let thumbnail_url = url::temporary_upload_thumbnail(uploadable.token) %}
                         <a href="{{ url::temporary_upload(uploadable.token) }}" hx-boost="false">
-                            <span class="thumbnail" style="background-image: url('{{ thumbnail_url }}')">
+                            <span class="thumbnail">
                                 <img alt="thumbnail" src="{{ thumbnail_url }}">
                             </span>
                         </a>
@@ -186,9 +186,8 @@
 
                                     <a class="thumbnail-wrapper" title="@{{ similar_post.post_id }}"
                                         href="{{ url::post(similar_post.post_id) }}">
-                                        <span class="thumbnail"
-                                            style="background-image: url('{{ similar_post.thumbnail_url }}')">
-                                            <img alt="thumbnail" src="{{ similar_post.thumbnail_url }}">
+                                        <span class="thumbnail">
+                                            <img alt="" src="{{ similar_post.thumbnail_url }}">
                                         </span>
                                     </a>
                                     <div class="description">

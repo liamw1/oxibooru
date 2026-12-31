@@ -51,7 +51,7 @@
                         {% if let Some(side_post) = side_post %}
                         <div class="post-thumbnail">
                             <a href="{{ side_post.content_url()? }}" hx-boost="false">
-                                <span class="thumbnail" style="background-image: url({{ side_post.thumbnail_url()? }})">
+                                <span class="thumbnail">
                                     <img alt="thumbnail" src="{{ side_post.thumbnail_url()? }}">
                                 </span>
                             </a>

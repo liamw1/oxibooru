@@ -3,7 +3,7 @@
         <div class="avatar">
             {% if let Some(user) = ctx.client_user %}
             <a {% if ctx.has_privilege(Action::UserView) %} href="{{ url::user(user.name) }}" {% endif %}>
-                <span class="thumbnail" style="background-image: url('{{ user.avatar_url }}')">
+                <span class="thumbnail">
                     <img alt="thumbnail" src="{{ user.avatar_url }}">
                 </span>
             </a>

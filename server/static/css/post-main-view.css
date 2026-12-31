@@ -156,7 +156,10 @@
             .thumbnail {
                 width: 4em;
                 height: 3em;
-                background-position: 50% 30%;
+
+                img {
+                    object-position: 50% 30%;
+                }
             }
 
             li {
