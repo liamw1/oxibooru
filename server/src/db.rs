@@ -9,7 +9,7 @@ use crate::string::SecretString;
 use crate::{admin, app, config};
 use diesel::migration::Migration;
 use diesel::pg::Pg;
-use diesel::r2d2::{ConnectionManager, CustomizeConnection, Pool, PoolError, PooledConnection};
+use diesel::r2d2::{ConnectionManager, Pool, PoolError, PooledConnection};
 use diesel::result::Error as DieselError;
 use diesel::{Connection as _, ExpressionMethods, PgConnection, QueryDsl, QueryResult, RunQueryDsl};
 use diesel_migrations::{EmbeddedMigrations, MigrationHarness, embed_migrations};
@@ -99,7 +99,6 @@ pub fn create_connection_pool(env: &Env, config: Arc<Config>) -> Result<AsyncCon
         .max_lifetime(None)
         .idle_timeout(None)
         .test_on_check_out(true)
-        .connection_customizer(Box::new(ConnectionInitializer { config }))
         .build(ConnectionManager::new(config::database_url(env, None).read()))
         .map(|pool| AsyncConnectionPool { pool, semaphore })
 }
@@ -209,22 +208,3 @@ pub fn check_signature_version(conn: &mut PgConnection) -> QueryResult<()> {
 
 const MIGRATIONS: EmbeddedMigrations = embed_migrations!();
 const SEMAPHORE_PANIC_MESSAGE: &str = "Semaphore should never close";
-
-#[derive(Debug)]
-struct ConnectionInitializer {
-    config: Arc<Config>,
-}
-
-impl CustomizeConnection<PgConnection, diesel::r2d2::Error> for ConnectionInitializer {
-    fn on_acquire(&self, conn: &mut PgConnection) -> Result<(), diesel::r2d2::Error> {
-        if self.config.auto_explain {
-            diesel::sql_query("LOAD 'auto_explain';").execute(conn)?;
-            diesel::sql_query("SET SESSION auto_explain.log_min_duration = 500;").execute(conn)?;
-            diesel::sql_query("SET SESSION auto_explain.log_parameter_max_length = 0;").execute(conn)?;
-            diesel::sql_query("SET SESSION auto_explain.log_analyze = TRUE;").execute(conn)?;
-        }
-        Ok(())
-    }
-
-    fn on_release(&self, _conn: PgConnection) {}
-}

@@ -300,7 +300,6 @@ pub struct Config {
     #[serde(with = "serde_regex")]
     pub pool_category_regex: Regex,
     pub log_filter: String,
-    pub auto_explain: bool,
     pub thumbnails: ThumbnailConfig,
     pub smtp: Option<SmtpConfig>,
     pub limits: LimitsConfig,
