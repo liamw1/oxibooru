@@ -2,7 +2,7 @@
 
 Oxibooru is an image board engine based on [Szurubooru](https://github.com/rr-/szurubooru). The backend has been entirely rewritten in Rust with a focus on performance 🚀.
 
-If you're interested in migrating a Szurubooru instance to an Oxibooru one, see the [conversion guide](docs/CONVERSION.md). 
+If you're interested in migrating a Szurubooru instance to an Oxibooru one, see the [conversion guide](docs/CONVERSION.md).
 
 If you're interested in contributing, see the [development guide](docs/DEV.md).
 
@@ -30,7 +30,48 @@ If you're interested in contributing, see the [development guide](docs/DEV.md).
 
 ## Installation
 
+### Docker
+
 It is recommended that you use Docker for deployment. See [installation instructions.](docs/INSTALL.md)
+
+### NixOS
+
+You can install oxibooru by adding it as a flake, and import the `oxibooru` module
+
+```nix
+# flake.nix
+{
+  inputs.oxibooru.url = "github:liamw1/oxibooru";
+
+  outputs = { nixpkgs, oxibooru, ... }: {
+    nixosConfiguration.your_machine = nixpkgs.lib.nixosSystem {
+      # specialArgs = { ... };
+      modules = [
+        oxibooru.nixosModules.default
+        # ...
+      ];
+    };
+  };
+}
+```
+
+Then you can configure your oxibooru instance like so
+```nix
+{config, pkgs, lib, ...}: {
+  services.postgresql.enable = true;
+
+  services.oxibooru = {
+    enable = true;
+    secretsFile = "/path/to/secret_file";
+    settings.domain = "https://booru.example.com";
+    nginx = {
+      enable = true;
+      virtualHost = "booru.example.com";
+    };
+    # see nix/oxibooru.nix for complete list
+  };
+}
+```
 
 ## License
 
